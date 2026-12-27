@@ -55,6 +55,8 @@ pub struct Picture {
     pub marks: List[Mark],
     pub bytes: List[byte],
     owners: List[Owner],
+    // Where the headings that are being filled in may be seen: a line or a ring lies outside of its heading.
+    whole: pigment.Rect,
 }
 
 /// Which things look different because of the pointer and the keyboard, by path; "" for none.
@@ -66,11 +68,13 @@ pub struct Touch {
     pub ringed: bool,
     /// The window has the keyboard.
     pub awake: bool,
+    /// Which of the headings the keyboard is at, if it is at them.
+    pub head: int,
 }
 
 /// Nothing is touched.
 pub fn untouched() -> Touch {
-    Touch { hovered: "", pressed: "", focused: "", ringed: false, awake: true }
+    Touch { hovered: "", pressed: "", focused: "", ringed: false, awake: true, head: 0 }
 }
 
 /// What a picture is made with.
@@ -82,7 +86,12 @@ pub struct Style {
 
 /// A picture of nothing.
 pub fn picture() -> Picture {
-    Picture { marks: List[Mark](), bytes: List[byte](), owners: List[Owner]() }
+    Picture {
+        marks: List[Mark](),
+        bytes: List[byte](),
+        owners: List[Owner](),
+        whole: pigment.rect(0, 0, 0, 0),
+    }
 }
 
 fn keep(mut p: Picture, s: str) -> int {
@@ -323,6 +332,24 @@ fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: T
     shape(mut p, r, o.clip, r.w / 2, colour(s, if near then theme.QUIET else theme.OFF))
 }
 
+// The arrow of a sorted column: four lines, each a point thick, that grow by two.
+const ARROW_WIDE: int = 7
+
+const ARROW_HIGH: int = 4
+
+const ARROW_ROOM: int = 4
+
+fn of_head(
+    mut p: Picture,
+    v: page.Page,
+    i: int,
+    o: lay.Place,
+    s: Style,
+    touch: Touch,
+    f: letters.Face,
+) {
+}
+
 // The number of the nearest box around a thing that has a ground, or of the window. A ring is cut there and not at the
 // boxes between, which only say where things stand.
 fn ground_of(v: page.Page, i: int) -> int {
@@ -361,6 +388,10 @@ pub fn build(
             }
         } else if kind == page.ITEM {
             of_item(mut p, v, i, places[i], s, touch)
+        } else if kind == page.HEADS {
+            p.whole = copy places[i].clip
+        } else if kind == page.HEAD {
+            of_head(mut p, v, i, places[i], s, touch, f)
         } else if kind == page.BAR {
             of_bar(mut p, v, i, places[i], s, touch)
         } else if kind == page.TEXT || kind == page.PARAGRAPH {
@@ -506,6 +537,8 @@ fn kind_name(kind: int) -> str {
         "list",
         "item",
         "bar",
+        "heads",
+        "head",
     ]
     copy names[kind]
 }
@@ -519,6 +552,8 @@ pub fn listed(v: page.Page, places: List[lay.Place], touch: Touch) -> List[str] 
         if !v.nodes[i].enabled { s = s + " off" }
         if v.nodes[i].usual { s = s + " usual" }
         if v.nodes[i].chosen { s = s + " selected" }
+        if v.nodes[i].order == page.RISING { s = s + " rising" }
+        if v.nodes[i].order == page.FALLING { s = s + " falling" }
         if v.nodes[i].kind == page.LIST { s = s + " of {v.nodes[i].count}" }
         if i > 0 && touch.hovered == v.paths[i] { s = s + " hovered" }
         if i > 0 && touch.pressed == v.paths[i] { s = s + " pressed" }

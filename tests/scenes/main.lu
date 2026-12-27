@@ -146,6 +146,45 @@ fn list(count: int, focused: bool, both: bool) -> Scene {
     Scene { v: v, wide: 176, high: 112, touch: t }
 }
 
+// Headings with two rows under them. The rows are in the order of the first column, and the keyboard is at the second; or
+// they are in the order of the second, backwards, and the pointer is on the first.
+fn heads(rising: bool) -> Scene {
+    var name = page.column_of("name", "Name", page.FILL)
+    var size = page.column_of("size", "Size", 56)
+    size.end = true
+    if rising { name.order = page.RISING } else { size.order = page.FALLING }
+    let t = page.Table {
+        columns: [name, size, page.column_of("kind", "Kind", 48)],
+        pad: 8,
+        gap: 16,
+    }
+    var v = page.page(theme.SHEET)
+    page.heads(mut v, "heads", "Columns", t)
+    page.list(mut v, "files", "Files", 2, -1, 28, page.box(page.FILL, page.FILL))
+    for i in 0..2 {
+        page.entry(mut v, i, false, t)
+        page.text(
+            mut v,
+            "name",
+            if i == 0 then "a.txt" else "longer name",
+            page.cell(t.columns[0], page.look(theme.TEXT)),
+        )
+        page.text(mut v, "size", "9 KB", page.cell(t.columns[1], page.look(theme.QUIET)))
+        page.text(mut v, "kind", "Text", page.cell(t.columns[2], page.look(theme.QUIET)))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    var touch = marks.untouched()
+    if rising {
+        touch.focused = "/heads"
+        touch.ringed = true
+        touch.head = 1
+    } else {
+        touch.hovered = "/heads/name"
+    }
+    Scene { v: v, wide: 240, high: 80, touch: touch }
+}
+
 fn hex(word: int) -> str {
     let digits = "0123456789abcdef"
     var s = ""
@@ -214,6 +253,8 @@ fn main() -> !int {
             let _h = show("list-idle", list(100, false, true), dark, scale)?
             let _i = show("list-lead", list(100, true, false), dark, scale)?
             let _j = show("list-fits", list(4, true, true), dark, scale)?
+            let _k = show("heads", heads(true), dark, scale)?
+            let _l = show("heads-end", heads(false), dark, scale)?
         }
     }
     print("DONE scenes")

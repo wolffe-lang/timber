@@ -57,6 +57,13 @@ pub const PICKED: int = 6
 /// The user opens row `index` of the list at `path`: a double press, or Enter.
 pub const OPENED: int = 7
 
+/// The rows of the list under the headings at `path` are to be sorted by column `index`: the program sorts, and says the
+/// order in its columns.
+pub const SORTED: int = 8
+
+/// Column `index` of the headings at `path` is to be `wide` points wide.
+pub const WIDENED: int = 9
+
 /// The window is over, and `text` says why. Nothing can be shown any more. A program with a wait of its own must take the
 /// window out of it now: the line to a server that is gone is ready for ever.
 pub const OVER: int = 5
@@ -105,6 +112,7 @@ pub struct Event {
     pub modifiers: int,
     pub how: int,
     pub index: int,
+    pub wide: int,
 }
 
 /// What a window begins with.
@@ -325,7 +333,7 @@ fn waits_inside(u: Ui) -> bool {
 
 // Whether the program may change its rows because of this, so that their numbers would mean others from then on.
 fn may_change(kind: int) -> bool {
-    kind == KEY || kind == TYPED || kind == PRESSED || kind == OPENED
+    kind == KEY || kind == TYPED || kind == PRESSED || kind == OPENED || kind == SORTED
 }
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
@@ -415,6 +423,7 @@ fn plain(kind: int) -> Event {
         modifiers: 0,
         how: -1,
         index: -1,
+        wide: 0,
     }
 }
 
@@ -428,9 +437,9 @@ fn ending(mut u: Ui) -> Event {
 /// The next thing that happened, or NOTHING. Call it until then: what is left would wake nobody. Things are taken in one at
 /// a time, so that `focused` speaks for the moment of the one that is told.
 ///
-/// After KEY, TYPED, PRESSED or OPENED it answers NOTHING until the next `show`, for the program may change its rows then, and
+/// After KEY, TYPED, PRESSED, OPENED or SORTED it answers NOTHING until the next `show`, for the program may change its rows then, and
 /// a number in what follows must mean the row that is there by now. The rest is kept, and `wait` does not sleep over it. So
-/// PICKED may come many times in a turn, and the others end it.
+/// PICKED and WIDENED may come many times in a turn, and the others end it.
 pub fn next(mut u: Ui) -> Event {
     if u.holds then return plain(NOTHING)
     while !u.is_over {
@@ -499,15 +508,25 @@ fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
     u.wants = true
 }
 
+// The event for what came of a control, or NOTHING if it is not the program's.
+fn told(act: int) -> int {
+    if act == hands.PRESSED then return PRESSED
+    if act == hands.PICKED then return PICKED
+    if act == hands.OPENED then return OPENED
+    if act == hands.SORTED then return SORTED
+    if act == hands.WIDENED then WIDENED else NOTHING
+}
+
 // What the user did with the pointer or the keyboard.
 fn felt(mut u: Ui, e: horizon.Event) -> Event {
-    var a = hands.Act { kind: hands.NOTHING, path: "", how: -1, index: -1 }
+    var a = hands.Act { kind: hands.NOTHING, path: "", how: -1, index: -1, wide: 0 }
     if e.kind == horizon.POINTER_ENTER {
         let m = horizon.as_pointer_enter(e) else return plain(NOTHING)
         if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
     } else if e.kind == horizon.POINTER_MOTION {
         let m = horizon.as_pointer_motion(e) else return plain(NOTHING)
         if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
+        a = hands.drag(mut u.hands)
     } else if e.kind == horizon.POINTER_LEAVE {
         if hands.leave(mut u.hands) { u.wants = true }
     } else if e.kind == horizon.POINTER_BUTTON {
@@ -549,18 +568,13 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         return out
     }
     if a.kind != hands.NOTHING && a.kind != hands.UNUSED { u.wants = true }
-    if a.kind != hands.PRESSED && a.kind != hands.PICKED && a.kind != hands.OPENED then return plain(NOTHING)
-    let kind = if a.kind == hands.PRESSED {
-        PRESSED
-    } else if a.kind == hands.PICKED {
-        PICKED
-    } else {
-        OPENED
-    }
+    let kind = told(a.kind)
+    if kind == NOTHING then return plain(NOTHING)
     var out = plain(kind)
     out.path = a.path
     out.how = a.how
     out.index = a.index
+    out.wide = a.wide
     out
 }
 

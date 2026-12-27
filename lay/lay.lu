@@ -82,12 +82,21 @@ fn kin(v: page.Page) -> Kin {
 }
 
 fn holds(kind: int) -> bool {
-    kind == page.ROW || kind == page.COLUMN || kind == page.LIST || kind == page.ITEM
+    kind == page.ROW ||
+        kind == page.COLUMN ||
+        kind == page.LIST ||
+        kind == page.ITEM ||
+        kind == page.HEADS
 }
 
 // Whether what a box of this kind holds stands side by side.
 fn beside(kind: int) -> bool {
-    kind == page.ROW || kind == page.ITEM
+    kind == page.ROW || kind == page.ITEM || kind == page.HEADS
+}
+
+// The room around what a box holds, above and below it. A row of a list has it only at its sides.
+fn above(n: page.Node, s: Scale) -> int {
+    if n.kind == page.ITEM || n.kind == page.HEADS then 0 else px(s, n.pad)
 }
 
 /// Rows of a list, from `first` up to, but not including, `end`.
@@ -331,6 +340,7 @@ pub fn arrange(
             said_h = if level then page.FILL else hair(s)
         }
         if kind == page.ITEM && up >= 0 { said_h = row_px(s, v.nodes[up].points) }
+        if kind == page.HEADS { said_h = px(s, 1) }
         if kind == page.BAR {
             said_w = px(s, theme.measure(t, theme.BAR))
             said_h = page.FILL
@@ -366,7 +376,9 @@ pub fn arrange(
         for i in 0..n {
             let kind = v.nodes[i].kind
             if !holds(kind) { continue }
-            let inner = w.out[i] - 2 * px(s, v.nodes[i].pad)
+            // Headings end where the rows under them do.
+            let under = if kind == page.HEADS && k.next[i] >= 0 then 0 else 0
+            let inner = w.out[i] - under - 2 * px(s, v.nodes[i].pad)
             if beside(kind) {
                 along(mut w, k, i, least, px(s, v.nodes[i].gap), inner)
             } else {
@@ -388,7 +400,7 @@ pub fn arrange(
                     kind == page.COLUMN,
                     least,
                     px(s, v.nodes[i].gap),
-                    px(s, v.nodes[i].pad),
+                    above(v.nodes[i], s),
                 )
             } else {
                 own_height(v.nodes[i], w.out[i], s, t, f)
@@ -398,7 +410,7 @@ pub fn arrange(
         for i in 0..n {
             let kind = v.nodes[i].kind
             if !holds(kind) { continue }
-            let inner = h.out[i] - 2 * px(s, v.nodes[i].pad)
+            let inner = h.out[i] - 2 * above(v.nodes[i], s)
             if kind == page.COLUMN {
                 along(mut h, k, i, least, px(s, v.nodes[i].gap), inner)
             } else {
@@ -459,6 +471,7 @@ fn places(v: page.Page, k: Kin, w: Side, h: Side, s: Scale) -> List[Place] {
             continue
         }
         let pad = px(s, v.nodes[i].pad)
+        let top = above(v.nodes[i], s)
         let gap = px(s, v.nodes[i].gap)
         let how = v.nodes[i].across
         var next = pad
@@ -466,7 +479,7 @@ fn places(v: page.Page, k: Kin, w: Side, h: Side, s: Scale) -> List[Place] {
         while child >= 0 {
             if beside(v.nodes[i].kind) {
                 x[child] = x[i] + next
-                y[child] = y[i] + pad + shifted(how, h.out[i] - 2 * pad, h.out[child])
+                y[child] = y[i] + top + shifted(how, h.out[i] - 2 * top, h.out[child])
                 next += w.out[child] + gap
             } else {
                 y[child] = y[i] + next

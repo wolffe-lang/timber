@@ -1,0 +1,244 @@
+//! The headings of a list: that they stand above their columns, and what the pointer and the keyboard do to them. In a window
+//! 320 wide the first column fills: it is at 12 and 120 wide, the second at 148 and 64 wide, the third at 228 and 80 wide.
+//! So the edges are at 140 and 220.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.marks
+use timber.page
+use timber.theme
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+fn table() -> page.Table {
+    var name = page.column_of("name", "Name", page.FILL)
+    name.least = 60
+    var size = page.column_of("size", "Size", 64)
+    size.end = true
+    var kind = page.column_of("kind", "Kind", 80)
+    kind.sorts = false
+    page.Table { columns: [name, size, kind], pad: 12, gap: 16 }
+}
+
+fn describe(t: page.Table, count: int) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.heads(mut v, "heads", "Columns", t)
+    page.list(mut v, "list", "Files", count, -1, 28, page.box(page.FILL, page.FILL))
+    page.entry(mut v, 0, false, t)
+    for c in t.columns { page.text(mut v, c.key, "abc", page.cell(c, page.look(theme.TEXT))) }
+    page.end(mut v)
+    page.end(mut v)
+    v
+}
+
+// A window as a program keeps it: its columns, and what the pointer and the keyboard do.
+struct Desk {
+    t: page.Table,
+    hands: hands.Hands,
+    wide: int,
+    scale: int,
+    count: int,
+}
+
+fn desk(t: page.Table, wide: int, scale: int) -> Desk {
+    Desk { t: copy t, hands: hands.hands(), wide: wide, scale: scale, count: 2 }
+}
+
+fn show(mut d: Desk, f: letters.Face, t: theme.Theme) {
+    let _none = look(mut d, f, t, false)
+}
+
+fn seen(mut d: Desk, f: letters.Face, t: theme.Theme) -> List[str] {
+    look(mut d, f, t, true)
+}
+
+// To list all that is seen takes long in an interpreter.
+fn look(mut d: Desk, f: letters.Face, t: theme.Theme, lists: bool) -> List[str] {
+    var v = describe(d.t, d.count)
+    let bad = page.finish(mut v)
+    if bad != "" { print(bad) }
+    let s = lay.Scale { num: d.scale, den: 1 }
+    let places = lay.arrange(v, d.wide * d.scale, 100 * d.scale, s, t, f)
+    let _moved = hands.learn(mut d.hands, v, places, s, t)
+    if lists then marks.listed(v, places, hands.touch(d.hands)) else List[str]()
+}
+
+fn heed(mut d: Desk, a: hands.Act) -> str {
+    if a.kind == hands.WIDENED {
+        d.t.columns[a.index].wide = a.wide
+        return "wide {a.index} {a.wide}"
+    }
+    let names = ["nothing", "looks", "pressed", "unused", "picked", "opened", "sorted"]
+    names[a.kind] + (if a.index < 0 then "" else " {a.index}")
+}
+
+fn at(mut d: Desk, x: int, f: letters.Face, t: theme.Theme) -> str {
+    let _looks = hands.move_to(mut d.hands, x, 10)
+    let a = hands.drag(mut d.hands)
+    let did = heed(mut d, a)
+    show(mut d, f, t)
+    did
+}
+
+fn press(mut d: Desk, x: int, f: letters.Face, t: theme.Theme) -> str {
+    let _there = at(mut d, x, f, t)
+    let a = hands.press(mut d.hands, 0, 0)
+    heed(mut d, a)
+}
+
+fn release(mut d: Desk) -> str {
+    let a = hands.release(mut d.hands)
+    heed(mut d, a)
+}
+
+fn key(mut d: Desk, symbol: int, held: int, f: letters.Face, t: theme.Theme) -> str {
+    let a = hands.key(mut d.hands, symbol, held, false)
+    let did = heed(mut d, a)
+    show(mut d, f, t)
+    did
+}
+
+// Where each line that contains `word` says it stands across the window.
+fn across(lines: List[str], word: str) -> str {
+    var out = ""
+    for s in lines {
+        if !s.starts_with(word) { continue }
+        let words = s.split(" ")
+        let from = words[2].split(",")
+        let size = words[3].split("x")
+        out = out + "{from[0]}+{size[0]} "
+    }
+    out
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+
+    // At many widths and three scales, also where there is too little room, and with and without a scroll bar.
+    var bad = ""
+    for count in [2, 50] {
+        for step in 0..35 {
+            let wide = 100 + 7 * step
+            for scale in 1..4 {
+                var d = desk(table(), wide, scale)
+                d.count = count
+                let lines = seen(mut d, f, t)
+                let above = across(lines, "/heads/")
+                if above != across(lines, "/list/0/") || above == "" {
+                    bad = "{count} in {wide} at {scale}: {above}"
+                }
+            }
+        }
+    }
+    check("heads.above", bad == "", bad)
+    var d = desk(table(), 320, 1)
+    let lines = seen(mut d, f, t)
+    let places = across(lines, "/heads/") + across(lines, "/list ") + lines[1]
+    check(
+        "heads.places",
+        places == "12+120 148+64 228+80 0+320 /heads heads 0,0 320x24 \"Columns\"",
+        places,
+    )
+
+    let down = press(mut d, 170, f, t)
+    let up = release(mut d)
+    let _d1 = press(mut d, 170, f, t)
+    let _d2 = at(mut d, 50, f, t)
+    let away = release(mut d)
+    check("heads.press", "{down}, {up}; {away}" == "looks, sorted 1; looks", "{down}, {up}; {away}")
+    let fixed = "{press(mut d, 260, f, t)}, {release(mut d)}"
+    check("heads.press.fixed", fixed == "nothing, nothing", fixed)
+    check("heads.press.focus", hands.touch(d.hands).focused == "", hands.touch(d.hands).focused)
+
+    // Both columns stand at the right end, so the one after the edge changes, and the edge goes with the pointer.
+    let _e1 = press(mut d, 142, f, t)
+    let right = at(mut d, 152, f, t)
+    let edge = across(seen(mut d, f, t), "/heads/size")
+    let left = at(mut d, 122, f, t)
+    let same = at(mut d, 122, f, t)
+    let end = release(mut d)
+    let moved = "{right} {edge}; {left} {same}; {end}"
+    check("heads.edge", moved == "wide 1 54 158+54 ; wide 1 84 nothing; looks", moved)
+    var e = desk(table(), 320, 1)
+    show(mut e, f, t)
+    let _f1 = press(mut e, 218, f, t)
+    let second = at(mut e, 208, f, t)
+    check("heads.edge.second", second == "wide 2 90", second)
+    // The one that fills keeps its least width, and so does the one that changes.
+    let most = at(mut e, 10, f, t)
+    let least = at(mut e, 319, f, t)
+    check("heads.edge.ends", "{most}; {least}" == "wide 2 140; wide 2 40", "{most}; {least}")
+    let escape = key(mut e, hands.ESCAPE, 0, f, t)
+    let after = "{at(mut e, 100, f, t)} {release(mut e)}"
+    check(
+        "heads.edge.escape",
+        escape == "wide 2 80" && after == "nothing nothing",
+        "{escape}; {after}",
+    )
+    // Without a column that fills, all stand at the left, and the one before the edge changes.
+    var plain = table()
+    plain.columns[0].wide = 100
+    var g = desk(plain, 320, 1)
+    show(mut g, f, t)
+    let _g1 = press(mut g, 120, f, t)
+    let grown = at(mut g, 130, f, t)
+    check("heads.edge.plain", grown == "wide 0 110", grown)
+    var h = desk(table(), 320, 2)
+    show(mut h, f, t)
+    let _h1 = press(mut h, 280, f, t)
+    let scaled = at(mut h, 300, f, t)
+    check("heads.edge.scale", scaled == "wide 1 54", scaled)
+
+    var k = desk(table(), 320, 1)
+    show(mut k, f, t)
+    let _k1 = key(mut k, hands.TAB, 0, f, t)
+    let focus = "{hands.touch(k.hands).focused} {hands.touch(k.hands).head}"
+    let start = "{key(mut k, hands.LEFT, 0, f, t)} {hands.touch(k.hands).head}"
+    let fills = key(mut k, hands.RIGHT, hands.CTRL, f, t)
+    let by_name = key(mut k, hands.ENTER, 0, f, t)
+    let _k2 = key(mut k, hands.RIGHT, 0, f, t)
+    let wider = key(mut k, hands.RIGHT, hands.CTRL, f, t)
+    let less = key(mut k, hands.LEFT, hands.CTRL, f, t)
+    let _k3 = key(mut k, hands.RIGHT, 0, f, t)
+    let _k4 = key(mut k, hands.RIGHT, 0, f, t)
+    let last = "{hands.touch(k.hands).head} {key(mut k, hands.ENTER, 0, f, t)}"
+    let keys = "{focus}; {start}; {fills}; {by_name}; {wider}; {less}; {last}"
+    check(
+        "heads.keys",
+        keys == "/heads 0; looks 0; nothing; sorted 0; wide 1 72; wide 1 64; 2 nothing",
+        keys,
+    )
+    let others = "{key(mut k, 32, 0, f, t)} {key(mut k, 97, 0, f, t)} {key(mut k, hands.DOWN, 0, f, t)}"
+    check("heads.keys.others", others == "unused unused unused", others)
+    let _k5 = key(mut k, hands.TAB, 0, f, t)
+    check("heads.keys.next", hands.touch(k.hands).focused == "/list", hands.touch(k.hands).focused)
+
+    // Two keys before the columns are described again, and then the pointer, all from what is there by now.
+    var q = desk(table(), 320, 1)
+    show(mut q, f, t)
+    let _q1 = hands.key(mut q.hands, hands.TAB, 0, false)
+    let _q2 = hands.key(mut q.hands, hands.RIGHT, 0, false)
+    let one = hands.key(mut q.hands, hands.RIGHT, hands.CTRL, false)
+    let two = hands.key(mut q.hands, hands.RIGHT, hands.CTRL, false)
+    var last_wide: int = 0
+    for i in 0..10 {
+        let a = hands.key(mut q.hands, hands.RIGHT, hands.CTRL, false)
+        if a.kind == hands.WIDENED { last_wide = a.wide }
+    }
+    // The first column was 120 wide and keeps its 60, so the second goes from 64 to 124.
+    let turn = "{one.wide} {two.wide} {last_wide}"
+    check("heads.keys.turn", turn == "72 80 124", turn)
+
+    var nameless = table()
+    nameless.columns[1].label = ""
+    var v = describe(nameless, 2)
+    let wrong = page.finish(mut v)
+    check("heads.wrong", wrong == "/heads/size: a control without a name", wrong)
+    letters.end(take f)
+    print("DONE heads")
+    0
+}

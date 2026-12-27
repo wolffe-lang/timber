@@ -607,3 +607,32 @@ key down
 key n
 wait title described few at 199
 '''
+
+# In 240 pixels the second column begins at 164, so the edge is at 156.
+[[row]]
+name = "window.heads"
+run = ["table"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+point 180 10
+click
+wait title sorted /heads 1
+point 156 10
+press left
+point 146 10
+wait title wide 1 74
+point 176 10
+wait title wide 1 44
+release left
+key tab
+key right
+key ctrl+right
+# Ctrl is a key too, and holds back what comes with it. This wakes a program that would sleep over that.
+pause 200
+point 175 10
+wait title wide 1 52
+key enter
+wait title sorted /heads 1
+'''

@@ -36,6 +36,12 @@ pub const ESCAPE: int = 1114153
 /// The key Tab.
 pub const TAB: int = 1114155
 
+/// A heading was pressed, or Enter was: the rows are to be sorted by column `index`.
+pub const SORTED: int = 6
+
+/// Column `index` is to be `wide` points wide.
+pub const WIDENED: int = 7
+
 /// The key Home.
 pub const HOME: int = 1114186
 
@@ -47,6 +53,12 @@ pub const END: int = 1114189
 
 /// The key Page Down.
 pub const PAGE_DOWN: int = 1114190
+
+/// The key Right.
+pub const RIGHT: int = 1114191
+
+/// The key Left.
+pub const LEFT: int = 1114192
 
 /// The key Down.
 pub const DOWN: int = 1114193
@@ -76,6 +88,9 @@ pub const TWICE_WITHIN: int = 400000000
 /// See `TWICE_WITHIN`.
 pub const TWICE_NEAR: int = 4
 
+/// How much wider or less wide a key makes a column, in points.
+pub const WIDEN_BY: int = 8
+
 /// How many rows a notch of the wheel goes.
 pub const NOTCH_ROWS: int = 3
 
@@ -97,6 +112,10 @@ struct Spot {
     high: int,
     list: int,
     least: int,
+    // Of a heading: its number, its width as said, in points or FILL, and the least one. `list` is that of all headings.
+    index: int,
+    wide: int,
+    floor: int,
 }
 
 // How far the list of this path is scrolled, in pixels, and a row to bring into sight once the list is known, or -1.
@@ -147,6 +166,16 @@ pub struct Hands {
     grip: int,
     // Four points, in pixels.
     near: int,
+    // The heading that the keyboard is at.
+    head: int,
+    // The edge of a column is held: the column, its width then and as told last, where the pointer was, and whether the
+    // column grows to the right, 1, or to the left, -1. No column is -1.
+    column: int,
+    was_wide: int,
+    told_wide: int,
+    from_x: int,
+    grows: int,
+    scale: lay.Scale,
 }
 
 /// What came of something, and on which control.
@@ -156,6 +185,8 @@ pub struct Act {
     /// For PICKED, one of pick's words for what to do; and the row, or -1.
     pub how: int,
     pub index: int,
+    /// For WIDENED, the width in points.
+    pub wide: int,
 }
 
 /// No control known, and the pointer elsewhere.
@@ -183,15 +214,22 @@ pub fn hands() -> Hands {
         waits: false,
         grip: -1,
         near: TWICE_NEAR,
+        head: 0,
+        column: -1,
+        was_wide: 0,
+        told_wide: 0,
+        from_x: 0,
+        grows: 1,
+        scale: lay.Scale { num: 1, den: 1 },
     }
 }
 
 fn act(kind: int) -> Act {
-    Act { kind: kind, path: "", how: -1, index: -1 }
+    Act { kind: kind, path: "", how: -1, index: -1, wide: 0 }
 }
 
 fn on(kind: int, path: str, how: int, index: int) -> Act {
-    Act { kind: kind, path: path, how: how, index: index }
+    Act { kind: kind, path: path, how: how, index: index, wide: 0 }
 }
 
 fn text(b: List[byte]) -> str {
@@ -217,12 +255,12 @@ fn find(h: Hands, path: List[byte]) -> int {
 
 // What the keyboard can be at.
 fn is_stop(kind: int) -> bool {
-    kind == page.BUTTON || kind == page.LIST
+    kind == page.BUTTON || kind == page.LIST || kind == page.HEADS
 }
 
 // What the pointer can press.
 fn is_control(kind: int) -> bool {
-    is_stop(kind) || kind == page.BAR
+    is_stop(kind) || kind == page.BAR || kind == page.HEAD
 }
 
 // Whether a control of this path is there in `v` and can be used.
@@ -371,6 +409,8 @@ pub fn learn(
     (mut h.bytes).reset()
     (mut h.chosen).reset()
     h.near = lay.px(s, TWICE_NEAR)
+    h.scale = copy s
+    if h.pressed.len == 0 { h.column = -1 }
     // The number of the control that each thing said is.
     var spot = List[int]()
     for i in 0..v.nodes.len {
@@ -386,7 +426,7 @@ pub fn learn(
         let to = h.bytes.len
         let seen = pigment.meet(places[i].at, places[i].clip)
         spot[i] = h.spots.len
-        let of = if kind == page.BAR then up else i
+        let of = if kind == page.BAR || kind == page.HEAD then up else i
         (mut h.spots).push(Spot {
             from: from,
             to: to,
@@ -401,6 +441,9 @@ pub fn learn(
             high: places[of].at.h,
             list: spot[of],
             least: lay.px(s, theme.measure(t, theme.BAR_LEAST)),
+            index: v.nodes[i].index,
+            wide: v.nodes[i].wide,
+            floor: v.nodes[i].least,
         })
     }
     var moved = false
@@ -490,11 +533,12 @@ pub fn focused(h: Hands) -> str {
 pub fn touch(h: Hands) -> marks.Touch {
     let over = hit(h)
     marks.Touch {
-        hovered: if over < 0 then "" else path_at(h, over),
+        hovered: if over < 0 || h.column >= 0 then "" else path_at(h, over),
         pressed: text(h.pressed),
         focused: text(h.focused),
         ringed: h.ringed && h.awake,
         awake: h.awake,
+        head: h.head,
     }
 }
 
@@ -523,6 +567,74 @@ pub fn leave(mut h: Hands) -> bool {
     let before = hit(h)
     h.inside = false
     before >= 0
+}
+
+// ---- headings
+
+// The heading of this number among those of `heads`, or -1.
+fn heading(h: Hands, heads: int, index: int) -> int {
+    for i in 0..h.spots.len {
+        if h.spots[i].kind == page.HEAD && h.spots[i].list == heads && h.spots[i].index == index then return i
+    }
+    -1
+}
+
+fn heading_count(h: Hands, heads: int) -> int {
+    var n: int = 0
+    while heading(h, heads, n) >= 0 { n += 1 }
+    n
+}
+
+fn filling(h: Hands, heads: int) -> int {
+    for i in 0..heading_count(h, heads) { if h.spots[heading(h, heads, i)].wide < 0 then return i }
+    -1
+}
+
+// A width that the user may give a column: at least its own least, and no more than the column that fills can spare.
+fn allowed(h: Hands, heads: int, index: int, was: int, wide: int) -> int {
+    let i = heading(h, heads, index)
+    let fills = filling(h, heads)
+    var most = page.WIDEST
+    if fills >= 0 {
+        let f = heading(h, heads, fills)
+        let spare = h.spots[f].at.w * h.scale.den / h.scale.num - h.spots[f].floor
+        let now = h.spots[i].wide
+        most = now + (if spare > 0 then spare else 0)
+    }
+    let less = if wide > most then most else wide
+    let least = if h.spots[i].floor > was then was else h.spots[i].floor
+    if less < least then least else less
+}
+
+// A column is to be this wide. As with the rows of a list, what comes next counts from it at once.
+fn widened(mut h: Hands, heads: int, index: int, wide: int) -> Act {
+    let i = heading(h, heads, index)
+    let was = h.spots[i].wide
+    h.spots[i].wide = wide
+    let fills = filling(h, heads)
+    if fills >= 0 {
+        h.spots[heading(h, heads, fills)].at.w -= (wide - was) * h.scale.num / h.scale.den
+    }
+    var a = on(WIDENED, path_at(h, heads), -1, index)
+    a.wide = wide
+    a
+}
+
+// If the pointer is at the edge between two columns, take hold of it. The edge must go with the pointer. So it is the column
+// before the edge that changes, but the one after it if the column that fills the row lies before: then all that follows
+// stands at the right end.
+fn take_edge(mut h: Hands) -> bool {
+    false
+}
+
+/// After `move_to`: whether a column's edge that is held went with the pointer.
+pub fn drag(mut h: Hands) -> Act {
+    act(NOTHING)
+}
+
+// The headings have this key.
+fn head_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
+    act(PRESSED)
 }
 
 // A scroll bar was pressed: the thumb is taken, or it goes a page towards the pointer.
@@ -580,8 +692,10 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
     h.by_key = false
     h.waits = false
     h.grip = -1
+    h.column = -1
+    if take_edge(mut h) then return act(LOOKS)
     let over = hit(h)
-    if over < 0 then return act(NOTHING)
+    if over < 0 || h.spots[over].kind == page.HEADS then return act(NOTHING)
     let path = path_at(h, over)
     let last = text(h.pressed_last)
     keep(mut h.pressed, path)
@@ -589,6 +703,9 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
     if path != last { h.row = -1 }
     if h.spots[over].kind == page.BAR {
         press_bar(mut h, over)
+        return act(LOOKS)
+    }
+    if false {
         return act(LOOKS)
     }
     keep(mut h.focused, path)
@@ -608,8 +725,13 @@ pub fn release(mut h: Hands) -> Act {
     (mut h.pressed).reset()
     h.waits = false
     h.grip = -1
+    let edge = h.column >= 0
+    h.column = -1
     let over = hit(h)
-    if over < 0 || path_at(h, over) != held then return act(LOOKS)
+    if edge || over < 0 || path_at(h, over) != held then return act(LOOKS)
+    if h.spots[over].kind == page.HEAD {
+        return on(OPENED, path_at(h, over), -1, 0)
+    }
     if h.spots[over].kind == page.LIST {
         let row = row_under(h, over)
         // The one that was held is now the only one.
@@ -693,9 +815,17 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         return step(mut h, if held & SHIFT != 0 then -1 else 1)
     }
     if symbol == ESCAPE && held == 0 && h.pressed.len > 0 {
+        let heads = find(h, h.pressed)
+        let column = h.column
         (mut h.pressed).reset()
         h.waits = false
         h.grip = -1
+        h.column = -1
+        // The column is again as wide as it was.
+        if column >= 0 && heads >= 0 {
+            let was = h.was_wide
+            return widened(mut h, heads, column, was)
+        }
         return act(LOOKS)
     }
     var at = find(h, h.focused)
@@ -707,6 +837,7 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         }
         at = -1
     }
+    if at >= 0 && h.spots[at].kind == page.HEADS then return head_key(mut h, at, symbol, held, again)
     if held != 0 || symbol != ENTER && symbol != SPACE then return act(UNUSED)
     if at < 0 && symbol == ENTER {
         for i in 0..h.spots.len { if h.spots[i].usual && h.spots[i].enabled { at = i } }

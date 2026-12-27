@@ -8,6 +8,9 @@ pub const NATURAL: int = -1
 /// A length that takes what is left over.
 pub const FILL: int = -2
 
+/// The widest that a column can be made, in points.
+pub const WIDEST: int = 4096
+
 /// Puts what it holds side by side.
 pub const ROW: int = 0
 
@@ -40,6 +43,21 @@ pub const ITEM: int = 9
 
 /// The scroll bar of a list. It is said by `end`.
 pub const BAR: int = 10
+
+/// The headings above a list.
+pub const HEADS: int = 11
+
+/// One heading. It is said by `heads`.
+pub const HEAD: int = 12
+
+/// The rows are not in the order of this column.
+pub const UNSORTED: int = 0
+
+/// They are, the least first.
+pub const RISING: int = 1
+
+/// They are, the greatest first.
+pub const FALLING: int = 2
 
 /// At the beginning: left or top.
 pub const START: int = 0
@@ -88,6 +106,43 @@ pub struct Box {
 /// A box of this size with no ground and no room around what it holds.
 pub fn box(wide: int, high: int) -> Box {
     Box { wide: wide, high: high, least: 0, pad: 0, gap: 0, across: START, ground: -1, round: 0 }
+}
+
+/// A column of a list. The program keeps these, and changes them when the user does.
+pub struct Column {
+    /// The key of its heading.
+    pub key: str,
+    pub label: str,
+    /// Its width in points, or FILL.
+    pub wide: int,
+    /// The least width the user can give it, in points.
+    pub least: int,
+    /// Whether the heading and the texts stand at the right, as numbers do.
+    pub end: bool,
+    /// UNSORTED, RISING or FALLING.
+    pub order: int,
+    /// Whether a press on the heading sorts.
+    pub sorts: bool,
+}
+
+/// A column with its texts at the left, by which the rows can be sorted but are not.
+pub fn column_of(key: str, label: str, wide: int) -> Column {
+    Column {
+        key: key,
+        label: label,
+        wide: wide,
+        least: 40,
+        end: false,
+        order: UNSORTED,
+        sorts: true,
+    }
+}
+
+/// The columns of a list, with the room at both sides of a row and between two columns, in points.
+pub struct Table {
+    pub columns: List[Column],
+    pub pad: int,
+    pub gap: int,
 }
 
 /// How a text or an icon looks.
@@ -150,6 +205,8 @@ pub struct Node {
     /// Which row of the list this is, and whether it is selected.
     pub index: int,
     pub chosen: bool,
+    /// The order of the rows, for a heading.
+    pub order: int,
     /// How far a list is scrolled, in pixels. The window puts it here.
     pub shift: int,
 }
@@ -202,6 +259,7 @@ fn plain(kind: int, key: str) -> Node {
         lead: -1,
         index: -1,
         chosen: false,
+        order: UNSORTED,
         shift: 0,
     }
 }
@@ -269,6 +327,53 @@ pub fn item(mut v: Page, index: int, chosen: bool, gap: int) {
     begin(mut v, ITEM, "{index}", b)
     v.nodes[at].index = index
     v.nodes[at].chosen = chosen
+}
+
+/// The headings of a list, directly above it and as wide as it is, with a name for who cannot see them.
+pub fn heads(mut v: Page, key: str, name: str, t: Table) {
+    var b = box(FILL, NATURAL)
+    b.pad = t.pad
+    b.gap = t.gap
+    let at = v.nodes.len
+    begin(mut v, HEADS, key, b)
+    v.nodes[at].text = name
+    for i in 0..t.columns.len {
+        var n = plain(HEAD, t.columns[i].key)
+        n.text = t.columns[i].label
+        n.wide = t.columns[i].wide
+        n.high = FILL
+        n.least = t.columns[i].least
+        n.along = if t.columns[i].end then END else START
+        n.index = i
+        n.order = t.columns[i].order
+        n.enabled = t.columns[i].sorts
+        put(mut v, take n)
+    }
+    end(mut v)
+}
+
+/// Begin a row of a list whose columns have headings. Say one thing for each column, as wide as `cell` or `cell_box` says.
+pub fn entry(mut v: Page, index: int, chosen: bool, t: Table) {
+    let at = v.nodes.len
+    item(mut v, index, chosen, t.gap)
+    v.nodes[at].pad = t.pad
+}
+
+/// The look of a text or an icon that is a whole cell of this column.
+pub fn cell(c: Column, l: Look) -> Look {
+    var out = copy l
+    out.wide = c.wide
+    out.least = c.least
+    out.along = if c.end then END else START
+    out
+}
+
+/// The box of a cell that holds several things. Begin it with `row`.
+pub fn cell_box(c: Column) -> Box {
+    var b = box(c.wide, NATURAL)
+    b.least = c.least
+    b.across = CENTRE
+    b
 }
 
 fn dress(mut n: Node, l: Look) {

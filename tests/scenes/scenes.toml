@@ -153,6 +153,53 @@ draw = [
     "text 132 90 quiet 255 1 KB",
 ]
 
+# The headings of a list, 24 high. Columns at 8, 112 and 184, which are 88, 56 and 48 wide. An arrow is four lines.
+
+[[scene]]
+name = "heads"
+size = [240, 80]
+draw = [
+    "flat 0 0 240 80 sheet",
+    "text 8 4 text 255 Name",
+    "flat 47 10 1 1 text",
+    "flat 46 11 3 1 text",
+    "flat 45 12 5 1 text",
+    "flat 44 13 7 1 text",
+    "text 136 4 quiet 255 Size",
+    "flat 104 6 1 12 line",
+    "frame 108 0 64 24 6 2 ring",
+    "text 184 4 quiet 255 Kind",
+    "flat 176 6 1 12 line",
+    "text 8 30 text 255 a.txt",
+    "text 136 30 quiet 255 9 KB",
+    "text 184 30 quiet 255 Text",
+    "text 8 58 text 255 longer name",
+    "text 136 58 quiet 255 9 KB",
+    "text 184 58 quiet 255 Text",
+]
+
+[[scene]]
+name = "heads-end"
+size = [240, 80]
+draw = [
+    "flat 0 0 240 80 sheet",
+    "text 8 4 text 255 Name",
+    "text 136 4 text 255 Size",
+    "flat 125 10 7 1 text",
+    "flat 126 11 5 1 text",
+    "flat 127 12 3 1 text",
+    "flat 128 13 1 1 text",
+    "flat 104 6 1 12 line",
+    "text 184 4 quiet 255 Kind",
+    "flat 176 6 1 12 line",
+    "text 8 30 text 255 a.txt",
+    "text 136 30 quiet 255 9 KB",
+    "text 184 30 quiet 255 Text",
+    "text 8 58 text 255 longer name",
+    "text 136 58 quiet 255 9 KB",
+    "text 184 58 quiet 255 Text",
+]
+
 # The window of tests/window/main.lu.
 
 [[scene]]

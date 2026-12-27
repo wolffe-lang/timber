@@ -22,6 +22,7 @@
 //! name that it opened. It takes no care to describe the list in between. With `quiet` it is the same, but after a key that
 //! changes nothing it does not describe its window at all. The key `n` says how often it did since `s`, "few" up to four, and
 //! which row is the current one.
+//! With `table` its list has headings, and it says which was pressed and how wide a column is to be.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
 //! is over.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
@@ -83,6 +84,24 @@ fn side_of(u: ui.Ui) -> str {
     } else {
         "none"
     }
+}
+
+// Three rows under headings: the first column fills, the second is 64 wide.
+fn describe_table(size: int) -> page.Page {
+    let columns = [page.column_of("name", "Name", page.FILL), page.column_of("size", "Size", size)]
+    let t = page.Table { columns: columns, pad: 12, gap: 16 }
+    var v = page.page(theme.SHEET)
+    page.heads(mut v, "heads", "Columns", t)
+    page.list(mut v, "files", "Files", 3, -1, 28, page.box(page.FILL, page.FILL))
+    for i in 0..3 {
+        page.entry(mut v, i, false, t)
+        for c in t.columns {
+            page.text(mut v, c.key, "{c.key} {i}", page.cell(c, page.look(theme.TEXT)))
+        }
+        page.end(mut v)
+    }
+    page.end(mut v)
+    v
 }
 
 // Rows with names, for a program that changes them.
@@ -159,6 +178,8 @@ fn main() -> int {
     // How often the window was described, also when the program went to sleep last.
     var described: int = 0
     var at_sleep: int = 0
+    let tabled = words.len > 0 && words[0] == "table"
+    var size: int = 64
     let paned = words.len > 0 && words[0] == "panes"
     var chosen = pick.none()
     // How many rows the last description had, and the one that went out first.
@@ -249,6 +270,11 @@ fn main() -> int {
                     }
                 } else if e.kind == ui.OPENED {
                     ui.title(mut u, "opened {e.index}")
+                } else if e.kind == ui.SORTED {
+                    ui.title(mut u, "sorted {e.path} {e.index}")
+                } else if e.kind == ui.WIDENED {
+                    size = e.wide
+                    ui.title(mut u, "wide {e.index} {e.wide}")
                 } else if e.kind == ui.TYPED {
                     match copy e.text {
                         // The key before it has said what there is to say.
@@ -306,6 +332,8 @@ fn main() -> int {
                     describe_names(names, chosen)
                 } else if paned {
                     describe_panes()
+                } else if tabled {
+                    describe_table(size)
                 } else if listed {
                     describe_list(u, chosen)
                 } else {
