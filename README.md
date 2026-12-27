@@ -5,8 +5,9 @@ The toolkit of aurora, a desktop for [PAX](https://github.com/wolffe-lang/pax), 
 the one theme that every program shares, and draws again only what changed.
 
 **Status: early.** A program can open one window at the display server of [horizon](https://github.com/wolffe-lang/horizon),
-with boxes, texts and buttons that the pointer and the keyboard press, in dark or light. There are no lists, fields or menus
-yet, and a plain frame stands for every icon. Nothing has run on PAX. Names will change, so do not depend on it yet.
+with boxes, texts, buttons and lists that the pointer and the keyboard use, in dark or light. A list may have millions of
+rows, since only those in sight are described. There are no column headers, fields or menus yet, and a plain frame stands for
+every icon. Nothing has run on PAX. Names will change, so do not depend on it yet.
 
 ```wolf
 var v = page.page(theme.STRIP)
@@ -48,7 +49,8 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 | `lay/` | from the description to places in pixels |
 | `marks/` | from places to marks, and what differs between two lists of them |
 | `draw/` | from marks to pixels, through pigment |
-| `hands/` | what the pointer and the keyboard do to controls |
+| `hands/` | what the pointer and the keyboard do to controls, and how far each list is scrolled |
+| `pick/` | which rows of a list are selected, for the program to keep |
 | `ui/` | the window: what the display server says, two shared pictures, and when one is sent |
 | `unicode/` | character tables, copied from [yew](https://github.com/wolffe-lang/yew) |
 | `horizon/` | the generated client of the display protocol and its socket, copied |

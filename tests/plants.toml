@@ -189,7 +189,7 @@ red = ["hands.press.elsewhere"]
 name = "reach a disabled control with the keyboard"
 file = "hands/hands.lu"
 within = "fn step("
-edits = [["if h.spots[at].enabled {", "if true {"]]
+edits = [["if h.spots[at].enabled && is_stop", "if is_stop"]]
 families = ["hands"]
 red = ["hands.tab", "hands.tab.back", "hands.tab.ctrl", "hands.tab.none", "hands.keys", "hands.keys.locks", "hands.keeps", "hands.gone"]
 
@@ -215,7 +215,7 @@ file = "ui/ui.lu"
 within = "fn put("
 edits = [["if parts.len == 0 && !u.is_owed_size then return", "if false then return"]]
 families = ["window"]
-red = ["window.alike", "window.different", "window.idle", "window.newest"]
+red = ["window.alike", "window.different", "window.idle", "window.newest", "window.list.idle"]
 
 [[plant]]
 name = "wake once a second to see whether something happened"
@@ -223,7 +223,7 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["os_wait_ready(over, 0, -1)", "os_wait_ready(over, 0, 1000)"]]
 families = ["window"]
-red = ["window.idle"]
+red = ["window.idle", "window.list.idle"]
 
 [[plant]]
 name = "type the space that pressed a button"
@@ -301,3 +301,91 @@ file = "theme/default.theme"
 edits = [["away_edge = #ba7718", "away_edge = #df8e1d"]]
 families = ["contrast"]
 red = ["contrast.light.edges"]
+
+[[plant]]
+name = "take a range from the row of the last key"
+file = "pick/pick.lu"
+within = "pub fn apply("
+edits = [["let first = if p.anchor < row then p.anchor else row", "let first = if p.lead < row then p.lead else row"], ["let last = if p.anchor < row then row else p.anchor", "let last = if p.lead < row then row else p.lead"]]
+families = ["pick"]
+red = ["pick.range", "pick.range.first", "pick.random"]
+
+[[plant]]
+name = "leave two runs that touch apart"
+file = "pick/pick.lu"
+within = "pub fn mark("
+edits = [["if chosen && a <= to && b >= from {", "if chosen && a < to && b > from {"]]
+families = ["pick"]
+red = ["pick.toggle", "pick.random"]
+
+[[plant]]
+name = "name one row too few at the foot"
+file = "lay/lay.lu"
+within = "pub fn sight("
+edits = [["(from + high + row - 1) / row", "(from + high) / row"]]
+families = ["list"]
+red = ["list.sight", "list.bar", "list.fingers", "list.first", "list.keys.down", "list.keys.far", "list.places", "list.wheel"]
+
+[[plant]]
+name = "scroll past the last row"
+file = "lay/lay.lu"
+within = "pub fn furthest("
+edits = [["count * row - high", "count * row"]]
+families = ["list"]
+red = ["list.sight", "list.reveal", "list.wheel"]
+
+[[plant]]
+name = "let the other rows go when a selected one is pressed"
+file = "hands/hands.lu"
+within = "fn press_list("
+edits = [["if is_chosen(h, i, row) {", "if false {"]]
+families = ["list"]
+red = ["list.click.chosen"]
+
+[[plant]]
+name = "take any second press for a double one"
+file = "hands/hands.lu"
+within = "fn press_list("
+edits = [["time - h.since <= TWICE_WITHIN", "time >= h.since"]]
+families = ["list"]
+red = ["list.twice.not", "list.twice"]
+
+[[plant]]
+name = "do not bring the row of a key into sight"
+file = "hands/hands.lu"
+within = "fn list_key("
+edits = [["let _moved = show_row(mut h, i, index)", "let _moved = false"]]
+families = ["list"]
+red = ["list.keys.far", "list.large"]
+
+[[plant]]
+name = "give the keyboard to a scroll bar"
+file = "hands/hands.lu"
+within = "fn press_bar("
+edits = [["let t = thumb_of(h, i)", "h.focused = copy h.pressed\n    let t = thumb_of(h, i)"]]
+families = ["list"]
+red = ["list.bar.focus"]
+
+[[plant]]
+name = "show a list though rows of it are missing"
+file = "ui/ui.lu"
+within = "pub fn show("
+edits = [["if !again && (", "if false && ("]]
+families = ["window"]
+red = ["window.list.first"]
+
+[[plant]]
+name = "leave the corners between selected rows"
+file = "marks/marks.lu"
+within = "fn of_item("
+edits = [["if is_chosen(v, list, v.nodes[i].index - 1) {", "if false {"]]
+families = ["scenes"]
+red = ["scenes.list-dark-1", "scenes.list-dark-2", "scenes.list-light-1", "scenes.list-light-2", "scenes.list-idle-dark-1", "scenes.list-idle-dark-2", "scenes.list-idle-light-1", "scenes.list-idle-light-2"]
+
+[[plant]]
+name = "never sleep once rows of a list were missing"
+file = "ui/ui.lu"
+within = "pub fn show("
+edits = [["    u.lacks = false\n", ""]]
+families = ["window"]
+red = ["window.list.idle", "window.list", "window.list.first", "window.list.twice"]

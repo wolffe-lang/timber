@@ -28,6 +28,7 @@ ON = {
     "fill": ["strip", "sheet", "menu", "control", "hover"],
     "fill_idle": ["strip", "sheet", "menu"],
     "accent": ["strip", "sheet", "control"],
+    "off": ["strip", "sheet"],
 }
 
 
