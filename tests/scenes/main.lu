@@ -226,6 +226,55 @@ fn field_in_row() -> Scene {
     Scene { v: v, wide: 160, high: 56, touch: touch }
 }
 
+fn grid() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.grid(mut v, "files", "Files", 3, 2, 80, 88, page.box(page.FILL, page.FILL))
+    for i in 0..3 {
+        page.tile(mut v, i, i == 1)
+        page.icon(mut v, "icon", "file", "", 32, page.look(theme.TEXT))
+        page.name(mut v, "name", if i == 1 then "longer name" else "a.txt", page.look(theme.TEXT))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    var touch = marks.untouched()
+    touch.focused = "/files"
+    touch.ringed = true
+    Scene { v: v, wide: 176, high: 160, touch: touch }
+}
+
+fn dots() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.list(mut v, "files", "Files", 2, 1, 28, page.box(page.FILL, page.FILL))
+    for i in 0..2 {
+        page.item(mut v, i, i == 1, 8)
+        page.dot(mut v, "red", 1, 8, -1)
+        page.dot(mut v, "blue", 5, 8, if i == 0 then theme.QUIET else -1)
+        page.text(mut v, "name", if i == 0 then "a.txt" else "b.txt", page.look(theme.TEXT))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    var touch = marks.untouched()
+    touch.focused = "/files"
+    Scene { v: v, wide: 120, high: 56, touch: touch }
+}
+
+fn frame(scale: int) -> Scene {
+    var v = page.page(theme.SHEET)
+    page.list(mut v, "files", "Files", 3, 1, 28, page.box(page.FILL, page.FILL))
+    let names = ["a.txt", "b.txt", "c.txt"]
+    for i in 0..3 {
+        page.item(mut v, i, i == 1, 8)
+        page.text(mut v, "name", names[i], page.look(theme.TEXT))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    var touch = marks.untouched()
+    touch.focused = "/files"
+    touch.framed = pigment.rect(60 * scale, 20 * scale, 51 * scale, 41 * scale)
+    touch.framed_in = "/files"
+    Scene { v: v, wide: 120, high: 84, touch: touch }
+}
+
 fn show(name: str, scene: Scene, dark: bool, scale: int) -> !int {
     var c = copy scene
     let bad = page.finish(mut c.v)
@@ -288,6 +337,9 @@ fn main() -> !int {
             let _l = show("heads-end", heads(false), dark, scale)?
             let _m = show("field", fields(), dark, scale)?
             let _n = show("field-row", field_in_row(), dark, scale)?
+            let _o = show("grid", grid(), dark, scale)?
+            let _p = show("dots", dots(), dark, scale)?
+            let _q = show("frame", frame(scale), dark, scale)?
         }
     }
     print("DONE scenes")

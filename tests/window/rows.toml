@@ -689,3 +689,24 @@ type z
 key enter
 wait title named zabcdefgh at /all/name
 '''
+
+# A frame from the empty part of the first row to the fourth and back to the second; Escape gives back the one row that was
+# selected by the press.
+[[row]]
+name = "window.frame"
+run = ["list"]
+steps = '''
+wait windows 1
+resize 240 140
+wait size 240 140
+point 200 10
+press left
+wait title picked 0 of 1
+point 190 90
+wait title framed 4 at 3
+point 190 40
+wait title framed 2 at 1
+key escape
+wait title framed 1 at 0
+release left
+'''

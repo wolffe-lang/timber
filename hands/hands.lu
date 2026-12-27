@@ -55,6 +55,9 @@ pub const CANCELLED: int = 10
 /// Nothing yet: the text of this key comes next, and is for the field.
 pub const AWAITS: int = 11
 
+/// A frame is drawn around rows: `frame` says which it touches.
+pub const FRAMED: int = 15
+
 /// The key Home.
 pub const HOME: int = 1114186
 
@@ -143,6 +146,17 @@ struct Spot {
     value_to: int,
     caret: int,
     start: int,
+    // Of a grid: how many cells stand side by side, and how wide they are. A list has 1 and 0.
+    across: int,
+    cell: int,
+}
+
+// What is in a row or in a cell of a grid. In a grid only this can be pressed; in a row all can, but beside it a drag draws a
+// frame.
+struct Target {
+    list: int,
+    index: int,
+    at: pigment.Rect,
 }
 
 // How far the list of this path is scrolled, in pixels, and a row to bring into sight once the list is known, or -1.
@@ -182,6 +196,7 @@ pub struct Hands {
     rolls: List[Roll],
     names: List[byte],
     chosen: List[Chosen],
+    targets: List[Target],
     // The row that was pressed last, when and where: for a second press. -1 is none.
     row: int,
     since: int,
@@ -202,6 +217,14 @@ pub struct Hands {
     told_wide: int,
     from_x: int,
     grows: int,
+    // A drag from here draws a frame; it is drawn; it adds to what is selected. Where it began, counted from the beginning of
+    // all the rows, and what was told of it last.
+    may_frame: bool,
+    frames: bool,
+    adds: bool,
+    frame_x: int,
+    frame_y: int,
+    told_frame: List[int],
     scale: lay.Scale,
 }
 
@@ -218,6 +241,7 @@ pub struct Act {
     /// begins.
     pub extends: bool,
     pub x: int,
+    pub frame: pick.Frame,
 }
 
 /// No control known, and the pointer elsewhere.
@@ -238,6 +262,7 @@ pub fn hands() -> Hands {
         rolls: List[Roll](),
         names: List[byte](),
         chosen: List[Chosen](),
+        targets: List[Target](),
         row: -1,
         since: 0,
         at_x: 0,
@@ -251,16 +276,40 @@ pub fn hands() -> Hands {
         told_wide: 0,
         from_x: 0,
         grows: 1,
+        may_frame: false,
+        frames: false,
+        adds: false,
+        frame_x: 0,
+        frame_y: 0,
+        told_frame: List[int](),
         scale: lay.Scale { num: 1, den: 1 },
     }
 }
 
 fn act(kind: int) -> Act {
-    Act { kind: kind, path: "", how: -1, index: -1, wide: 0, extends: false, x: 0 }
+    Act {
+        kind: kind,
+        path: "",
+        how: -1,
+        index: -1,
+        wide: 0,
+        extends: false,
+        x: 0,
+        frame: pick.no_frame(),
+    }
 }
 
 fn on(kind: int, path: str, how: int, index: int) -> Act {
-    Act { kind: kind, path: path, how: how, index: index, wide: 0, extends: false, x: 0 }
+    Act {
+        kind: kind,
+        path: path,
+        how: how,
+        index: index,
+        wide: 0,
+        extends: false,
+        x: 0,
+        frame: pick.no_frame(),
+    }
 }
 
 fn text(b: List[byte]) -> str {
@@ -350,11 +399,16 @@ fn list_at(h: Hands, path: str) -> int {
     -1
 }
 
+// In how many lines the things of a list or a grid stand.
+fn lines_of(h: Hands, i: int) -> int {
+    lay.lines(h.spots[i].count, h.spots[i].across)
+}
+
 // Scroll the list of this spot. Answers whether that changes anything.
 fn roll_to(mut h: Hands, i: int, shift: int) -> bool {
     let path = path_at(h, i)
     let n = make_roll(mut h, path)
-    let to = lay.held(shift, h.spots[i].count, h.spots[i].row, h.spots[i].high)
+    let to = lay.held(shift, lines_of(h, i), h.spots[i].row, h.spots[i].high)
     if to == h.rolls[n].shift then return false
     h.rolls[n].shift = to
     true
@@ -363,12 +417,12 @@ fn roll_to(mut h: Hands, i: int, shift: int) -> bool {
 fn shift_of(h: Hands, i: int) -> int {
     let n = roll_of(h, path_at(h, i))
     if n < 0 then return 0
-    lay.held(h.rolls[n].shift, h.spots[i].count, h.spots[i].row, h.spots[i].high)
+    lay.held(h.rolls[n].shift, lines_of(h, i), h.spots[i].row, h.spots[i].high)
 }
 
 // Scroll as little as brings the whole row into sight.
 fn show_row(mut h: Hands, i: int, index: int) -> bool {
-    let from = index * h.spots[i].row
+    let from = index / h.spots[i].across * h.spots[i].row
     let now = shift_of(h, i)
     let foot = from + h.spots[i].row - h.spots[i].high
     let least = if now < foot then foot else now
@@ -394,14 +448,18 @@ pub fn visible(h: Hands, path: str, count: int) -> lay.Sight {
     let n = roll_of(h, path)
     let there = lay.sight(
         if n < 0 then 0 else h.rolls[n].shift,
-        count,
+        lay.lines(count, h.spots[i].across),
         h.spots[i].row,
         h.spots[i].high,
     )
     if there.end == 0 then return there
     lay.Sight {
-        first: if there.first > 0 then there.first - 1 else 0,
-        end: if there.end < count then there.end + 1 else count,
+        first: if there.first > 0 then (there.first - 1) * h.spots[i].across else 0,
+        end: if (there.end + 1) * h.spots[i].across < count {
+            (there.end + 1) * h.spots[i].across
+        } else {
+            count
+        },
     }
 }
 
@@ -439,6 +497,7 @@ pub fn learn(
     (mut h.spots).reset()
     (mut h.bytes).reset()
     (mut h.chosen).reset()
+    (mut h.targets).reset()
     h.near = lay.px(s, TWICE_NEAR)
     h.scale = copy s
     if h.pressed.len == 0 { h.column = -1 }
@@ -448,8 +507,19 @@ pub fn learn(
         (mut spot).push(-1)
         let kind = v.nodes[i].kind
         let up = v.nodes[i].up
-        if kind == page.ITEM && v.nodes[i].chosen {
+        if (kind == page.ITEM || kind == page.TILE) && v.nodes[i].chosen {
             (mut h.chosen).push(Chosen { list: spot[up], index: v.nodes[i].index })
+        }
+        let is_empty = kind == page.SPACE || kind == page.LINE
+        if !is_empty &&
+            up >= 0 &&
+            (v.nodes[up].kind == page.TILE || v.nodes[up].kind == page.ITEM) {
+            let r = pigment.meet(places[i].inked, places[i].clip)
+            (mut h.targets).push(Target {
+                list: spot[v.nodes[up].up],
+                index: v.nodes[up].index,
+                at: r,
+            })
         }
         if !is_control(v.nodes[i].kind) { continue }
         let from = h.bytes.len
@@ -484,6 +554,8 @@ pub fn learn(
             value_to: to + v.nodes[i].value.len,
             caret: v.nodes[i].caret,
             start: places[i].at.x + lay.px(s, lay.FIELD_ROOM) - places[i].shift,
+            across: places[of].across,
+            cell: places[of].cell,
         })
     }
     var moved = false
@@ -502,6 +574,12 @@ pub fn learn(
 
 // The row of a list that is under the pointer, or -1.
 fn row_under(h: Hands, i: int) -> int {
+    if h.spots[i].cell > 0 {
+        for one in h.targets {
+            if one.list == i && pigment.contains(one.at, h.x, h.y) then return one.index
+        }
+        return -1
+    }
     let row = (h.y - h.spots[i].top + shift_of(h, i)) / h.spots[i].row
     if row < h.spots[i].count then row else -1
 }
@@ -513,12 +591,7 @@ fn is_chosen(h: Hands, list: int, index: int) -> bool {
 
 fn thumb_of(h: Hands, i: int) -> lay.Thumb {
     let list = h.spots[i].list
-    lay.thumb(
-        h.spots[i].high,
-        h.spots[i].count * h.spots[i].row,
-        shift_of(h, list),
-        h.spots[i].least,
-    )
+    lay.thumb(h.spots[i].high, lines_of(h, i) * h.spots[i].row, shift_of(h, list), h.spots[i].least)
 }
 
 /// The wheel was turned by so many notches, or fingers moved by so many pixels; down is above 0. The list under the pointer
@@ -527,7 +600,9 @@ pub fn scroll(mut h: Hands, notches: int, pixels: int) -> bool {
     let over = hit(h)
     if over < 0 || h.spots[over].kind != page.LIST && h.spots[over].kind != page.BAR then return false
     let i = h.spots[over].list
-    let by = notches * NOTCH_ROWS * h.spots[i].row + pixels
+    // Three rows are 84 points, and a line of a grid is higher than that.
+    let notch = if h.spots[i].cell > 0 then lay.px(h.scale, 84) else NOTCH_ROWS * h.spots[i].row
+    let by = notches * notch + pixels
     let now = shift_of(h, i)
     roll_to(mut h, i, now + by)
 }
@@ -579,6 +654,8 @@ pub fn touch(h: Hands) -> marks.Touch {
         ringed: h.ringed && h.awake,
         awake: h.awake,
         head: h.head,
+        framed: framed(h),
+        framed_in: if h.frames then text(h.pressed) else "",
     }
 }
 
@@ -593,7 +670,7 @@ pub fn move_to(mut h: Hands, x: int, y: int) -> bool {
         let i = find(h, h.pressed)
         if i < 0 then return false
         let list = h.spots[i].list
-        let total = h.spots[i].count * h.spots[i].row
+        let total = lines_of(h, i) * h.spots[i].row
         let at = y - h.spots[i].top - h.grip
         let to = lay.shift_at(h.spots[i].high, total, thumb_of(h, i).length, at)
         let moved = roll_to(mut h, list, to)
@@ -691,6 +768,7 @@ fn take_edge(mut h: Hands) -> bool {
 pub fn drag(mut h: Hands) -> Act {
     let field = find(h, h.pressed)
     if field >= 0 && h.spots[field].kind == page.FIELD then return placed(h, field, true)
+    if field >= 0 && h.may_frame then return draw_frame(mut h, field)
     if h.column < 0 then return act(NOTHING)
     let heads = find(h, h.pressed)
     if heads < 0 || heading(h, heads, h.column) < 0 then return act(NOTHING)
@@ -838,6 +916,23 @@ fn picked(mut h: Hands, i: int, path: str, how: int, index: int) -> Act {
     on(PICKED, path, how, index)
 }
 
+// ---- a frame around rows
+
+// Whether the pointer is on an icon or a text of a list, and not beside it.
+fn on_content(h: Hands, i: int) -> bool {
+    for one in h.targets { if one.list == i && pigment.contains(one.at, h.x, h.y) then return true }
+    false
+}
+
+fn draw_frame(mut h: Hands, i: int) -> Act {
+    act(NOTHING)
+}
+
+// The frame as it is on the window now.
+fn framed(h: Hands) -> pigment.Rect {
+    pigment.rect(0, 0, 0, 0)
+}
+
 // A list was pressed.
 fn press_list(mut h: Hands, i: int, path: str, held: int, time: int) -> Act {
     let row = row_under(h, i)
@@ -851,6 +946,12 @@ fn press_list(mut h: Hands, i: int, path: str, held: int, time: int) -> Act {
     h.since = time
     h.at_x = h.x
     h.at_y = h.y
+    h.may_frame = !on_content(h, i) && held & ALT == 0
+    h.frames = false
+    h.adds = held != 0
+    h.frame_x = h.x - h.spots[i].at.x
+    h.frame_y = h.y - h.spots[i].top + shift_of(h, i)
+    if row < 0 && held != 0 then return act(LOOKS)
     if row < 0 then return picked(mut h, i, path, pick.NONE, -1)
     if twice then return on(OPENED, path, -1, row)
     if held == CTRL then return picked(mut h, i, path, pick.TOGGLE, row)
@@ -900,10 +1001,13 @@ pub fn release(mut h: Hands) -> Act {
     if h.pressed.len == 0 then return act(NOTHING)
     let held = text(h.pressed)
     let waits = h.waits
+    let framed = h.frames
+    h.may_frame = false
+    h.frames = false
     (mut h.pressed).reset()
     h.waits = false
     h.grip = -1
-    let edge = h.column >= 0
+    let edge = h.column >= 0 || framed
     h.column = -1
     let over = hit(h)
     if edge || over < 0 || path_at(h, over) != held then return act(LOOKS)
@@ -963,14 +1067,35 @@ fn list_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
         return if again then act(NOTHING) else on(OPENED, path, -1, lead)
     }
     let rows = h.spots[i].high / h.spots[i].row
-    let leaf = if rows < 1 then 1 else rows
+    let across = h.spots[i].across
+    let leaf = (if rows < 1 then 1 else rows) * across
+    let grid = h.spots[i].cell > 0
     let to = if symbol == HOME {
         0
     } else if symbol == END {
         count - 1
     } else if symbol == DOWN {
-        lead + 1
+        if lead < 0 {
+            0
+        } else if lead + across < count {
+            lead + across
+        } else if grid && lead / across == (count - 1) / across {
+            // Nothing stands under the last line.
+            lead
+        } else {
+            count - 1
+        }
     } else if symbol == UP {
+        if lead < 0 {
+            count - 1
+        } else if lead < across {
+            (if grid then lead else 0)
+        } else {
+            lead - across
+        }
+    } else if grid && symbol == RIGHT {
+        lead + 1
+    } else if grid && symbol == LEFT {
         if lead < 0 then count - 1 else lead - 1
     } else if symbol == PAGE_DOWN {
         lead + leaf
@@ -995,10 +1120,18 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
     if symbol == ESCAPE && held == 0 && h.pressed.len > 0 {
         let heads = find(h, h.pressed)
         let column = h.column
+        let framed = h.frames
+        h.may_frame = false
+        h.frames = false
         (mut h.pressed).reset()
         h.waits = false
         h.grip = -1
         h.column = -1
+        if framed && heads >= 0 {
+            var a = on(FRAMED, path_at(h, heads), -1, -1)
+            a.frame.undone = true
+            return a
+        }
         // The column is again as wide as it was.
         if column >= 0 && heads >= 0 {
             let was = h.was_wide

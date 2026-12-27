@@ -1,0 +1,227 @@
+//! A grid. The window is 260 wide, so beside the scroll bar of 8 there is room for two cells of 112, and each is 126 wide. A cell
+//! is 120 high. Its icon of 64 stands at 31 across and 10 down in it, and its name 82 down, over the whole cell but for 10 at
+//! both sides.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.pick
+use timber.theme
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+struct Desk {
+    count: int,
+    wide: int,
+    chosen: pick.Pick,
+    hands: hands.Hands,
+}
+
+fn desk(count: int, wide: int) -> Desk {
+    Desk { count: count, wide: wide, chosen: pick.none(), hands: hands.hands() }
+}
+
+fn describe(d: Desk) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.grid(
+        mut v,
+        "files",
+        "Files",
+        d.count,
+        d.chosen.lead,
+        112,
+        120,
+        page.box(page.FILL, page.FILL),
+    )
+    let sight = hands.visible(d.hands, "/files", d.count)
+    for i in sight.first..sight.end {
+        page.tile(mut v, i, pick.has(d.chosen, i))
+        page.icon(mut v, "icon", "file", "", 64, page.look(theme.TEXT))
+        page.name(mut v, "name", "file {i}", page.look(theme.TEXT))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    v
+}
+
+fn show(mut d: Desk, f: letters.Face, t: theme.Theme) -> List[lay.Place] {
+    let s = lay.Scale { num: 1, den: 1 }
+    var places = List[lay.Place]()
+    // The second time the rows in sight are known.
+    for turn in 0..2 {
+        var v = describe(d)
+        let bad = page.finish(mut v)
+        if bad != "" { print(bad) }
+        hands.place(d.hands, mut v)
+        places = lay.arrange(v, d.wide, 300, s, t, f)
+        let _moved = hands.learn(mut d.hands, v, places, s, t)
+        if turn == 1 && !lay.covers(v, places, s) { print("a tile is missing") }
+    }
+    places
+}
+
+fn heed(mut d: Desk, a: hands.Act) -> str {
+    if a.kind == hands.PICKED {
+        pick.apply(mut d.chosen, a.how, a.index, d.count)
+        return if a.how == pick.NONE then "none" else "{d.chosen.lead}"
+    }
+    if a.kind == hands.OPENED then return "opened {a.index}"
+    if a.kind == hands.UNUSED then "unused" else "nothing"
+}
+
+fn keys(mut d: Desk, symbols: List[int], f: letters.Face, t: theme.Theme) -> str {
+    var out = ""
+    for symbol in symbols {
+        let a = hands.key(mut d.hands, symbol, 0, false)
+        out = out + heed(mut d, a) + " "
+        let _s = show(mut d, f, t)
+    }
+    out
+}
+
+fn click(mut d: Desk, x: int, y: int, held: int, time: int) -> str {
+    let _m = hands.move_to(mut d.hands, x, y)
+    let a = hands.press(mut d.hands, held, time)
+    let did = heed(mut d, a)
+    let b = hands.release(mut d.hands)
+    let _r = heed(mut d, b)
+    did
+}
+
+fn sight(d: Desk) -> str {
+    let s = hands.visible(d.hands, "/files", d.count)
+    "{s.first}-{s.end}"
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+
+    // How many cells, and how wide: one at least, though it is too narrow then.
+    var many = ""
+    for wide in [60, 231, 232, 260, 343, 344, 1000] {
+        var d = desk(7, wide)
+        let places = show(mut d, f, t)
+        many = many + "{places[1].across}x{places[1].cell} "
+    }
+    check("grid.cells", many == "1x52 1x223 2x112 2x126 2x167 3x112 8x124 ", many)
+
+    // Seven stand in four lines, 480 high, in a window that is 300 high.
+    var d = desk(7, 260)
+    let places = show(mut d, f, t)
+    var where = ""
+    // The window, the grid, and then a tile, its icon and its name each.
+    for i in [2, 3, 4, 5, 8] {
+        where = where + "{places[i].at.x},{places[i].at.y} {places[i].at.w}x{places[i].at.h} "
+    }
+    check(
+        "grid.places",
+        where == "0,0 126x120 31,10 64x64 10,82 106x16 126,0 126x120 0,120 126x120 ",
+        where,
+    )
+
+    let _tab = hands.key(mut d.hands, hands.TAB, 0, false)
+    let _s0 = show(mut d, f, t)
+    let moves = keys(
+        mut d,
+        [
+            hands.DOWN,
+            hands.RIGHT,
+            hands.RIGHT,
+            hands.LEFT,
+            hands.DOWN,
+            hands.DOWN,
+            hands.DOWN,
+            hands.DOWN,
+            hands.UP,
+            hands.HOME,
+            hands.UP,
+            hands.LEFT,
+            hands.END,
+            hands.RIGHT,
+        ],
+        f,
+        t,
+    )
+    check("grid.keys", moves == "0 1 2 1 3 5 6 6 4 0 0 0 6 6 ", moves)
+    let first = sight(d)
+    let leaves = keys(mut d, [hands.PAGE_UP, hands.PAGE_DOWN, hands.PAGE_UP], f, t)
+    check("grid.page", first == "0-7" && leaves == "2 6 2 ", "{first} {leaves}")
+
+    var p = desk(7, 260)
+    let _s1 = show(mut p, f, t)
+    // On the icon of 0, on the name of 1, between icon and name, beside the icon, on the icon of 2, and under the last line.
+    let presses = "{click(mut p, 40, 20, 0, 0)} {click(mut p, 180, 90, 0, 1000)} {click(mut p, 40, 78, 0, 2000)} {click(mut p, 20, 40, 0, 3000)} {click(mut p, 40, 140, 0, 4000)} {click(mut p, 254, 5, 0, 5000)}"
+    let _s2 = show(mut p, f, t)
+    let range = "{click(mut p, 40, 20, 0, 1000000000)} {click(mut p, 180, 140, hands.SHIFT, 2000000000)} {pick.count(p.chosen)}"
+    let _s3 = show(mut p, f, t)
+    let twice = "{click(mut p, 180, 20, 0, 3000000000)} {click(mut p, 180, 20, 0, 3100000000)}"
+    check(
+        "grid.press",
+        presses == "0 1 none none 2 nothing" && range == "0 3 4" && twice == "nothing opened 1",
+        "{presses}; {range}; {twice}",
+    )
+
+    // A million: 500,000 lines of 120. The wheel goes 84 points a notch.
+    var m = desk(1000000, 260)
+    let _s4 = show(mut m, f, t)
+    let begin = sight(m)
+    let _m = hands.move_to(mut m.hands, 40, 20)
+    let _w = hands.scroll(mut m.hands, 3, 0)
+    let turned = sight(m)
+    hands.reveal(mut m.hands, "/files", 999999)
+    let end = sight(m)
+    hands.reveal(mut m.hands, "/files", 500001)
+    let middle = sight(m)
+    let all = "{begin} {turned} {end} {middle}"
+    check("grid.large", all == "0-8 2-12 999992-1000000 499998-500008", all)
+
+    // After the wheel the last of seven stands alone in the fourth line, and that is in sight as a whole: 180 of 480 are above.
+    var e = desk(7, 260)
+    let _s5 = show(mut e, f, t)
+    let _e = hands.move_to(mut e.hands, 40, 190)
+    let _w1 = hands.scroll(mut e.hands, 10, 0)
+    let _s6 = show(mut e, f, t)
+    let last = click(mut e, 40, 190, 0, 0)
+    check("grid.last", last == "6", last)
+
+    // A name has two lines, and the second is cut in the middle: 94 pixels are 11 letters.
+    let names = [
+        "short.txt",
+        "a holiday by the sea.jpeg",
+        "abcdefghijklmnopqrstuvwxyz0123456789.jpeg",
+    ]
+    var lines = ""
+    for name in names {
+        for part in letters.few_lines(f, name, 13, 94, 2) { lines = lines + part + "|" }
+    }
+    check("grid.names", lines == "short.txt|a holiday|by th….jpeg|abcdefghijk|lmnop….jpeg|", lines)
+
+    // Ctrl+End and Ctrl+Home take the keyboard there, and the selection stays; Ctrl+Space then adds.
+    var c = desk(7, 260)
+    pick.apply(mut c.chosen, pick.ONLY, 1, 7)
+    let _c = show(mut c, f, t)
+    hands.give(mut c.hands, "/files")
+    var far = ""
+    for one in [hands.END, 32, hands.HOME] {
+        let a = hands.key(mut c.hands, one, hands.CTRL, false)
+        let _h = heed(mut c, a)
+        let _c1 = show(mut c, f, t)
+        far = far + "{c.chosen.lead}: {pick.count(c.chosen)}, {sight(c)}; "
+    }
+    check("grid.keys.far", far == "6: 1, 0-7; 6: 2, 0-7; 0: 2, 0-7; " && pick.has(c.chosen, 6), far)
+
+    var v = page.page(theme.SHEET)
+    page.grid(mut v, "files", "Files", 3, -1, 112, 120, page.box(page.FILL, page.FILL))
+    page.item(mut v, 0, false, 0)
+    page.end(mut v)
+    page.end(mut v)
+    let wrong = page.finish(mut v)
+    check("grid.wrong", wrong == "/files/0: a grid holds tiles, and a list rows", wrong)
+    letters.end(take f)
+    print("DONE grid")
+    0
+}

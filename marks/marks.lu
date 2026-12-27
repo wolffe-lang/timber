@@ -70,11 +70,23 @@ pub struct Touch {
     pub awake: bool,
     /// Which of the headings the keyboard is at, if it is at them.
     pub head: int,
+    /// The frame that is drawn around rows, on the window in pixels, and the path of their list.
+    pub framed: pigment.Rect,
+    pub framed_in: str,
 }
 
 /// Nothing is touched.
 pub fn untouched() -> Touch {
-    Touch { hovered: "", pressed: "", focused: "", ringed: false, awake: true, head: 0 }
+    Touch {
+        hovered: "",
+        pressed: "",
+        focused: "",
+        ringed: false,
+        awake: true,
+        head: 0,
+        framed: pigment.rect(0, 0, 0, 0),
+        framed_in: "",
+    }
 }
 
 /// What a picture is made with.
@@ -315,7 +327,9 @@ fn of_field(
 // The number of the list's row that a thing is in, or that it is; -1 outside of one.
 fn row_of(v: page.Page, i: int) -> int {
     var at = i
-    while at >= 0 && v.nodes[at].kind != page.ITEM { at = v.nodes[at].up }
+    while at >= 0 && v.nodes[at].kind != page.ITEM && v.nodes[at].kind != page.TILE {
+        at = v.nodes[at].up
+    }
     at
 }
 
@@ -382,13 +396,28 @@ fn of_item(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: 
     }
 }
 
+// A plate behind the icon of a selected thing in a grid, or the ring around the one that the keyboard is at.
+fn of_tile(mut p: Picture, v: page.Page, i: int, places: List[lay.Place], s: Style, touch: Touch) {}
+
+// A name under a picture, on the colour of the selection if it is selected: as wide as its widest line.
+fn of_name(
+    mut p: Picture,
+    v: page.Page,
+    i: int,
+    o: lay.Place,
+    s: Style,
+    touch: Touch,
+    f: letters.Face,
+) {}
+
 fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {
     if o.at.h == 0 then return
     let list = v.nodes[i].up
-    let total = v.nodes[list].count * lay.row_px(s.scale, v.nodes[list].points)
+    let lines = lay.lines(v.nodes[list].count, o.across)
+    let total = lines * lay.row_px(s.scale, v.nodes[list].points)
     let shift = lay.held(
         v.nodes[list].shift,
-        v.nodes[list].count,
+        lines,
         lay.row_px(s.scale, v.nodes[list].points),
         o.at.h,
     )
@@ -468,7 +497,11 @@ fn of_head(
         touch.head == v.nodes[i].index {
         let side = lay.px(s.scale, ARROW_ROOM)
         let r = pigment.rect(o.at.x - side, o.at.y, o.at.w + 2 * side, o.at.h)
-        ring_in(mut p, lay.Place { at: r, clip: copy p.whole, shift: 0 }, s)
+        ring_in(
+            mut p,
+            lay.Place { at: copy r, clip: copy p.whole, shift: 0, across: 1, cell: 0, inked: r },
+            s,
+        )
     }
 }
 
@@ -510,6 +543,10 @@ pub fn build(
             }
         } else if kind == page.ITEM {
             of_item(mut p, v, i, places[i], s, touch)
+        } else if kind == page.TILE {
+            of_tile(mut p, v, i, places, s, touch)
+        } else if kind == page.NAME {
+            of_name(mut p, v, i, places[i], s, touch, f)
         } else if kind == page.HEADS {
             p.whole = copy places[i].clip
         } else if kind == page.HEAD {
@@ -522,7 +559,8 @@ pub fn build(
             of_text(mut p, n, places[i], s, f)
         } else if kind == page.ICON {
             var n = copy v.nodes[i]
-            n.ink = ink_on(v, i, touch)
+            // In a grid it stands on a plate and not on the colour of the selection.
+            if v.nodes[v.nodes[i].up].kind != page.TILE { n.ink = ink_on(v, i, touch) }
             of_icon(mut p, n, places[i], s, mut k)
         } else if kind == page.LINE {
             let m = mark(FLAT, places[i].at, places[i].clip, colour(s, v.nodes[i].ink))
@@ -665,6 +703,9 @@ fn kind_name(kind: int) -> str {
         "heads",
         "head",
         "field",
+        "tile",
+        "name",
+        "dot",
     ]
     copy names[kind]
 }

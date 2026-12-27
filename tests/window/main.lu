@@ -285,6 +285,9 @@ fn main() -> int {
                     }
                 } else if e.kind == ui.OPENED {
                     ui.title(mut u, "opened {e.index}")
+                } else if e.kind == ui.FRAMED {
+                    pick.frame(mut chosen, e.frame, 1000)
+                    ui.title(mut u, "framed {pick.count(chosen)} at {chosen.lead}")
                 } else if e.kind == ui.EDITED {
                     let _changed = edit.apply(mut name, e.how, e.extends, e.text, e.at)
                     if dozes {

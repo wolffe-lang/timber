@@ -53,6 +53,15 @@ pub const HEAD: int = 12
 /// A line of text that the user can change.
 pub const FIELD: int = 13
 
+/// One of the things in a grid.
+pub const TILE: int = 14
+
+/// A name under a picture, centred, in two lines at most.
+pub const NAME: int = 15
+
+/// The dot of a label.
+pub const DOT: int = 16
+
 /// The rows are not in the order of this column.
 pub const UNSORTED: int = 0
 
@@ -212,6 +221,8 @@ pub struct Node {
     pub order: int,
     /// How far a list or the text of a field is scrolled, in pixels. The window puts it here.
     pub shift: int,
+    /// How wide a cell of a grid should be at least, in points. A list of rows has 0.
+    pub cell: int,
     /// What stands in a field, where its caret is and where the other end of the selection, in bytes.
     pub value: str,
     pub caret: int,
@@ -268,6 +279,7 @@ fn plain(kind: int, key: str) -> Node {
         chosen: false,
         order: UNSORTED,
         shift: 0,
+        cell: 0,
         value: "",
         caret: 0,
         anchor: 0,
@@ -337,6 +349,38 @@ pub fn item(mut v: Page, index: int, chosen: bool, gap: int) {
     begin(mut v, ITEM, "{index}", b)
     v.nodes[at].index = index
     v.nodes[at].chosen = chosen
+}
+
+/// A grid of `count` things, from left to right and then down. It is a list in all else: the same events, `visible` and
+/// `reveal`, so a selection stays when the view changes. A cell is `wide` points wide and `high` high; what is left over at the
+/// right is shared out among the cells. Then describe the tiles in sight with `tile`, and `end` it.
+pub fn grid(mut v: Page, key: str, name: str, count: int, lead: int, wide: int, high: int, b: Box) {
+    let at = v.nodes.len
+    list(mut v, key, name, count, lead, high, b)
+    v.nodes[at].cell = if wide < 1 then 1 else wide
+}
+
+/// Thing `index` of a grid, until `end`: put an icon in it, and a `name` or a field under that. If it is `chosen`, the icon
+/// stands on a plate and the name on the colour of the selection.
+pub fn tile(mut v: Page, index: int, chosen: bool) {
+    var b = box(FILL, FILL)
+    b.pad = 10
+    b.gap = 8
+    b.across = CENTRE
+    let at = v.nodes.len
+    begin(mut v, TILE, "{index}", b)
+    v.nodes[at].index = index
+    v.nodes[at].chosen = chosen
+}
+
+/// The name of a thing in a grid. If two lines are not enough, the second is cut in the middle, so that the end of a file's
+/// name stays in sight.
+pub fn name(mut v: Page, key: str, s: str, l: Look) {
+    var n = plain(NAME, key)
+    dress(mut n, l)
+    n.text = s
+    n.wide = FILL
+    put(mut v, take n)
 }
 
 /// The headings of a list, directly above it and as wide as it is, with a name for who cannot see them.
@@ -422,6 +466,16 @@ pub fn icon(mut v: Page, key: str, name: str, other: str, points: int, l: Look) 
     put(mut v, take n)
 }
 
+/// The dot of label 1 to 7, `points` wide. `ring` is a role of the theme for a ring at its edge, or -1. On a selected row it has
+/// one by itself, since a label may have the colour of the selection.
+pub fn dot(mut v: Page, key: str, label: int, points: int, ring: int) {
+    var n = plain(DOT, key)
+    n.index = label
+    n.points = points
+    n.ink = ring
+    put(mut v, take n)
+}
+
 /// A line across the box it is in, in the colour of a role.
 pub fn line(mut v: Page, ink: int) {
     var n = plain(LINE, "")
@@ -466,7 +520,10 @@ pub fn field(
     n.anchor = anchor
     n.other = hint
     n.wide = wide
-    if v.open.len > 0 && v.nodes[v.open[v.open.len - 1]].kind == ITEM { n.high = 26 }
+    if v.open.len > 0 && v.nodes[v.open[v.open.len - 1]].kind == ITEM ||
+        v.open.len > 0 && v.nodes[v.open[v.open.len - 1]].kind == TILE {
+        n.high = 26
+    }
     put(mut v, take n)
 }
 
@@ -493,9 +550,10 @@ pub fn finish(mut v: Page) -> str {
         if key.contains("/") || key.starts_with("#") then return "{path}: a key has no / and does not begin with #"
         if there.get(path) else false then return "{path}: this key stands twice"
         there[path] = true
-        if kind == ITEM && v.nodes[up].kind != LIST then return "{path}: a row outside of a list"
-        if v.nodes[up].kind == LIST && kind != ITEM && kind != BAR then return "{path}: a list holds only rows"
-        if kind == ITEM && (v.nodes[i].index < 0 || v.nodes[i].index >= v.nodes[up].count) {
+        let one_of = kind == ITEM || kind == TILE
+        if one_of && v.nodes[up].kind != LIST then return "{path}: a row outside of a list"
+        if v.nodes[up].kind == LIST && !one_of && kind != BAR then return "{path}: a list holds only rows"
+        if one_of && (v.nodes[i].index < 0 || v.nodes[i].index >= v.nodes[up].count) {
             return "{path}: the list has no such row"
         }
         if kind == LIST && v.nodes[i].points < 1 then return "{path}: its rows have no height"

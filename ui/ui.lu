@@ -33,6 +33,7 @@ use timber.lay
 use timber.letters
 use timber.marks
 use timber.page
+use timber.pick
 use timber.theme
 
 /// Nothing more has happened.
@@ -74,6 +75,10 @@ pub const SUBMITTED: int = 11
 
 /// Escape was pressed in the field at `path`.
 pub const CANCELLED: int = 12
+
+/// The user draws a frame around rows of the list or things of the grid at `path`: `pick.frame` selects what `frame` says.
+/// Several of these may come before the next `show`.
+pub const FRAMED: int = 14
 
 /// The window is over, and `text` says why. Nothing can be shown any more. A program with a wait of its own must take the
 /// window out of it now: the line to a server that is gone is ready for ever.
@@ -129,6 +134,7 @@ pub struct Event {
     pub wide: int,
     pub extends: bool,
     pub at: int,
+    pub frame: pick.Frame,
 }
 
 /// What a window begins with.
@@ -457,6 +463,7 @@ fn plain(kind: int) -> Event {
         wide: 0,
         extends: false,
         at: 0,
+        frame: pick.no_frame(),
     }
 }
 
@@ -550,6 +557,7 @@ fn told(act: int) -> int {
     if act == hands.WIDENED then return WIDENED
     if act == hands.EDITED then return EDITED
     if act == hands.SUBMITTED then return SUBMITTED
+    if act == hands.FRAMED then return FRAMED
     if act == hands.CANCELLED then CANCELLED else NOTHING
 }
 
@@ -564,6 +572,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         wide: 0,
         extends: false,
         x: 0,
+        frame: pick.no_frame(),
     }
     if e.kind == horizon.POINTER_ENTER {
         let m = horizon.as_pointer_enter(e) else return plain(NOTHING)
@@ -626,6 +635,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
     out.index = a.index
     out.wide = a.wide
     out.extends = a.extends
+    out.frame = copy a.frame
     out.text = typed
     if kind == EDITED && a.how == edit.PLACE {
         let size = lay.style_px(u.style.theme, u.style.scale, page.BODY)
