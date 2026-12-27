@@ -1,0 +1,379 @@
+//! The text of a field after what the user did, also against a plain model that keeps every state it was in.
+
+use timber.edit
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+// The text with [ and ] around the selection and | for the caret.
+fn told(e: edit.Edit) -> str {
+    let s = edit.text(e)
+    let a = edit.from(e)
+    let b = edit.to(e)
+    if a == b then return s[0..a] + "|" + s[a..]
+    let left = if e.caret == a then "|[" else "["
+    let right = if e.caret == b then "]|" else "]"
+    s[0..a] + left + s[a..b] + right + s[b..]
+}
+
+fn at_end(s: str) -> edit.Edit {
+    var e = edit.edit(s)
+    let _t = edit.apply(mut e, edit.END, false, "", 0)
+    e
+}
+
+// What is there after these, one after another. Those below 100 move without Shift, and with 100 more they extend.
+fn does(mut e: edit.Edit, hows: List[int]) -> str {
+    var out = ""
+    for how in hows {
+        let _t = edit.apply(mut e, how % 100, how >= 100, "", 0)
+        out = out + (if out == "" then "" else " ") + told(e)
+    }
+    out
+}
+
+fn types(mut e: edit.Edit, s: str) {
+    for c in s.chars() { let _t = edit.apply(mut e, edit.INSERT, false, "{c}", 0) }
+}
+
+fn expect(name: str, got: str, want: str) {
+    check(name, got == want, got)
+}
+
+struct Dice {
+    at: int,
+}
+
+fn roll(mut d: Dice, sides: int) -> int {
+    d.at = (d.at * 1103515245 + 12345) % 2147483648
+    d.at / 65536 % sides
+}
+
+// A state of the model: the text as a list of its characters, the caret and the anchor counted in them.
+struct State {
+    parts: List[str],
+    caret: int,
+    anchor: int,
+}
+
+fn plain(s: State) -> str {
+    var out = ""
+    for x in s.parts { out = out + x }
+    out
+}
+
+// The text of both, with < at the anchor and | at the caret.
+fn of_model(s: State) -> str {
+    var out = ""
+    for i in 0..s.parts.len + 1 {
+        if i == s.anchor { out = out + "<" }
+        if i == s.caret { out = out + "|" }
+        if i < s.parts.len { out = out + s.parts[i] }
+    }
+    out
+}
+
+fn of_edit(e: edit.Edit) -> str {
+    let s = edit.text(e)
+    if e.anchor <= e.caret then return s[0..e.anchor] + "<" + s[e.anchor..e.caret] + "|" + s[e.caret..]
+    s[0..e.caret] + "|" + s[e.caret..e.anchor] + "<" + s[e.anchor..]
+}
+
+fn replaced(s: State, from: int, to: int, new: List[str]) -> State {
+    var parts = List[str]()
+    for i in 0..from { (mut parts).push(copy s.parts[i]) }
+    for x in new { (mut parts).push(copy x) }
+    for i in to..s.parts.len { (mut parts).push(copy s.parts[i]) }
+    State { parts: parts, caret: from + new.len, anchor: from + new.len }
+}
+
+fn is_letter(s: str) -> bool {
+    s != " " && s != "-" && s != "."
+}
+
+// Which character begins at this byte.
+fn place(s: State, byte: int) -> int {
+    var at: int = 0
+    var n: int = 0
+    for x in s.parts {
+        if at >= byte { break }
+        at += x.len
+        n += 1
+    }
+    n
+}
+
+// Random edits. The model undoes by going back to a state that it kept.
+fn against_model(turns: int) -> str {
+    var d = Dice { at: 7 }
+    var e = edit.edit("")
+    let letters = [
+        "a",
+        "b",
+        "\u{e9}",
+        "e\u{301}",
+        "\u{65e5}",
+        " ",
+        "-",
+        ".",
+        "\u{1f469}\u{200d}\u{1f680}",
+        "z",
+    ]
+    let nobody = List[str]()
+    var states = [State { parts: List[str](), caret: 0, anchor: 0 }]
+    var now: int = 0
+    var undone: int = 0
+    var typing = false
+    for turn in 0..turns {
+        let s = copy states[now]
+        let n = s.parts.len
+        let a = if s.caret < s.anchor then s.caret else s.anchor
+        let b = if s.caret < s.anchor then s.anchor else s.caret
+        let kind = roll(mut d, 20)
+        let shift = roll(mut d, 3) == 0
+        if kind == 12 || kind == 13 {
+            if kind == 12 && now > 0 {
+                now -= 1
+                undone += 1
+            }
+            if kind == 13 && now + 1 < states.len { now += 1 }
+            let how = if kind == 12 then edit.UNDO else edit.REDO
+            let _t = edit.apply(mut e, how, false, "", 0)
+            typing = false
+            if edit.text(e) != plain(states[now]) then return "turn {turn}: {edit.text(e)} and not {plain(states[now])}"
+            states[now].caret = place(states[now], e.caret)
+            states[now].anchor = place(states[now], e.anchor)
+            continue
+        }
+        var next = copy s
+        var how: int = -1
+        var text = ""
+        var changes = false
+        var typed = false
+        if kind < 8 {
+            how = edit.INSERT
+            text = copy letters[roll(mut d, letters.len)]
+            next = replaced(s, a, b, [copy text])
+            changes = true
+            typed = true
+        } else if kind == 8 {
+            how = edit.INSERT
+            text = "x-y"
+            next = replaced(s, a, b, ["x", "-", "y"])
+            changes = true
+        } else if kind == 9 || kind == 10 || kind == 11 {
+            how = if kind == 9 {
+                edit.BACK
+            } else if kind == 10 {
+                edit.DELETE
+            } else {
+                edit.WORD_BACK
+            }
+            var from = a
+            var to = b
+            if a == b && kind == 9 && a > 0 { from = a - 1 }
+            if a == b && kind == 10 && b < n { to = b + 1 }
+            if a == b && kind == 11 {
+                while from > 0 && !is_letter(s.parts[from - 1]) { from -= 1 }
+                while from > 0 && is_letter(s.parts[from - 1]) { from -= 1 }
+            }
+            changes = from < to
+            if changes { next = replaced(s, from, to, nobody) }
+        } else {
+            var at = s.caret
+            if kind == 14 {
+                how = edit.LEFT
+                at = if a != b && !shift then a else if at > 0 then at - 1 else 0
+            } else if kind == 15 {
+                how = edit.RIGHT
+                at = if a != b && !shift then b else if at < n then at + 1 else n
+            } else if kind == 16 {
+                how = edit.WORD_RIGHT
+                while at < n && !is_letter(s.parts[at]) { at += 1 }
+                while at < n && is_letter(s.parts[at]) { at += 1 }
+            } else if kind == 17 {
+                how = edit.HOME
+                at = 0
+            } else if kind == 18 {
+                how = edit.END
+                at = n
+            } else {
+                how = edit.WORD_LEFT
+                while at > 0 && !is_letter(s.parts[at - 1]) { at -= 1 }
+                while at > 0 && is_letter(s.parts[at - 1]) { at -= 1 }
+            }
+            next.caret = at
+            if !shift { next.anchor = at }
+            typing = false
+        }
+        let says = edit.apply(mut e, how, shift, text, 0)
+        if says != changes then return "turn {turn}: it says {says} for {how}"
+        if changes {
+            // Letters one after another are one change.
+            if !(typed && typing && a == b) {
+                while states.len > now + 1 { let _s = (mut states).pop() }
+                (mut states).push(copy next)
+                now += 1
+            }
+            typing = typed
+        }
+        states[now] = copy next
+        if of_edit(e) != of_model(next) then return "turn {turn}, {how}: {of_edit(e)} and not {of_model(next)}"
+    }
+    "the same, {undone > 5}"
+}
+
+fn main() {
+    var new = edit.edit("name.txt")
+    let begun = told(new)
+    types(mut new, "new")
+    expect("edit.begin", begun + " " + told(new), "[name.txt]| new|")
+
+    // e with an accent and two letters that make a flag are one step each.
+    let e1 = "e\u{301}"
+    let flag = "\u{1f1e9}\u{1f1ea}"
+    var m = at_end("a{e1}{flag}b")
+    let lefts = does(mut m, [edit.LEFT, edit.LEFT, edit.LEFT, edit.LEFT, edit.LEFT])
+    expect(
+        "edit.left",
+        lefts,
+        "a{e1}{flag}|b a{e1}|{flag}b a|{e1}{flag}b |a{e1}{flag}b |a{e1}{flag}b",
+    )
+    let rights = does(mut m, [edit.RIGHT, edit.RIGHT, edit.RIGHT, edit.RIGHT, edit.RIGHT])
+    expect(
+        "edit.right",
+        rights,
+        "a|{e1}{flag}b a{e1}|{flag}b a{e1}{flag}|b a{e1}{flag}b| a{e1}{flag}b|",
+    )
+
+    var w = at_end("my-photo of.jpeg")
+    let to_left = does(
+        mut w,
+        [edit.WORD_LEFT, edit.WORD_LEFT, edit.WORD_LEFT, edit.WORD_LEFT, edit.WORD_LEFT],
+    )
+    expect(
+        "edit.words.left",
+        to_left,
+        "my-photo of.|jpeg my-photo |of.jpeg my-|photo of.jpeg |my-photo of.jpeg |my-photo of.jpeg",
+    )
+    let to_right = does(
+        mut w,
+        [edit.WORD_RIGHT, edit.WORD_RIGHT, edit.WORD_RIGHT, edit.WORD_RIGHT, edit.WORD_RIGHT],
+    )
+    expect(
+        "edit.words.right",
+        to_right,
+        "my|-photo of.jpeg my-photo| of.jpeg my-photo of|.jpeg my-photo of.jpeg| my-photo of.jpeg|",
+    )
+
+    var g = at_end("abcd")
+    let grows = does(
+        mut g,
+        [
+            edit.LEFT,
+            100 + edit.LEFT,
+            100 + edit.LEFT,
+            100 + edit.RIGHT,
+            100 + edit.HOME,
+            100 + edit.END,
+        ],
+    )
+    expect("edit.extend", grows, "abc|d ab|[c]d a|[bc]d ab|[c]d |[abc]d abc[d]|")
+    var leaves = at_end("abcd")
+    let left_end = does(mut leaves, [edit.LEFT, 100 + edit.LEFT, 100 + edit.LEFT, edit.LEFT])
+    let right_end = does(mut leaves, [100 + edit.RIGHT, 100 + edit.RIGHT, edit.RIGHT])
+    expect(
+        "edit.leave.selection",
+        left_end + "; " + right_end,
+        "abc|d ab|[c]d a|[bc]d a|bcd; a[b]|cd a[bc]|d abc|d",
+    )
+
+    var gone = at_end("a{e1}-bc de")
+    let backs = does(
+        mut gone,
+        [edit.WORD_BACK, edit.BACK, edit.WORD_BACK, edit.BACK, edit.BACK, edit.BACK, edit.BACK],
+    )
+    expect("edit.back", backs, "a{e1}-bc | a{e1}-bc| a{e1}-| a{e1}| a| | |")
+    var ahead = edit.edit("a{e1}-bc de")
+    let deletes = does(
+        mut ahead,
+        [edit.HOME, edit.DELETE, edit.DELETE, edit.WORD_DELETE, edit.WORD_DELETE, edit.DELETE],
+    )
+    expect("edit.delete", deletes, "|a{e1}-bc de |{e1}-bc de |-bc de | de | |")
+    var cut = edit.edit("abcd")
+    edit.span(mut cut, 1, 3)
+    let taken = edit.chosen(cut)
+    let cuts = does(mut cut, [edit.CUT, edit.CUT])
+    expect("edit.cut", taken + " " + cuts, "bc a|d a|d")
+
+    var p = edit.edit("ab")
+    edit.span(mut p, 1, 1)
+    let _p = edit.apply(mut p, edit.INSERT, false, "x\r\ny\nz\tq\u{7}\u{7f}", 0)
+    expect("edit.paste", told(p), "ax y z q|b")
+
+    // An accent that is typed joins the letter before it. A letter that is put before an accent takes it, and the caret goes
+    // behind both.
+    var j = edit.edit("eb")
+    edit.span(mut j, 1, 1)
+    let _j = edit.apply(mut j, edit.INSERT, false, "\u{301}", 0)
+    var k = edit.edit("a-\u{301}b")
+    edit.span(mut k, 1, 4)
+    let _k = edit.apply(mut k, edit.INSERT, false, "e", 0)
+    var before = edit.edit("\u{301}b")
+    let _h = edit.apply(mut before, edit.HOME, false, "", 0)
+    let _e = edit.apply(mut before, edit.INSERT, false, "e", 0)
+    expect("edit.joins", "{told(j)} {told(k)} {told(before)}", "{e1}|b ae|b {e1}|b")
+
+    var u = edit.edit("")
+    types(mut u, "one")
+    let _u = edit.apply(mut u, edit.LEFT, false, "", 0)
+    types(mut u, "xy")
+    let undone = does(mut u, [edit.UNDO, edit.UNDO, edit.UNDO, edit.REDO, edit.REDO, edit.REDO])
+    expect("edit.undo", undone, "on|e | | one| onxy|e onxy|e")
+    var r = edit.edit("")
+    types(mut r, "ab")
+    let _r = edit.apply(mut r, edit.UNDO, false, "", 0)
+    types(mut r, "c")
+    expect(
+        "edit.undo.then.type",
+        does(mut r, [edit.REDO, edit.UNDO, edit.UNDO, edit.REDO]),
+        "c| | | c|",
+    )
+    var o = edit.edit("name")
+    types(mut o, "x")
+    expect("edit.undo.selection", does(mut o, [edit.UNDO]), "[name]|")
+
+    var q = edit.edit("photo.jpeg")
+    edit.span(mut q, 0, 5)
+    types(mut q, "cat")
+    let changed = told(q)
+    edit.give_up(mut q)
+    let back = told(q)
+    expect(
+        "edit.give.up",
+        changed + " " + back + " " + does(mut q, [edit.UNDO]),
+        "cat|.jpeg [photo.jpeg]| [photo.jpeg]|",
+    )
+
+    let _place = edit.apply(mut q, edit.PLACE, false, "", 3)
+    let one = told(q)
+    let _further = edit.apply(mut q, edit.PLACE, true, "", 99)
+    expect("edit.place", one + " " + told(q), "pho|to.jpeg pho[to.jpeg]|")
+
+    // Kept outside of a turn and changed within many, as a program does it.
+    var kept = edit.edit("")
+    for i in 0..200 {
+        region turn {
+            types(mut kept, "{i % 10}")
+            if i % 3 == 0 { let _l = edit.apply(mut kept, edit.HOME, false, "", 0) }
+        }
+    }
+    for i in 0..400 { region turn { let _z = edit.apply(mut kept, edit.UNDO, false, "", 0) } }
+    let empty = edit.text(kept)
+    for i in 0..400 { region turn { let _z = edit.apply(mut kept, edit.REDO, false, "", 0) } }
+    expect("edit.turns", "{empty} {edit.text(kept).len}", " 200")
+
+    expect("edit.model", against_model(300), "the same, true")
+    print("DONE edit")
+}

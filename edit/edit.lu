@@ -1,0 +1,116 @@
+//! edit: the text of a field, with its caret, its selection and what can be undone. It is the program's own value: an event says
+//! what the user did, and `apply` does it. One line; the caret never stands inside of what a reader takes for one character.
+
+/// Put a text in place of the selection. A line break or a tab in it becomes a space; other control characters are left out.
+pub const INSERT: int = 0
+
+/// One character to the left, or to the left end of the selection.
+pub const LEFT: int = 1
+
+/// One character to the right, or to the right end of the selection.
+pub const RIGHT: int = 2
+
+/// To the beginning of a word.
+pub const WORD_LEFT: int = 3
+
+/// To the end of a word.
+pub const WORD_RIGHT: int = 4
+
+/// To the beginning.
+pub const HOME: int = 5
+
+/// To the end.
+pub const END: int = 6
+
+/// To a place in the text, as after a press there.
+pub const PLACE: int = 7
+
+/// Take away the selection, or the character to the left.
+pub const BACK: int = 8
+
+/// Take away the selection, or the character to the right.
+pub const DELETE: int = 9
+
+/// Take away the selection, or all to the beginning of a word.
+pub const WORD_BACK: int = 10
+
+/// Take away the selection, or all to the end of a word.
+pub const WORD_DELETE: int = 11
+
+/// Take away the selection and nothing else.
+pub const CUT: int = 12
+
+/// Select everything.
+pub const ALL: int = 13
+
+/// Take the last change back. Letters typed one after another are one change.
+pub const UNDO: int = 14
+
+/// Make it again.
+pub const REDO: int = 15
+
+/// A field's text and where the user is in it.
+pub struct Edit {
+    bytes: List[byte],
+    /// The caret, counted in bytes.
+    pub caret: int,
+    /// The other end of the selection. Nothing is selected if it is where the caret is.
+    pub anchor: int,
+    first: List[byte],
+    steps: List[int],
+    log: List[byte],
+    // How many of the changes stand. The rest were undone.
+    done: int,
+    // Whether the next letter belongs to the change before.
+    types: bool,
+}
+
+/// A field with this text, all of it selected, so that typing replaces it.
+pub fn edit(s: str) -> Edit {
+    let e = Edit {
+        bytes: List[byte](),
+        caret: 0,
+        anchor: 0,
+        first: List[byte](),
+        steps: List[int](),
+        log: List[byte](),
+        done: 0,
+        types: false,
+    }
+    e
+}
+
+/// Begin again with this text, all of it selected. Nothing can be undone.
+pub fn reset(mut e: Edit, s: str) {}
+
+/// The text as it was in the beginning, as after Escape.
+pub fn give_up(mut e: Edit) {}
+
+/// The text.
+pub fn text(e: Edit) -> str {
+    ""
+}
+
+/// The left end of the selection.
+pub fn from(e: Edit) -> int {
+    0
+}
+
+/// The right end of the selection.
+pub fn to(e: Edit) -> int {
+    0
+}
+
+/// The selected text, for the clipboard.
+pub fn chosen(e: Edit) -> str {
+    ""
+}
+
+/// Select from `first` up to, but not including, `end`: the name of a file without its ending, for example.
+pub fn span(mut e: Edit, first: int, end: int) {}
+
+/// Do what the user did. `extends` is for the moves: the anchor stays, so the selection grows or shrinks. `s` is for INSERT and
+/// `at`, in bytes, for PLACE. Answers whether the text is another now.
+pub fn apply(mut e: Edit, how: int, extends: bool, s: str, at: int) -> bool {
+    false
+}
