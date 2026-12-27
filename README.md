@@ -4,9 +4,9 @@ The toolkit of aurora, a desktop for [PAX](https://github.com/wolffe-lang/pax), 
 [wolf](https://github.com/wolffe-lang/wolf-lang). A program says what is in its window, and timber lays it out, draws it in
 the one theme that every program shares, and draws again only what changed.
 
-**Status: early.** Nothing opens a window yet. What works, without a display: the theme file, finding icons by name, saying
-what is in a window, laying it out at any scale, and drawing boxes, texts, buttons and plain shapes in place of icons.
-Names will change, so do not depend on it yet.
+**Status: early.** A program can open one window at the display server of [horizon](https://github.com/wolffe-lang/horizon),
+with boxes, texts and buttons that the pointer and the keyboard press, in dark or light. There are no lists, fields or menus
+yet, and a plain frame stands for every icon. Nothing has run on PAX. Names will change, so do not depend on it yet.
 
 ```wolf
 var v = page.page(theme.STRIP)
@@ -31,6 +31,7 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 - **One theme file**, with the colours for dark and for light, read by one parser. A mistake in it refuses the whole file and
   says where. No other module may name a colour.
 - **Text that can be read.** In the default theme every text has a contrast of at least 4.5 on every ground it stands on.
+- **Idle means zero.** There is no timer, and the wait has no time limit. A row counts the wake-ups.
 - **The same description at every scale.** Lengths are in points and are turned into pixels once.
 - **Every control has a name and a key.** A description without them is refused.
 - **Tests first.** A row is committed failing before the code that turns it green, and planted faults show that the rows can
@@ -47,7 +48,10 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 | `lay/` | from the description to places in pixels |
 | `marks/` | from places to marks, and what differs between two lists of them |
 | `draw/` | from marks to pixels, through pigment |
+| `hands/` | what the pointer and the keyboard do to controls |
+| `ui/` | the window: what the display server says, two shared pictures, and when one is sent |
 | `unicode/` | character tables, copied from [yew](https://github.com/wolffe-lang/yew) |
+| `horizon/` | the generated client of the display protocol and its socket, copied |
 
 ## Working on it
 
@@ -56,6 +60,8 @@ python3 -I tools/fetch-toolchain     # the pinned wolf and lupin, into .wolf-bin
 python3 -I tools/fetch-pigment       # the library that draws, at the commit in pins/pigment
 python3 -I tools/check-source        # licences, copied files, which module may use which, formatting
 python3 -I tools/check-rows          # every row, on every engine that can run it
+python3 -I tools/build-server        # the display server without a screen, for the rows of the window:
+python3 -I tools/check-rows --family window --server .work/server/horizon-headless
 python3 -I tools/check-plants        # each planted fault turns exactly its own rows red
 python3 -I tools/draw-goldens --look DIR    # the expected pictures, enlarged, to look at
 ```

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Each planted fault in tests/plants.toml must turn exactly its own rows red.
 
-    python3 -I tools/check-plants [--only WORDS]
+    python3 -I tools/check-plants [--only WORDS] [--server PATH]
 
 The fault goes into a copy of the tree, and the plant's families run there on the native build. The names in its `red` list,
 and no others, must be among the failures. The run starts with the unchanged copy, which must be green, so that a tree that
-is red for another reason cannot pass for a caught fault.
+is red for another reason cannot pass for a caught fault. The plants of the family `window` need the display server without
+a screen (tools/build-server); without --server the run says that they were left out.
 """
 import argparse
 import re
@@ -46,9 +47,9 @@ def spoil(plant):
     path.write_text(text[:start] + part + text[end:])
 
 
-def rows(families):
+def rows(families, server):
     got = subprocess.run([sys.executable, "-I", "tools/check-rows", "--quiet", "--engine", "native",
-                          *(x for f in families for x in ("--family", f))], cwd=COPY, capture_output=True, text=True)
+                          *(x for f in families for x in ("--family", f)), *(["--server", server] if server else [])], cwd=COPY, capture_output=True, text=True)
     out = got.stdout + got.stderr
     return got.returncode, out, set(re.findall(r"^FAIL [^:]+: (\S+) \((?:cut|got) ", out, re.M))
 
@@ -56,12 +57,17 @@ def rows(families):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--only")
+    p.add_argument("--server", type=Path)
     a = p.parse_args()
+    server = str(a.server.resolve()) if a.server else None
     plants = [x for x in tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"]
               if not a.only or a.only in x["name"]]
+    if not server and any("window" in x["families"] for x in plants):
+        plants = [x for x in plants if "window" not in x["families"]]
+        print("NOTE the plants of the window were not run: they need --server PATH")
     fresh()
     families = sorted({f for x in plants for f in x["families"]})
-    code, out, _ = rows(families)
+    code, out, _ = rows(families, server)
     if code != 0:
         print(out[-3000:])
         raise SystemExit("FAIL the unchanged tree is not green")
@@ -69,7 +75,7 @@ def main():
     for plant in plants:
         fresh()
         spoil(plant)
-        code, out, red = rows(plant["families"])
+        code, out, red = rows(plant["families"], server)
         want = set(plant["red"])
         if code != 0 and red == want and "does not build" not in out:
             print(f"PASS {plant['name']}: {', '.join(plant['red'])}")

@@ -176,3 +176,89 @@ within = "fn put("
 edits = [["    pigment.cover(mut f.sheet, pigment.rect(left, 0, cell(f), pigment.CELL_H * f.step), 0)\n", ""]]
 families = ["letters"]
 red = ["letters.draw.again"]
+
+[[plant]]
+name = "press a control that the pointer only came to with the button down"
+file = "hands/hands.lu"
+within = "pub fn release("
+edits = [["if over < 0 || path_at(h, over) != held then return act(LOOKS)", "if over < 0 then return act(LOOKS)"]]
+families = ["hands"]
+red = ["hands.press.elsewhere"]
+
+[[plant]]
+name = "reach a disabled control with the keyboard"
+file = "hands/hands.lu"
+within = "fn step("
+edits = [["if h.spots[at].enabled {", "if true {"]]
+families = ["hands"]
+red = ["hands.tab", "hands.tab.back", "hands.tab.ctrl", "hands.tab.none", "hands.keys", "hands.keys.locks", "hands.keeps", "hands.gone"]
+
+[[plant]]
+name = "lose the keyboard when its control goes away"
+file = "hands/hands.lu"
+within = "pub fn learn("
+edits = [["    hand_on(mut h, v)\n", ""]]
+families = ["hands"]
+red = ["hands.gone", "hands.gone.all"]
+
+[[plant]]
+name = "send a picture without waiting for the server's word"
+file = "ui/ui.lu"
+within = "fn put("
+edits = [["!u.is_new || u.waits_for_frame then", "!u.is_new then"]]
+families = ["window"]
+red = ["window.burst"]
+
+[[plant]]
+name = "send a picture in which nothing changed"
+file = "ui/ui.lu"
+within = "fn put("
+edits = [["if parts.len == 0 && !u.is_owed_size then return", "if false then return"]]
+families = ["window"]
+red = ["window.alike", "window.different", "window.idle", "window.newest"]
+
+[[plant]]
+name = "wake once a second to see whether something happened"
+file = "ui/ui.lu"
+within = "pub fn wait("
+edits = [["os_wait_ready(over, 0, -1)", "os_wait_ready(over, 0, 1000)"]]
+families = ["window"]
+red = ["window.idle"]
+
+[[plant]]
+name = "type the space that pressed a button"
+file = "ui/ui.lu"
+within = "fn felt("
+edits = [["m.cause != 0 && m.cause == u.used", "false"]]
+families = ["window"]
+red = ["window.keys"]
+
+[[plant]]
+name = "give menus the colour of the buttons on them"
+file = "theme/default.theme"
+edits = [["menu = #1e1e2e", "menu = #313244"]]
+families = ["contrast"]
+red = ["contrast.dark.apart"]
+
+[[plant]]
+name = "give light menus the colour of the buttons on them"
+file = "theme/default.theme"
+edits = [["menu = #eff1f5", "menu = #dce0e8"]]
+families = ["contrast"]
+red = ["contrast.light.apart", "contrast.light.danger"]
+
+[[plant]]
+name = "let two dots stand together in an icon's name"
+file = "icons/icons.lu"
+within = "fn is_name("
+edits = [["if joins && joined then return false", "if joins && joined && c == 45 then return false"]]
+families = ["icons"]
+red = ["icons.dots"]
+
+[[plant]]
+name = "keep the letters of every picture"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["    (mut p.bytes).reset()\n", ""]]
+families = ["window"]
+red = ["window.steady"]

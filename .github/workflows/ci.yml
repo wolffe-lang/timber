@@ -30,10 +30,12 @@ jobs:
         run: python3 -I tools/fetch-pigment
       - name: source
         run: python3 -I tools/check-source
+      - name: the display server without a screen
+        run: python3 -I tools/build-server
       - name: rows
-        run: python3 -I tools/check-rows
+        run: python3 -I tools/check-rows --server .work/server/horizon-headless
       - name: plants
-        run: python3 -I tools/check-plants
+        run: python3 -I tools/check-plants --server .work/server/horizon-headless
 
   # wolf compiles nothing for this host yet, so the rows run on the interpreter and the checked machine alone.
   interpreted:

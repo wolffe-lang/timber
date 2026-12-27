@@ -24,7 +24,10 @@ of timber. A commit that changes a stored picture changes nothing else, and says
 - Modules depend on each other in one direction only; `tools/check-source` has the list and holds it.
 - Only `draw/` and `letters/` draw. Only `theme/` knows a colour. Only `theme/` and `icons/` read files, and only when asked.
 - `marks/` holds everything that is seen. If something is to look different, a mark must be different.
-- `unicode/` is copied from [yew](https://github.com/wolffe-lang/yew). Change it there.
+- `ui/` is the only module that talks to the display server, and it does so through the client in `horizon/`. It never reads
+  or writes the protocol's bytes itself.
+- `unicode/` is copied from [yew](https://github.com/wolffe-lang/yew) and `horizon/` from
+  [horizon](https://github.com/wolffe-lang/horizon). Change them there.
 - Our own files contain no `unsafe`, no `extern` and no `import c`.
 
 ## Style
