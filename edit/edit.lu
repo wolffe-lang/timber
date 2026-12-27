@@ -1,6 +1,8 @@
 //! edit: the text of a field, with its caret, its selection and what can be undone. It is the program's own value: an event says
 //! what the user did, and `apply` does it. One line; the caret never stands inside of what a reader takes for one character.
 
+use timber.letters
+
 /// Put a text in place of the selection. A line break or a tab in it becomes a space; other control characters are left out.
 pub const INSERT: int = 0
 
@@ -49,6 +51,10 @@ pub const UNDO: int = 14
 /// Make it again.
 pub const REDO: int = 15
 
+// A change in `steps`: where, how many bytes went and how many came, and the caret and the anchor before and after. The
+// bytes are in `log`, one change after another, first those that went.
+const STEP: int = 7
+
 /// A field's text and where the user is in it.
 pub struct Edit {
     bytes: List[byte],
@@ -67,7 +73,7 @@ pub struct Edit {
 
 /// A field with this text, all of it selected, so that typing replaces it.
 pub fn edit(s: str) -> Edit {
-    let e = Edit {
+    var e = Edit {
         bytes: List[byte](),
         caret: 0,
         anchor: 0,
@@ -77,40 +83,237 @@ pub fn edit(s: str) -> Edit {
         done: 0,
         types: false,
     }
+    reset(mut e, s)
     e
 }
 
 /// Begin again with this text, all of it selected. Nothing can be undone.
-pub fn reset(mut e: Edit, s: str) {}
+pub fn reset(mut e: Edit, s: str) {
+    let b = clean(s)
+    (mut e.bytes).reset()
+    (mut e.first).reset()
+    for x in b {
+        (mut e.bytes).push(x)
+        (mut e.first).push(x)
+    }
+    (mut e.steps).reset()
+    (mut e.log).reset()
+    e.done = 0
+    e.types = false
+    e.anchor = 0
+    e.caret = e.bytes.len
+}
 
 /// The text as it was in the beginning, as after Escape.
-pub fn give_up(mut e: Edit) {}
+pub fn give_up(mut e: Edit) {
+    let s = str_from_utf8(e.first) else ""
+    reset(mut e, s)
+}
 
 /// The text.
 pub fn text(e: Edit) -> str {
-    ""
+    str_from_utf8(e.bytes) else ""
 }
 
 /// The left end of the selection.
 pub fn from(e: Edit) -> int {
-    0
+    if e.caret < e.anchor then e.caret else e.anchor
 }
 
 /// The right end of the selection.
 pub fn to(e: Edit) -> int {
-    0
+    if e.caret < e.anchor then e.anchor else e.caret
 }
 
 /// The selected text, for the clipboard.
 pub fn chosen(e: Edit) -> str {
-    ""
+    str_from_utf8(e.bytes[from(e)..to(e)]) else ""
 }
 
 /// Select from `first` up to, but not including, `end`: the name of a file without its ending, for example.
-pub fn span(mut e: Edit, first: int, end: int) {}
+pub fn span(mut e: Edit, first: int, end: int) {
+    e.anchor = settle(e, first)
+    e.caret = settle(e, end)
+    e.types = false
+}
+
+// One line, without control characters. A line break of two bytes is one space.
+fn clean(s: str) -> List[byte] {
+    var out = List[byte]()
+    var last: int = 0
+    for b in s.bytes() {
+        let c = b as int
+        if c == 9 || c == 10 && last != 13 || c == 13 {
+            (mut out).push(32 as byte)
+        } else if c >= 32 && c != 127 {
+            (mut out).push(b)
+        }
+        last = c
+    }
+    out
+}
+
+// The first place at or after this one that is not inside of a character.
+fn settle(e: Edit, at: int) -> int {
+    if at <= 0 then return 0
+    var p: int = 0
+    while p < at && p < e.bytes.len { p = letters.after(e.bytes, p) }
+    p
+}
+
+fn after(e: Edit, at: int) -> int {
+    letters.after(e.bytes, at)
+}
+
+fn before(e: Edit, at: int) -> int {
+    var p: int = 0
+    var last: int = 0
+    while p < at {
+        last = p
+        p = after(e, p)
+    }
+    last
+}
+
+// Letters and digits, and everything beyond ASCII. So the parts of my-photo.jpeg are three words.
+fn in_word(e: Edit, at: int) -> bool {
+    let c = e.bytes[at] as int
+    c >= 128 || c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122
+}
+
+fn word_after(e: Edit, at: int) -> int {
+    var p = at
+    while p < e.bytes.len && !in_word(e, p) { p = after(e, p) }
+    while p < e.bytes.len && in_word(e, p) { p = after(e, p) }
+    p
+}
+
+// The beginning of the last word that begins before this place, or 0.
+fn word_before(e: Edit, at: int) -> int {
+    var p: int = 0
+    var found: int = 0
+    var inside = false
+    while p < at {
+        let now = in_word(e, p)
+        if now && !inside { found = p }
+        inside = now
+        p = after(e, p)
+    }
+    found
+}
+
+// Take away `gone` bytes at a place and put others there.
+fn splice(mut e: Edit, at: int, gone: int, new: List[byte]) {
+    var tail = List[byte]()
+    for i in at + gone..e.bytes.len { (mut tail).push(e.bytes[i]) }
+    while e.bytes.len > at { let _last = (mut e.bytes).pop() }
+    for b in new { (mut e.bytes).push(b) }
+    for b in tail { (mut e.bytes).push(b) }
+}
+
+// How many bytes of `log` belong to the first `n` changes.
+fn logged(e: Edit, n: int) -> int {
+    var sum: int = 0
+    for i in 0..n { sum += e.steps[i * STEP + 1] + e.steps[i * STEP + 2] }
+    sum
+}
+
+// Change the text, so that it can be undone.
+fn change(mut e: Edit, at: int, end: int, new: List[byte], typed: bool) -> bool {
+    if at == end && new.len == 0 then return false
+    let caret = e.caret
+    let anchor = e.anchor
+    // What was undone can no longer be made again.
+    let keep = logged(e, e.done)
+    while e.steps.len > e.done * STEP { let _n = (mut e.steps).pop() }
+    while e.log.len > keep { let _b = (mut e.log).pop() }
+    let joins = typed && e.types && at == end && e.done > 0
+    if !joins { for i in at..end { (mut e.log).push(e.bytes[i]) } }
+    for b in new { (mut e.log).push(b) }
+    splice(mut e, at, end - at, new)
+    e.caret = settle(e, at + new.len)
+    e.anchor = e.caret
+    if joins {
+        let last = (e.done - 1) * STEP
+        e.steps[last + 2] += new.len
+        e.steps[last + 5] = e.caret
+        e.steps[last + 6] = e.anchor
+    } else {
+        for n in [at, end - at, new.len, caret, anchor, e.caret, e.anchor] { (mut e.steps).push(n) }
+        e.done += 1
+    }
+    // A caret that had to move on is no longer where the letters of this change end.
+    e.types = typed && e.caret == at + new.len
+    true
+}
+
+fn undo(mut e: Edit) -> bool {
+    if e.done == 0 then return false
+    let s = (e.done - 1) * STEP
+    let start = logged(e, e.done - 1)
+    let old = copy e.log[start..start + e.steps[s + 1]]
+    splice(mut e, e.steps[s], e.steps[s + 2], old)
+    e.caret = e.steps[s + 3]
+    e.anchor = e.steps[s + 4]
+    e.done -= 1
+    true
+}
+
+fn redo(mut e: Edit) -> bool {
+    if e.done * STEP == e.steps.len then return false
+    let s = e.done * STEP
+    let start = logged(e, e.done) + e.steps[s + 1]
+    let new = copy e.log[start..start + e.steps[s + 2]]
+    splice(mut e, e.steps[s], e.steps[s + 1], new)
+    e.caret = e.steps[s + 5]
+    e.anchor = e.steps[s + 6]
+    e.done += 1
+    true
+}
 
 /// Do what the user did. `extends` is for the moves: the anchor stays, so the selection grows or shrinks. `s` is for INSERT and
 /// `at`, in bytes, for PLACE. Answers whether the text is another now.
 pub fn apply(mut e: Edit, how: int, extends: bool, s: str, at: int) -> bool {
+    let a = from(e)
+    let b = to(e)
+    if how == INSERT {
+        // A text of several letters was pasted: it is a change of its own.
+        let new = clean(s)
+        let one = new.len > 0 && letters.after(new, 0) == new.len
+        return change(mut e, a, b, new, one)
+    }
+    if how == UNDO || how == REDO {
+        e.types = false
+        return if how == UNDO then undo(mut e) else redo(mut e)
+    }
+    let c = e.caret
+    if how == BACK || how == DELETE || how == WORD_BACK || how == WORD_DELETE || how == CUT {
+        var first = a
+        var end = b
+        if a == b {
+            if how == BACK { first = before(e, c) }
+            if how == WORD_BACK { first = word_before(e, c) }
+            if how == DELETE { end = after(e, c) }
+            if how == WORD_DELETE { end = word_after(e, c) }
+        }
+        let nothing = List[byte]()
+        return change(mut e, first, end, nothing, false)
+    }
+    e.types = false
+    if how == ALL {
+        e.anchor = 0
+        e.caret = e.bytes.len
+        return false
+    }
+    var now = c
+    if how == LEFT { now = if a != b && !extends then a else before(e, c) }
+    if how == RIGHT { now = if a != b && !extends then b else after(e, c) }
+    if how == WORD_LEFT { now = word_before(e, c) }
+    if how == WORD_RIGHT { now = word_after(e, c) }
+    if how == HOME { now = 0 }
+    if how == END { now = e.bytes.len }
+    if how == PLACE { now = settle(e, at) }
+    e.caret = now
+    if !extends { e.anchor = now }
     false
 }

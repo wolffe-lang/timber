@@ -106,6 +106,12 @@ fn cluster(b: List[byte], at: int, to: int) -> Cluster {
     Cluster { end: end, cells: if first == 9 then 2 else cells, first: first }
 }
 
+/// Where the character that begins at `at` ends, as a reader counts them: a letter with its accents is one, and so is a flag.
+/// It is drawn as one, so a caret never stands inside.
+pub fn after(b: List[byte], at: int) -> int {
+    if at >= b.len then b.len else cluster(b, at, b.len).end
+}
+
 // How many cells some of the bytes take. A mark alone, which has no cell of its own, counts as none.
 fn cells(b: List[byte], from: int, to: int) -> int {
     var n: int = 0
