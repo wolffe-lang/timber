@@ -431,11 +431,11 @@ families = ["window"]
 red = ["window.server.gone.deaf"]
 
 [[plant]]
-name = "end the display server and not what it started"
+name = "forget the program that the display server started"
 file = "tools/check-rows"
-edits = [["os.killpg(p.pid, signal.SIGKILL)", "p.kill()"]]
+edits = [["for pid in others + note_of(p):", "for pid in others:"]]
 families = ["runner"]
-red = ["runner.failed", "runner.hung", "runner.raised", "runner.ended"]
+red = ["runner.failed"]
 
 [[plant]]
 name = "leave everything behind when the runner itself is ended"
