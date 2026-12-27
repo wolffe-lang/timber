@@ -41,8 +41,8 @@ place = pathlib.Path(sys.argv[1])
 ROWS = LOAD + f"""
 runner = load("check-rows")
 runner.mind_the_end()
-guest = [sys.executable, "-I", "-c", {GUEST!r}]
-host = runner.start([sys.executable, "-I", "-c", {HOST!r}, place, sys.argv[2], *guest])
+guest = runner.noting(place / "noted", [sys.executable, "-I", "-c", {GUEST!r}])
+host = runner.start([sys.executable, "-I", "-c", {HOST!r}, place, sys.argv[2], *guest], noted=place / "noted")
 while not (place / "guest").exists(): time.sleep(0.02)
 """
 CASES = {

@@ -168,9 +168,17 @@ def until(done, seconds=5, pause=0.02):
 STARTED = []
 
 
-def start(args, **more):
-    """Starts a program that may start others. All of them are ended by `finish`, or when this one ends in any other way."""
+def noting(at, args):
+    """A command that writes its number to the file `at` and then becomes the program `args`, with that number. The display
+    server starts its program in a session of its own, so nothing else tells whose it is once the server has ended."""
+    return ["/bin/sh", "-c", 'echo $$ > "$0" && exec "$@"', at, *args]
+
+
+def start(args, noted=None, **more):
+    """Starts a program that may start others. All of them are ended by `finish`, or when this one ends in any other way. What
+    may outlive it is started through `noting`, and `noted` is that file."""
     p = subprocess.Popen([str(a) for a in args], start_new_session=True, **more)
+    p.noted = noted
     STARTED.append(p)
     return p
 
@@ -189,14 +197,65 @@ def end_of(p, seconds):
     return 0.0
 
 
+def descendants(first):
+    """The numbers of all that a process has started, and what those have. It must still run."""
+    up = {}
+    if Path("/proc/self/stat").exists():
+        for stat in Path("/proc").glob("[0-9]*/stat"):
+            try:
+                up[int(stat.parent.name)] = int(stat.read_text().rsplit(")", 1)[1].split()[1])
+            except (FileNotFoundError, ProcessLookupError):
+                pass
+    else:
+        for line in subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines():
+            pid, parent = line.split()
+            up[int(pid)] = int(parent)
+    found, more = [], [first]
+    while more:
+        more = [pid for pid, parent in up.items() if parent in more]
+        found += more
+    return found
+
+
+def began(pid):
+    """When a process began, in seconds since 1970, or None if there is none."""
+    stat = Path(f"/proc/{pid}/stat")
+    if Path("/proc/self/stat").exists():
+        try:
+            ticks = int(stat.read_text().rsplit(")", 1)[1].split()[19])
+        except (FileNotFoundError, ProcessLookupError):
+            return None
+        up = float(Path("/proc/uptime").read_text().split()[0])
+        return time.time() - up + ticks / os.sysconf("SC_CLK_TCK")
+    got = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    return time.mktime(time.strptime(got.stdout.strip(), "%a %b %d %H:%M:%S %Y")) if got.stdout.strip() else None
+
+
+def note_of(p):
+    """The number that a program wrote down, if it still runs. After its end another may get the number, but that one began after
+    the note was written. The clocks of this are good to a second."""
+    note = Path(p.noted) if p.noted else None
+    if not note or not note.exists() or not note.read_text().strip():
+        return []
+    pid = int(note.read_text())
+    since = began(pid)
+    return [pid] if since is not None and since <= note.stat().st_mtime + 1 else []
+
+
 def finish(p):
     """Ends the program and whatever it started, also when it is gone itself and has left them behind. Answers its processor
     time, if it had not ended before."""
+    others = descendants(p.pid) if p.poll() is None else []
     try:
         os.killpg(p.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         # Nothing is left of them. A Mac says it is not permitted when only the ended one is there.
         pass
+    for pid in others + note_of(p):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
     used = end_of(p, 20)
     STARTED.remove(p)
     return used
@@ -289,9 +348,9 @@ def window(server, wanted, quiet, failures):
 
     def play(at, steps, *more, seconds=60):
         (at / "steps").write_text(steps)
-        args = [server, "--scenario", at / "steps", at / "server", "--", program, *more]
+        args = [server, "--scenario", at / "steps", at / "server", "--", *noting(at / "guest", [program, *more])]
         with (at / "said").open("w") as said:
-            host = start(args, cwd=at / "home", env=variables(at), stdout=said, stderr=subprocess.STDOUT)
+            host = start(args, noted=at / "guest", cwd=at / "home", env=variables(at), stdout=said, stderr=subprocess.STDOUT)
         return host
 
     for row in tomllib.loads((ROOT / "tests/window/rows.toml").read_text())["row"]:
