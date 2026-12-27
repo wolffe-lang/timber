@@ -356,7 +356,7 @@ file = "hands/hands.lu"
 within = "fn list_key("
 edits = [["let _moved = show_row(mut h, i, index)", "let _moved = false"]]
 families = ["list"]
-red = ["list.keys.far", "list.large"]
+red = ["list.keys.far", "list.large", "list.turn.click"]
 
 [[plant]]
 name = "give the keyboard to a scroll bar"
