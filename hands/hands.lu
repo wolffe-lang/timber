@@ -301,12 +301,33 @@ fn show_row(mut h: Hands, i: int, index: int) -> bool {
 }
 
 /// Bring a row of the list with this path into sight, now or when the list is there.
-pub fn reveal(mut h: Hands, path: str, index: int) {}
+pub fn reveal(mut h: Hands, path: str, index: int) {
+    let i = list_at(h, path)
+    if i >= 0 {
+        let _moved = show_row(mut h, i, index)
+        return
+    }
+    let n = make_roll(mut h, path)
+    h.rolls[n].wanted = index
+}
 
 /// The rows of a list of `count` that must be said: those in sight, and one more at each end, whose selection shows in the
 /// shape of its neighbour. None before the list was laid out once.
 pub fn visible(h: Hands, path: str, count: int) -> lay.Sight {
-    lay.Sight { first: 0, end: 0 }
+    let i = list_at(h, path)
+    if i < 0 then return lay.Sight { first: 0, end: 0 }
+    let n = roll_of(h, path)
+    let there = lay.sight(
+        if n < 0 then 0 else h.rolls[n].shift,
+        count,
+        h.spots[i].row,
+        h.spots[i].high,
+    )
+    if there.end == 0 then return there
+    lay.Sight {
+        first: if there.first > 0 then there.first - 1 else 0,
+        end: if there.end < count then there.end + 1 else count,
+    }
 }
 
 /// Lengths are now `num` for each `den` they were: the window is on another screen.
@@ -315,7 +336,13 @@ pub fn rescale(mut h: Hands, num: int, den: int) {
 }
 
 /// Tell the lists of a description how far they are scrolled. Before it is laid out.
-pub fn place(h: Hands, mut v: page.Page) {}
+pub fn place(h: Hands, mut v: page.Page) {
+    for i in 0..v.nodes.len {
+        if v.nodes[i].kind != page.LIST { continue }
+        let n = roll_of(h, v.paths[i])
+        v.nodes[i].shift = if n < 0 then 0 else h.rolls[n].shift
+    }
+}
 
 /// The controls are these from now on. Answers whether a list must be laid out again, since a row that was to be brought
 /// into sight now is.
@@ -402,7 +429,12 @@ fn thumb_of(h: Hands, i: int) -> lay.Thumb {
 /// The wheel was turned by so many notches, or fingers moved by so many pixels; down is above 0. The list under the pointer
 /// takes it. Answers whether the window looks different.
 pub fn scroll(mut h: Hands, notches: int, pixels: int) -> bool {
-    true
+    let over = hit(h)
+    if over < 0 || h.spots[over].kind != page.LIST && h.spots[over].kind != page.BAR then return false
+    let i = h.spots[over].list
+    let by = notches * NOTCH_ROWS * h.spots[i].row + pixels
+    let now = shift_of(h, i)
+    roll_to(mut h, i, now + by)
 }
 
 // The control under the pointer, or -1. The last one lies on top.
@@ -456,12 +488,41 @@ pub fn leave(mut h: Hands) -> bool {
 
 // A scroll bar was pressed: the thumb is taken, or it goes a page towards the pointer.
 fn press_bar(mut h: Hands, i: int) {
-    h.focused = copy h.pressed
+    let t = thumb_of(h, i)
+    let at = h.y - h.spots[i].top
+    if at >= t.at && at < t.at + t.length {
+        h.grip = at - t.at
+        return
+    }
+    let list = h.spots[i].list
+    let by = if at < t.at then -h.spots[i].high else h.spots[i].high
+    let now = shift_of(h, list)
+    let _moved = roll_to(mut h, list, now + by)
 }
 
 // A list was pressed.
 fn press_list(mut h: Hands, i: int, path: str, held: int, time: int) -> Act {
-    on(OPENED, path, -1, 0)
+    let row = row_under(h, i)
+    let far = h.x - h.at_x > h.near ||
+        h.at_x - h.x > h.near ||
+        h.y - h.at_y > h.near ||
+        h.at_y - h.y > h.near
+    let twice = row >= 0 && row == h.row && !far && time - h.since <= TWICE_WITHIN && held == 0
+    // A third press begins anew.
+    h.row = if twice || held != 0 then -1 else row
+    h.since = time
+    h.at_x = h.x
+    h.at_y = h.y
+    if row < 0 then return on(PICKED, path, pick.NONE, -1)
+    if twice then return on(OPENED, path, -1, row)
+    if held == CTRL then return on(PICKED, path, pick.TOGGLE, row)
+    if held == SHIFT then return on(PICKED, path, pick.RANGE, row)
+    if held == CTRL | SHIFT then return on(PICKED, path, pick.ADD, row)
+    if is_chosen(h, i, row) {
+        h.waits = true
+        return act(LOOKS)
+    }
+    on(PICKED, path, pick.ONLY, row)
 }
 
 /// The primary button went down, with these modifiers held, at this time in nanoseconds.
@@ -537,7 +598,40 @@ fn step(mut h: Hands, on: int) -> Act {
 
 // The focused list has this key. UNUSED: it is not for a list.
 fn list_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
-    act(PRESSED)
+    let path = path_at(h, i)
+    let count = h.spots[i].count
+    let lead = h.spots[i].lead
+    if held == CTRL {
+        if again then return act(UNUSED)
+        if symbol == LETTER_A then return on(PICKED, path, pick.ALL, -1)
+        if symbol == SPACE && lead >= 0 then return on(PICKED, path, pick.TOGGLE, lead)
+        return act(UNUSED)
+    }
+    if held != 0 && held != SHIFT || count == 0 then return act(UNUSED)
+    if symbol == ENTER && held == 0 && lead >= 0 {
+        return if again then act(NOTHING) else on(OPENED, path, -1, lead)
+    }
+    let rows = h.spots[i].high / h.spots[i].row
+    let leaf = if rows < 1 then 1 else rows
+    let to = if symbol == HOME {
+        0
+    } else if symbol == END {
+        count - 1
+    } else if symbol == DOWN {
+        lead + 1
+    } else if symbol == UP {
+        if lead < 0 then count - 1 else lead - 1
+    } else if symbol == PAGE_DOWN {
+        lead + leaf
+    } else if symbol == PAGE_UP {
+        lead - leaf
+    } else {
+        return act(UNUSED)
+    }
+    let index = if to < 0 then 0 else if to >= count then count - 1 else to
+    let _moved = show_row(mut h, i, index)
+    h.ringed = true
+    on(PICKED, path, if held == SHIFT then pick.RANGE else pick.ONLY, index)
 }
 
 /// A key went down, by what it means without modifiers. `again`: it is held and repeats.
