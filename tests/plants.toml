@@ -181,7 +181,7 @@ red = ["letters.draw.again"]
 name = "press a control that the pointer only came to with the button down"
 file = "hands/hands.lu"
 within = "pub fn release("
-edits = [["if over < 0 || path_at(h, over) != held then return act(LOOKS)", "if over < 0 then return act(LOOKS)"]]
+edits = [["if edge || over < 0 || path_at(h, over) != held then return act(LOOKS)", "if edge || over < 0 then return act(LOOKS)"]]
 families = ["hands"]
 red = ["hands.press.elsewhere"]
 
@@ -396,7 +396,10 @@ file = "lay/lay.lu"
 within = "pub fn arrange("
 edits = [["h.out[i]) == 0 { continue }", "h.out[i]) < 0 { continue }"]]
 families = ["list", "scenes"]
-red = ["list.edge.short", "scenes.list-fits-dark-1", "scenes.list-fits-dark-2", "scenes.list-fits-light-1", "scenes.list-fits-light-2"]
+red = ["list.edge.short", "scenes.list-fits-dark-1", "scenes.list-fits-dark-2", "scenes.list-fits-light-1",
+       "scenes.list-fits-light-2", "scenes.heads-dark-1", "scenes.heads-dark-2", "scenes.heads-light-1",
+       "scenes.heads-light-2", "scenes.heads-end-dark-1", "scenes.heads-end-dark-2", "scenes.heads-end-light-1",
+       "scenes.heads-end-light-2"]
 
 [[plant]]
 name = "draw the ring of a list around its scroll bar"
@@ -582,3 +585,59 @@ within = "pub fn show("
 edits = [["        u.wants = true\n", ""]]
 families = ["window"]
 red = ["window.hold.delete.poll"]
+
+[[plant]]
+name = "make headings wider than the rows beside a scroll bar"
+file = "lay/lay.lu"
+within = "pub fn arrange("
+edits = [["then strip[k.next[i]] else 0", "then 0 else 0"]]
+families = ["heads"]
+red = ["heads.above"]
+
+[[plant]]
+name = "change the column before an edge wherever it stands"
+file = "hands/hands.lu"
+within = "fn take_edge("
+edits = [["let right = fills >= 0 && fills < n", "let right = false"]]
+families = ["heads"]
+red = ["heads.edge", "heads.edge.second", "heads.edge.ends", "heads.edge.escape", "heads.edge.scale"]
+
+[[plant]]
+name = "take the keyboard from a list that is sorted"
+file = "hands/hands.lu"
+within = "pub fn press("
+edits = [["if h.spots[over].kind == page.HEAD {", "if false {"]]
+families = ["heads"]
+red = ["heads.press.focus"]
+
+[[plant]]
+name = "let a column take all of the one that fills"
+file = "hands/hands.lu"
+within = "fn allowed("
+edits = [["if fills >= 0 {", "if false {"]]
+families = ["heads"]
+red = ["heads.edge.ends", "heads.keys.turn"]
+
+[[plant]]
+name = "turn the arrow of a sorted column round"
+file = "marks/marks.lu"
+within = "fn of_head("
+edits = [["order == page.RISING", "order != page.RISING"]]
+families = ["scenes"]
+red = ["scenes.heads-dark-1", "scenes.heads-dark-2", "scenes.heads-light-1", "scenes.heads-light-2", "scenes.heads-end-dark-1", "scenes.heads-end-dark-2", "scenes.heads-end-light-1", "scenes.heads-end-light-2"]
+
+[[plant]]
+name = "count the width of a column from what was described last"
+file = "hands/hands.lu"
+within = "fn widened("
+edits = [["h.spots[i].wide = wide", "h.spots[i].wide = was"]]
+families = ["heads"]
+red = ["heads.keys.turn"]
+
+[[plant]]
+name = "keep Tab in the headings"
+file = "hands/hands.lu"
+within = "pub fn key("
+edits = [["if symbol == TAB && held", "if symbol == TAB && (find(h, h.focused) < 0 || h.spots[find(h, h.focused)].kind != page.HEADS) && held"]]
+families = ["heads"]
+red = ["heads.keys.next"]
