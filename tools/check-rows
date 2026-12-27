@@ -336,6 +336,25 @@ def window(server, wanted, quiet, failures):
         say(name, "" if fine else f"woke {woke}, ran {times} times in 7 s, exit {host.returncode}")
         shutil.rmtree(at, ignore_errors=True)
 
+    # A program that hears nothing is ended with its row: when the server has ended by itself, and when it is ended too.
+    wrong = ""
+    for steps in ("wait windows 1\npause 300\n", "wait windows 1\npause 60000\n"):
+        at = place()
+        host = play(at, steps, "stuck")
+        said = at / "said"
+        until(lambda: re.search(r"pid \d+", said.read_text()) or host.poll() is not None, seconds=20)
+        time.sleep(2)
+        finish(host)
+        time.sleep(0.2)
+        pid = int((re.search(r"pid (\d+)", said.read_text()) or [0, 0])[1])
+        if not pid:
+            wrong += "nothing was started; "
+        elif resident(pid):
+            os.kill(pid, signal.SIGKILL)
+            wrong += f"it goes on after {steps.split()[-1]} ms; "
+        shutil.rmtree(at, ignore_errors=True)
+    say("window.runner", wrong)
+
     # Ten thousand windows leave no more memory in use than ten thousand before them.
     at = place()
     host = play(at, "wait windows 1\ntype g\npause 3000\ntype g\npause 3000\ntype g\npause 3000\n")

@@ -17,6 +17,7 @@
 //! With `panes` its window has two empty lists side by side, and `s` makes it sleep, so that what comes meanwhile is one turn.
 //! At the end of a turn it says in its title which list had the keyboard when the turn began, at each key and each
 //! selection that it was told, and in the end.
+//! With `stuck` it opens its window and then hears nothing for half a minute, and then it ends.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
 //! is over.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
@@ -127,6 +128,7 @@ fn main() -> int {
     let deaf = words.len > 0 && words[0] == "deaf"
     // Whether a lazy program has described its window since it has a size.
     var was_lazy = false
+    let stuck = words.len > 0 && words[0] == "stuck"
     let paned = words.len > 0 && words[0] == "panes"
     var chosen = pick.none()
     // How many rows the last description had, and the one that went out first.
@@ -154,6 +156,10 @@ fn main() -> int {
                 asked = interest
                 let came = poll.wait(mut w, 0, -1) else return 1
                 if came.ready.len > 0 { ui.ready(mut u) }
+            }
+            if stuck && u.sent > 0 {
+                time.sleep(time.seconds(30))
+                return 3
             }
             let began = side_of(u)
             var told = ""

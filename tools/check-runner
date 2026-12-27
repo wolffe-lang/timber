@@ -3,7 +3,8 @@
 
     python3 -I tools/check-runner
 
-A stand-in for the display server starts a program that goes on for a minute and ignores being asked to end. Then the
+A stand-in for the display server starts a program that goes on for a minute and ignores being asked to end. As the server
+does, it starts it in a session of its own. The row window.runner holds the same with the server itself. Then the
 runner's own functions are used and stopped in each way there is, and that program must be gone. One that is not is ended
 here.
 """
@@ -20,7 +21,7 @@ GUEST = "import signal, time\nfor n in (signal.SIGTERM, signal.SIGHUP): signal.s
 # Starts the program, writes its number, and then fails at once or hangs.
 HOST = f"""
 import pathlib, subprocess, sys, time
-p = subprocess.Popen([sys.executable, "-I", "-c", {GUEST!r}])
+p = subprocess.Popen(sys.argv[3:], start_new_session=True)
 place = pathlib.Path(sys.argv[1])
 (place / "part").write_text(str(p.pid))
 (place / "part").rename(place / "guest")
@@ -40,7 +41,8 @@ place = pathlib.Path(sys.argv[1])
 ROWS = LOAD + f"""
 runner = load("check-rows")
 runner.mind_the_end()
-host = runner.start([sys.executable, "-I", "-c", {HOST!r}, place, sys.argv[2]])
+guest = [sys.executable, "-I", "-c", {GUEST!r}]
+host = runner.start([sys.executable, "-I", "-c", {HOST!r}, place, sys.argv[2], *guest])
 while not (place / "guest").exists(): time.sleep(0.02)
 """
 CASES = {
