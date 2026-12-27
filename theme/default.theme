@@ -93,7 +93,12 @@ small = 11
 directory = -
 
 [window]
+# For the display server, which draws the frame, the strip and the shadow. A shadow is 1, and 0 is none.
 round = 10
+strip = 40
+menu_round = 10
+border = 2
+shadow = 1
 
 [strength]
 cut = 50

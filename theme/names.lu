@@ -141,8 +141,20 @@ pub const WINDOW_ROUND: int = 23
 /// How strongly something that was cut is drawn, in percent.
 pub const CUT: int = 24
 
+/// The height of a window's title strip. The display server says it to each window, so only that reads this.
+pub const WINDOW_STRIP: int = 25
+
+/// The corners of a menu.
+pub const MENU_ROUND: int = 26
+
+/// The thickness of a window's frame.
+pub const WINDOW_BORDER: int = 27
+
+/// Whether a window has a shadow, 1 or 0.
+pub const WINDOW_SHADOW: int = 28
+
 /// How many measures there are.
-pub const MEASURES: int = 25
+pub const MEASURES: int = 29
 
 fn role_names() -> List[str] {
     [
@@ -203,22 +215,30 @@ fn measure_names() -> List[str] {
         "type.small",
         "window.round",
         "strength.cut",
+        "window.strip",
+        "window.menu_round",
+        "window.border",
+        "window.shadow",
     ]
 }
 
-// The measures that may be 0. Of the others something is divided, or nothing would be left to see.
-fn may_be_none(measure: int) -> bool {
-    for m in [
-        CONTROL_ROUND,
-        FIELD_ROUND,
-        SHEET_GAP,
-        SHEET_ROUND,
-        MENU_PAD,
-        RING_THICK,
-        WINDOW_ROUND,
-        CUT,
-    ] {
-        if m == measure then return true
+// The least and the greatest value of a measure. A program may be older or newer than the desktop it runs on, and both must
+// come to the same answer about one file: so these never change for a name that there is, and tests/theme/kept.txt has them.
+struct Bounds {
+    least: int,
+    most: int,
+}
+
+fn bounds(measure: int) -> Bounds {
+    if measure == WINDOW_STRIP then return Bounds { least: 20, most: 256 }
+    if measure == WINDOW_SHADOW then return Bounds { least: 0, most: 1 }
+    if measure == CUT then return Bounds { least: 0, most: 100 }
+    for m in [WINDOW_ROUND, MENU_ROUND, WINDOW_BORDER] {
+        if m == measure then return Bounds { least: 0, most: 256 }
     }
-    false
+    // Of the others something is divided, or nothing would be left to see.
+    for m in [CONTROL_ROUND, FIELD_ROUND, SHEET_GAP, SHEET_ROUND, MENU_PAD, RING_THICK] {
+        if m == measure then return Bounds { least: 0, most: LARGEST }
+    }
+    Bounds { least: 1, most: LARGEST }
 }
