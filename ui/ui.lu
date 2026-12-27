@@ -50,8 +50,8 @@ pub const TYPED: int = 3
 pub const CLOSE: int = 4
 
 /// The user selects in the list at `path`: `pick.apply` does it, with `how` and `index`. Several of these may come before the
-/// next `show`: each counts from the one before. The numbers are those of the rows as they were described last, so a program
-/// that adds, removes or sorts rows calls `show` before it asks for the next event.
+/// next `show`: each counts from the one before. The numbers are those of the rows as they were described last. A program that
+/// adds, removes or sorts rows by itself, and not because of an event, calls `show` before it asks for the next one.
 pub const PICKED: int = 6
 
 /// The user opens row `index` of the list at `path`: a double press, or Enter.
@@ -171,6 +171,8 @@ pub struct Ui {
     lacks: bool,
     // The next wait does not sleep, so that the program can say those rows. Only that one, or it would never rest.
     hurries: bool,
+    // The program was told of something that may change its rows, and has not described its window since.
+    holds: bool,
     face: letters.Face,
     tools: draw.Tools,
     style: marks.Style,
@@ -231,6 +233,7 @@ pub fn open(wish: Wish) -> Ui ! OpenErrors {
         wants: false,
         lacks: false,
         hurries: false,
+        holds: false,
         face: face,
         tools: tools,
         style: marks.Style {
@@ -310,9 +313,19 @@ pub fn is_dark(u: Ui) -> bool {
 
 /// Whether the window must be described again, though the program's data may be as before. After `show` it says that rows of
 /// a list are in sight that were not described: a program with its own wait describes once more before it waits, and `wait`
-/// returns at once for that, one time.
+/// returns at once for that, one time. It says so as well while something that arrived is still to be told.
 pub fn wants_page(u: Ui) -> bool {
-    u.wants
+    u.wants || u.holds && waits_inside(u)
+}
+
+// Whether something has arrived that `next` has not answered yet.
+fn waits_inside(u: Ui) -> bool {
+    u.k.client.inbox.len > u.k.client.start
+}
+
+// Whether the program may change its rows because of this, so that their numbers would mean others from then on.
+fn may_change(kind: int) -> bool {
+    kind == KEY || kind == TYPED || kind == PRESSED || kind == OPENED
 }
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
@@ -354,6 +367,11 @@ pub fn wait(mut u: Ui) {
         return
     }
     if u.is_over || !horizon.is_open(u.k) then return
+    // A program that waits has nothing to say about what it was told last. What came after that is told now.
+    if u.holds {
+        u.holds = false
+        if waits_inside(u) { u.hurries = true }
+    }
     let rest = if u.hurries then 0 else -1
     u.hurries = false
     var over = [horizon.socket(u.k)]
@@ -409,7 +427,12 @@ fn ending(mut u: Ui) -> Event {
 
 /// The next thing that happened, or NOTHING. Call it until then: what is left would wake nobody. Things are taken in one at
 /// a time, so that `focused` speaks for the moment of the one that is told.
+///
+/// After KEY, TYPED, PRESSED or OPENED it answers NOTHING until the next `show`, for the program may change its rows then, and
+/// a number in what follows must mean the row that is there by now. The rest is kept, and `wait` does not sleep over it. So
+/// PICKED may come many times in a turn, and the others end it.
 pub fn next(mut u: Ui) -> Event {
+    if u.holds then return plain(NOTHING)
     while !u.is_over {
         let e = horizon.next(mut u.k.client)
         if e.kind == horizon.NOTHING {
@@ -418,6 +441,7 @@ pub fn next(mut u: Ui) -> Event {
             break
         }
         let said = heed(mut u, e)
+        if may_change(said.kind) { u.holds = true }
         if said.kind != NOTHING then return said
     }
     ending(mut u)
@@ -546,6 +570,18 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
 /// like what is there. If rows of a list are in sight that were not described, nothing is shown either, but only once: see
 /// `wants_page`. It never waits: if the server is not ready, the newest description is drawn when it is.
 pub fn show(mut u: Ui, mut v: page.Page) -> str {
+    let held = u.holds
+    u.holds = false
+    let wrong = put_up(mut u, mut v)
+    // What was kept back until now can be told.
+    if held && waits_inside(u) {
+        u.hurries = true
+        u.wants = true
+    }
+    wrong
+}
+
+fn put_up(mut u: Ui, mut v: page.Page) -> str {
     let wrong = page.finish(mut v)
     let again = u.lacks
     u.lacks = false

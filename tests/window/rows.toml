@@ -283,8 +283,10 @@ key enter
 wait title pressed /in/row/two
 '''
 
-# The left list has the keyboard, and `s`, which is 115, sends the program to sleep. All that comes meanwhile is one turn: to the
-# right list, Delete, which is 0x110000 + 76, and back to the left one. Only at the Delete did the right list have the keyboard.
+# The left list has the keyboard, and `s`, which is 115, sends the program to sleep. Meanwhile come, all at once: to the right
+# list, Delete, which is 0x110000 + 76, and back to the left one. At the Delete the right list has the keyboard, and it still has
+# when that turn ends, for the way back is told only after the next description. The pause gives it a turn of its own, so that the
+# second Delete finds it done.
 [[row]]
 name = "window.focus.keys"
 run = ["panes"]
@@ -296,7 +298,10 @@ type s
 key tab
 key delete
 key tab
-wait title left, 115 left, 1114188 right, left
+wait title left, 1114188 right, right
+pause 100
+key delete
+wait title left, 1114188 left, left
 '''
 
 # The same with a press on the right list, a key, and then back to the left one.
@@ -314,7 +319,10 @@ point 200 60
 click
 key delete
 key tab
-wait title left, 115 left, press right, 1114188 right, left
+wait title left, press right, 1114188 right, right
+pause 100
+key delete
+wait title left, 1114188 left, left
 '''
 
 # All in one turn: the last row, j, is taken away, and Enter must open the one that is the last by now, which is i.
