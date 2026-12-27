@@ -95,6 +95,9 @@ wait windows 1
 key tab
 key space
 wait title pressed /in/row/one
+# What would be typed by it comes in the next turn.
+pause 100
+wait title pressed /in/row/one
 key tab
 key enter
 wait title pressed /in/row/two
@@ -312,4 +315,282 @@ click
 key delete
 key tab
 wait title left, 115 left, press right, 1114188 right, left
+'''
+
+# All in one turn: the last row, j, is taken away, and Enter must open the one that is the last by now, which is i.
+[[row]]
+name = "window.hold.delete"
+run = ["names"]
+steps = '''
+wait windows 1
+key tab
+key end
+pause 100
+type s
+key delete
+key enter
+wait title opened i
+'''
+
+# The same in a program that waits by itself, and asks first whether it is to describe its window again.
+[[row]]
+name = "window.hold.delete.poll"
+run = ["names", "poll"]
+steps = '''
+wait windows 1
+key tab
+key end
+pause 100
+type s
+key delete
+key enter
+wait title opened i
+'''
+
+# Row b is the current one, and the order is turned round: it is the ninth now. Enter in the same turn must still open b, and
+# not what stands where b was.
+[[row]]
+name = "window.hold.sort"
+run = ["names"]
+steps = '''
+wait windows 1
+key tab
+key down
+key down
+pause 100
+type s
+type r
+key enter
+wait title opened b
+'''
+
+# A program that does not describe its window after a key that changed nothing still hears of the next.
+[[row]]
+name = "window.hold.quiet"
+run = ["quiet"]
+steps = '''
+wait windows 1
+key tab
+key down
+pause 100
+type s
+key left
+key left
+key left
+key down
+key enter
+wait title opened b
+'''
+
+# Down 200 times at once: the program describes its list a few times at most, as the bytes arrive, and not 200 times.
+[[row]]
+name = "window.hold.down"
+run = ["list"]
+steps = '''
+wait windows 1
+key tab
+pause 100
+type s
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key n
+wait title described few at 199
 '''

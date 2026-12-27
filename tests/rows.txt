@@ -256,6 +256,11 @@ window.list.turn
 window.focus
 window.focus.keys
 window.focus.press
+window.hold.delete
+window.hold.delete.poll
+window.hold.sort
+window.hold.quiet
+window.hold.down
 window.idle
 window.list.idle
 window.runner

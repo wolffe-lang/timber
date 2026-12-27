@@ -12,12 +12,16 @@
 //! x  describe a wrong window      g  show ten thousand different windows
 //! ```
 //!
-//! With the argument `poll` it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
+//! With `poll` at the end it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
 //! shows a thousand different windows in the turn that sent the first picture, when the other buffer is still free.
 //! With `panes` its window has two empty lists side by side, and `s` makes it sleep, so that what comes meanwhile is one turn.
 //! At the end of a turn it says in its title which list had the keyboard when the turn began, at each key and each
 //! selection that it was told, and in the end.
 //! With `stuck` it opens its window and then hears nothing for half a minute, and then it ends.
+//! With `names` its list has the rows a to j. Delete takes away the current one, `r` turns their order round, and it says the
+//! name that it opened. It takes no care to describe the list in between. With `quiet` it is the same, but after a key that
+//! changes nothing it does not describe its window at all. The key `n` says how often it did since `s`, "few" up to four, and
+//! which row is the current one.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
 //! is over.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
@@ -30,6 +34,11 @@ use timber.page
 use timber.pick
 use timber.theme
 use timber.ui
+
+// 0x110000 + 76, as the protocol numbers it.
+const DELETE: int = 1114188
+
+const LETTER_N: int = 110
 
 // The window: 12 points in, a text, and under it three buttons.
 fn describe(n: int) -> page.Page {
@@ -74,6 +83,19 @@ fn side_of(u: ui.Ui) -> str {
     } else {
         "none"
     }
+}
+
+// Rows with names, for a program that changes them.
+fn describe_names(names: List[str], chosen: pick.Pick) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.list(mut v, "files", "Files", names.len, chosen.lead, 28, page.box(page.FILL, page.FILL))
+    for i in 0..names.len {
+        page.item(mut v, i, pick.has(chosen, i), 0)
+        page.text(mut v, "name", names[i], page.look(theme.TEXT))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    v
 }
 
 // A thousand rows, of which only those in sight are said.
@@ -122,13 +144,20 @@ fn main() -> int {
     }
     print("pid {os_pid()}")
     let words = env_args()
-    let own = words.len > 0 && words[0] == "poll"
+    let own = words.len > 0 && words[words.len - 1] == "poll"
     let lazy = words.len > 0 && words[0] == "lazy"
     let listed = lazy || words.len > 0 && words[0] == "list"
     let deaf = words.len > 0 && words[0] == "deaf"
     // Whether a lazy program has described its window since it has a size.
     var was_lazy = false
     let stuck = words.len > 0 && words[0] == "stuck"
+    let quiet = words.len > 0 && words[0] == "quiet"
+    let named = quiet || words.len > 0 && words[0] == "names"
+    var names = List[str]()
+    if named { for c in "abcdefghij".chars() { (mut names).push("{c}") } }
+    // How often the window was described, also when the program went to sleep last.
+    var described: int = 0
+    var at_sleep: int = 0
     let paned = words.len > 0 && words[0] == "panes"
     var chosen = pick.none()
     // How many rows the last description had, and the one that went out first.
@@ -154,7 +183,7 @@ fn main() -> int {
             if own {
                 if interest != asked { poll.modify(mut w, key, interest) else |_| {} }
                 asked = interest
-                let came = poll.wait(mut w, 0, -1) else return 1
+                let came = poll.wait(mut w, 0, if ui.wants_page(u) then 0 else -1) else return 1
                 if came.ready.len > 0 { ui.ready(mut u) }
             }
             if stuck && u.sent > 0 {
@@ -163,9 +192,13 @@ fn main() -> int {
             }
             let began = side_of(u)
             var told = ""
+            var idle_keys = false
+            var came = false
             loop {
                 let e = ui.next(mut u)
                 if e.kind == ui.NOTHING { break }
+                came = true
+                idle_keys = e.kind == ui.KEY && e.symbol != DELETE
                 if e.kind == ui.OVER && deaf { break }
                 if e.kind == ui.OVER {
                     var err = fs.stderr()
@@ -174,7 +207,28 @@ fn main() -> int {
                     status = 1
                     break
                 }
-                if (listed || paned) && e.kind == ui.TYPED && e.text == "s" {
+                if named && e.kind == ui.KEY && e.symbol == DELETE && chosen.lead >= 0 {
+                    for i in chosen.lead + 1..names.len { names[i - 1] = copy names[i] }
+                    let _last = (mut names).pop()
+                    pick.cut(mut chosen, names.len)
+                } else if named && e.kind == ui.TYPED && e.text == "r" {
+                    for i in 0..names.len / 2 {
+                        let one = copy names[i]
+                        names[i] = copy names[names.len - 1 - i]
+                        names[names.len - 1 - i] = copy one
+                    }
+                    // What was the current row still is, in its new place.
+                    pick.apply(mut chosen, pick.ONLY, names.len - 1 - chosen.lead, names.len)
+                } else if named && e.kind == ui.OPENED {
+                    ui.title(mut u, "opened {names[e.index]}")
+                } else if (named || listed) && e.kind == ui.KEY && e.symbol == LETTER_N {
+                    let times = described - at_sleep
+                    ui.title(
+                        mut u,
+                        "described {if times <= 4 then "few" else "{times}"} at {chosen.lead}",
+                    )
+                } else if (listed || paned || named) && e.kind == ui.TYPED && e.text == "s" {
+                    at_sleep = described
                     time.sleep(time.millis(400))
                 } else if paned && (e.kind == ui.KEY || e.kind == ui.PICKED) {
                     let what = if e.kind == ui.PICKED then "press" else "{e.symbol}"
@@ -191,6 +245,8 @@ fn main() -> int {
                     ui.title(mut u, "opened {e.index}")
                 } else if e.kind == ui.TYPED {
                     match copy e.text {
+                        // The key before it has said what there is to say.
+                        "n" => {},
                         "l" => ui.set_dark(mut u, !ui.is_dark(u)),
                         "o" => {
                             ui.focus(mut u, "/in/row/two")
@@ -234,10 +290,15 @@ fn main() -> int {
                 if was_lazy { continue }
                 was_lazy = true
             }
+            // Only keys that change nothing came, or nothing at all: a program may think that it has nothing to say.
+            if quiet && u.sent > 0 && (idle_keys || !came) { continue }
             if going {
                 let sight = ui.visible(u, "/files", 1000)
                 rows = sight.end - sight.first
-                var v = if paned {
+                described += 1
+                var v = if named {
+                    describe_names(names, chosen)
+                } else if paned {
                     describe_panes()
                 } else if listed {
                     describe_list(u, chosen)
