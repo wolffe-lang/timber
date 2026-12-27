@@ -68,7 +68,11 @@ fn main() {
     check("icons.find.no.name", names == "-1 -1 -1 -1 -1 -1 -1 -1 -1 ", names)
     let files = "{put(mut k, icons.OURS, "../x.svg")} {put(mut k, icons.OURS, "x.png")} {put(mut k, icons.OURS, "X.svg")} {put(mut k, icons.OURS, ".svg")}"
     check("icons.add.no.name", files == "-1 -1 -1 -1", files)
-    let tones = "{icons.is_folder("folder")} {icons.is_folder("folder-open")} {icons.is_folder("folders")} {icons.is_folder("file")}"
+    // Dots go between words, as in folder.home, and never lead up.
+    let home = put(mut k, icons.OURS, "folder.home.svg")
+    let dots = "{home >= 0 && icons.find(mut k, "folder.home", "", 64, 16) == home} {put(mut k, icons.OURS, "..svg")} {put(mut k, icons.OURS, "a..b.svg")} {put(mut k, icons.OURS, "a.-b.svg")} {put(mut k, icons.OURS, "a..svg")}"
+    check("icons.dots", dots == "true -1 -1 -1 -1", dots)
+    let tones = "{icons.is_folder("folder")} {icons.is_folder("folder.home")} {icons.is_folder("folders")} {icons.is_folder("file")}"
     check("icons.folder", tones == "true true false false", tones)
 
     var g = icons.none()

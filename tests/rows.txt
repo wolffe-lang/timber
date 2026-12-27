@@ -36,6 +36,7 @@ icons.find.refused
 icons.find.nothing
 icons.find.no.name
 icons.add.no.name
+icons.dots
 icons.folder
 icons.gather
 page.paths
