@@ -164,8 +164,67 @@ pub fn mark(mut p: Pick, first: int, end: int, chosen: bool) {
     put(mut p, out)
 }
 
+// The next run of two lists of runs, by where it begins; `at` says how far each was taken.
+fn take_first(a: List[int], b: List[int], mut at: List[int]) -> int {
+    let from_a = at[1] >= b.len || at[0] < a.len && a[at[0]] <= b[at[1]]
+    let which = if from_a then 0 else 1
+    at[which] += 2
+    which
+}
+
 /// Select what a frame touches, in a list of `rows` rows.
-pub fn frame(mut p: Pick, f: Frame, rows: int) {}
+pub fn frame(mut p: Pick, f: Frame, rows: int) {
+    if f.begins {
+        (mut p.before).reset()
+        for n in p.ends { (mut p.before).push(n) }
+        p.before_anchor = p.anchor
+        p.before_lead = p.lead
+    }
+    (mut p.ends).reset()
+    if f.undone {
+        for n in p.before { (mut p.ends).push(n) }
+        p.anchor = p.before_anchor
+        p.lead = p.before_lead
+        return
+    }
+    var runs = List[int]()
+    // Whole lines are one run.
+    let whole = f.left == 0 && f.right == f.across
+    let lines = if f.right <= f.left || f.end <= f.first {
+        0
+    } else if whole {
+        1
+    } else {
+        f.end - f.first
+    }
+    for i in 0..lines {
+        let from = (f.first + i) * f.across + f.left
+        let to = if whole then f.end * f.across else from + f.right - f.left
+        if from < rows {
+            (mut runs).push(from)
+            (mut runs).push(if to < rows then to else rows)
+        }
+    }
+    let old = if f.adds then copy p.before else List[int]()
+    var at = [0, 0]
+    while at[0] < old.len || at[1] < runs.len {
+        let which = take_first(old, runs, mut at)
+        let i = at[which] - 2
+        let from = if which == 0 then old[i] else runs[i]
+        let to = if which == 0 then old[i + 1] else runs[i + 1]
+        let last = p.ends.len - 1
+        if last > 0 && p.ends[last] >= from {
+            if to > p.ends[last] { p.ends[last] = to }
+        } else {
+            (mut p.ends).push(from)
+            (mut p.ends).push(to)
+        }
+    }
+    if f.lead >= 0 && f.lead < rows {
+        p.lead = f.lead
+        p.anchor = f.anchor
+    }
+}
 
 /// Do what the user did, in a list of `rows` rows.
 pub fn apply(mut p: Pick, how: int, row: int, rows: int) {
@@ -179,6 +238,10 @@ pub fn apply(mut p: Pick, how: int, row: int, rows: int) {
         return
     }
     if row < 0 || row >= rows then return
+    if how == LEAD {
+        p.lead = row
+        return
+    }
     if how == RANGE || how == ADD {
         if p.anchor < 0 { p.anchor = row }
         if how == RANGE { (mut p.ends).reset() }
