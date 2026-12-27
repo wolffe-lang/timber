@@ -3,6 +3,7 @@
 # twice as many pixels. The first word of a step is what is drawn, the last are a role of the theme and a strength.
 #
 #   flat X Y W H ROLE              a rectangle
+#   wash X Y W H STRENGTH ROLE     a rectangle that what is under it shines through
 #   round X Y W H R ROLE           with corners of this radius
 #   frame X Y W H R THICK ROLE     only its edge, inside
 #   clip X Y W H                   nothing outside of this is drawn from here on
@@ -311,4 +312,59 @@ draw = [
     "clip 0 0 160 56",
     "frame -2 27 100 30 8 2 ring",
     "text 104 34 text 255 9 KB",
+]
+
+# Cells of 84 by 88 beside the room for a scroll bar of 8: 176 high in all, in a window that is 160 high. The second thing is
+# selected: its icon stands on a plate six larger on every side, and its name of two lines on the colour of the selection, six
+# wider than its widest line at both sides. A name has room for 6 letters: 64 between the paddings, less twice 6. The
+# keyboard is at the third thing, which is not selected.
+[[scene]]
+name = "grid"
+size = [176, 160]
+draw = [
+    "flat 0 0 176 160 sheet",
+    "icon 26 10 32 quiet 255",
+    "text 22 50 text 255 a.txt",
+    "round 104 4 44 44 6 tile",
+    "icon 110 10 32 quiet 255",
+    "round 96 50 60 32 6 fill",
+    "text 102 50 on_fill 255 longer",
+    "text 110 66 on_fill 255 name",
+    "frame 0 88 84 88 6 2 ring",
+    "icon 26 98 32 quiet 255",
+    "text 22 138 text 255 a.txt",
+    "round 169 1 6 143 3 off",
+]
+
+# Dots of 8 across. In the first row label 1 bare and label 5 with a ring one wide in the colour of quiet text; the second row is
+# selected, and there each has a ring in the colour of its text. The rows are 28 high, so a dot stands 10 down in them.
+[[scene]]
+name = "dots"
+size = [120, 56]
+draw = [
+    "flat 0 0 120 56 sheet",
+    "round 0 10 8 8 4 label1",
+    "round 16 10 8 8 4 quiet",
+    "round 17 11 6 6 3 label5",
+    "text 32 6 text 255 a.txt",
+    "round 0 28 120 28 6 fill",
+    "round 0 38 8 8 4 on_fill",
+    "round 1 39 6 6 3 label1",
+    "round 16 38 8 8 4 on_fill",
+    "round 17 39 6 6 3 label5",
+    "text 32 34 on_fill 255 b.txt",
+]
+
+# A frame from 60, 20 to 110, 60 over two rows: 51 by 41 pixels.
+[[scene]]
+name = "frame"
+size = [120, 84]
+draw = [
+    "flat 0 0 120 84 sheet",
+    "text 0 6 text 255 a.txt",
+    "round 0 28 120 28 6 fill",
+    "text 0 34 on_fill 255 b.txt",
+    "text 0 62 text 255 c.txt",
+    "wash 60 20 51 41 48 accent",
+    "frame 60 20 51 41 0 1 accent",
 ]

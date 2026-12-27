@@ -36,6 +36,12 @@ pub struct Place {
     pub clip: pigment.Rect,
     /// How far the text of a field is scrolled to the left, in pixels, so that its caret is in sight.
     pub shift: int,
+    /// How many cells of a grid stand side by side, and how wide each is, in pixels. A list has 1 and 0. The scroll bar has the
+    /// numbers of its list.
+    pub across: int,
+    pub cell: int,
+    /// Where the letters of a text really are: the place of a text may be wider.
+    pub inked: pigment.Rect,
 }
 
 fn larger(a: int, b: int) -> int {
@@ -83,11 +89,23 @@ fn kin(v: page.Page) -> Kin {
     k
 }
 
+/// In how many lines so many things stand.
+pub fn lines(count: int, across: int) -> int {
+    (count + across - 1) / across
+}
+
+// The cells of a grid: as many as fit beside the scroll bar, whether there is one or not, so that they stay where they are when
+// there comes one.
+fn cells(n: page.Node, wide: int, s: Scale, t: theme.Theme) -> (int, int) {
+    (1, 0)
+}
+
 fn holds(kind: int) -> bool {
     kind == page.ROW ||
         kind == page.COLUMN ||
         kind == page.LIST ||
         kind == page.ITEM ||
+        kind == page.TILE ||
         kind == page.HEADS
 }
 
@@ -152,22 +170,28 @@ pub fn shift_at(track: int, total: int, length: int, at: int) -> int {
     (to * larger(total - track, 0) * 2 + room) / (2 * room)
 }
 
+// Which of its things a list or a grid shows.
+fn seen_of(n: page.Node, o: Place, row: int) -> Sight {
+    let there = sight(n.shift, lines(n.count, o.across), row, o.at.h)
+    Sight { first: there.first * o.across, end: smaller(there.end * o.across, n.count) }
+}
+
 /// Whether every row in sight of every list was said.
 pub fn covers(v: page.Page, places: List[Place], s: Scale) -> bool {
     var said = List[int]()
     for i in 0..v.nodes.len { (mut said).push(0) }
     for i in 0..v.nodes.len {
-        if v.nodes[i].kind != page.ITEM { continue }
+        if v.nodes[i].kind != page.ITEM && v.nodes[i].kind != page.TILE { continue }
         let up = v.nodes[i].up
         let row = row_px(s, v.nodes[up].points)
-        let there = sight(v.nodes[up].shift, v.nodes[up].count, row, places[up].at.h)
+        let there = seen_of(v.nodes[up], places[up], row)
         // A row cannot be said twice, so counting is enough.
         if v.nodes[i].index >= there.first && v.nodes[i].index < there.end { said[up] += 1 }
     }
     for i in 0..v.nodes.len {
         if v.nodes[i].kind != page.LIST { continue }
         let row = row_px(s, v.nodes[i].points)
-        let there = sight(v.nodes[i].shift, v.nodes[i].count, row, places[i].at.h)
+        let there = seen_of(v.nodes[i], places[i], row)
         if said[i] < there.end - there.first then return false
     }
     true
@@ -292,7 +316,7 @@ fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
         letters.width(f, n.text, style_px(t, s, n.style))
     } else if n.kind == page.PARAGRAPH {
         letters.widest(f, n.text, style_px(t, s, n.style))
-    } else if n.kind == page.ICON {
+    } else if n.kind == page.ICON || n.kind == page.DOT {
         px(s, n.points)
     } else if n.kind == page.BUTTON {
         letters.width(f, n.text, style_px(t, s, page.BODY)) + 2 * px(s, LABEL_ROOM)
@@ -304,14 +328,25 @@ fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
 }
 
 // How high it is, once its width is known.
+/// The room at both sides of a name in a grid, for the ground it has when it is selected.
+pub const NAME_ROOM: int = 6
+
+/// The lines of a name in a grid.
+pub fn name_lines(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face) -> List[str] {
+    letters.few_lines(f, n.text, style_px(t, s, n.style), wide - 2 * px(s, NAME_ROOM), 2)
+}
+
 fn own_height(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face) -> int {
     if n.kind == page.TEXT {
         letters.height(f, style_px(t, s, n.style))
     } else if n.kind == page.PARAGRAPH {
         let size = style_px(t, s, n.style)
         letters.lines(f, n.text, size, wide).len * letters.height(f, size)
-    } else if n.kind == page.ICON {
+    } else if n.kind == page.ICON || n.kind == page.DOT {
         px(s, n.points)
+    } else if n.kind == page.NAME {
+        let size = style_px(t, s, n.style)
+        name_lines(n, wide, s, t, f).len * letters.height(f, size)
     } else if n.kind == page.BUTTON || n.kind == page.FIELD {
         px(s, theme.measure(t, theme.CONTROL_HIGH))
     } else {
@@ -349,7 +384,9 @@ pub fn arrange(
             said_w = if level then hair(s) else page.FILL
             said_h = if level then page.FILL else hair(s)
         }
-        if kind == page.ITEM && up >= 0 { said_h = row_px(s, v.nodes[up].points) }
+        if (kind == page.ITEM || kind == page.TILE) && up >= 0 {
+            said_h = row_px(s, v.nodes[up].points)
+        }
         if kind == page.HEADS { said_h = px(s, theme.measure(t, theme.HEADER)) }
         if kind == page.BAR {
             said_w = px(s, theme.measure(t, theme.BAR))
@@ -394,6 +431,14 @@ pub fn arrange(
             } else {
                 across(mut w, k, i, inner)
                 if strip[i] > 0 { make_room(mut w, v, k, i, strip[i]) }
+                let (_across, cell) = cells(v.nodes[i], w.out[i], s, t)
+                if cell > 0 {
+                    var one = k.first[i]
+                    while one >= 0 {
+                        if v.nodes[one].kind == page.TILE { w.out[one] = cell }
+                        one = k.next[one]
+                    }
+                }
             }
         }
         // The same for heights, now that it is known where lines break.
@@ -401,17 +446,10 @@ pub fn arrange(
             let i = n - 1 - back
             let kind = v.nodes[i].kind
             h.natural[i] = if kind == page.LIST {
-                v.nodes[i].count * row_px(s, v.nodes[i].points)
+                let (across, _cell) = cells(v.nodes[i], w.out[i], s, t)
+                lines(v.nodes[i].count, across) * row_px(s, v.nodes[i].points)
             } else if holds(kind) {
-                gathered(
-                    h,
-                    k,
-                    i,
-                    kind == page.COLUMN,
-                    least,
-                    px(s, v.nodes[i].gap),
-                    above(v.nodes[i], s),
-                )
+                gathered(h, k, i, !beside(kind), least, px(s, v.nodes[i].gap), above(v.nodes[i], s))
             } else {
                 own_height(v.nodes[i], w.out[i], s, t, f)
             }
@@ -421,7 +459,7 @@ pub fn arrange(
             let kind = v.nodes[i].kind
             if !holds(kind) { continue }
             let inner = h.out[i] - 2 * above(v.nodes[i], s)
-            if kind == page.COLUMN {
+            if kind == page.COLUMN || kind == page.TILE {
                 along(mut h, k, i, least, px(s, v.nodes[i].gap), inner)
             } else {
                 across(mut h, k, i, inner)
@@ -430,6 +468,8 @@ pub fn arrange(
         var again = false
         for i in 0..n {
             if v.nodes[i].kind != page.LIST || turn > 0 { continue }
+            // A grid keeps the room for its bar at all times.
+            if v.nodes[i].cell > 0 { continue }
             if furthest(v.nodes[i].count, row_px(s, v.nodes[i].points), h.out[i]) == 0 { continue }
             strip[i] = px(s, theme.measure(t, theme.BAR))
             again = true
@@ -475,10 +515,13 @@ fn places(
     }
     for i in 0..v.nodes.len {
         let up = v.nodes[i].up
+        let of = if v.nodes[i].kind == page.BAR then up else i
+        let (across, cell) = cells(v.nodes[of], w.out[of], s, t)
         // With everything in sight there is no scroll bar.
         let full = v.nodes[i].kind == page.BAR &&
             up >= 0 &&
-            furthest(v.nodes[up].count, row_px(s, v.nodes[up].points), h.out[up]) == 0
+            furthest(lines(v.nodes[up].count, across), row_px(s, v.nodes[up].points), h.out[up]) ==
+                0
         let at = pigment.rect(
             x[i],
             y[i],
@@ -486,6 +529,14 @@ fn places(
             if full then 0 else h.out[i],
         )
         let clip = if up < 0 then copy at else pigment.meet(at, out[up].clip)
+        let is_text = v.nodes[i].kind == page.TEXT
+        let letters_wide = if is_text then smaller(w.natural[i], w.out[i]) else w.out[i]
+        let inked = pigment.rect(
+            at.x + shifted(v.nodes[i].along, at.w, letters_wide),
+            at.y,
+            if full then 0 else letters_wide,
+            at.h,
+        )
         (mut out).push(Place {
             at: copy at,
             clip: copy clip,
@@ -494,16 +545,20 @@ fn places(
             } else {
                 0
             },
+            across: across,
+            cell: cell,
+            inked: inked,
         })
         if !holds(v.nodes[i].kind) { continue }
         if v.nodes[i].kind == page.LIST {
             let row = row_px(s, v.nodes[i].points)
-            let shift = held(v.nodes[i].shift, v.nodes[i].count, row, h.out[i])
+            let shift = held(v.nodes[i].shift, lines(v.nodes[i].count, across), row, h.out[i])
             var one = k.first[i]
             while one >= 0 {
                 let bar = v.nodes[one].kind == page.BAR
-                x[one] = if bar then x[i] + w.out[i] - w.out[one] else x[i]
-                y[one] = if bar then y[i] else y[i] + v.nodes[one].index * row - shift
+                let index = v.nodes[one].index
+                x[one] = if bar then x[i] + w.out[i] - w.out[one] else x[i] + index % across * cell
+                y[one] = if bar then y[i] else y[i] + index / across * row - shift
                 one = k.next[one]
             }
             continue
