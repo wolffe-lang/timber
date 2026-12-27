@@ -172,7 +172,59 @@ fn empty_slot() -> Slot {
 
 /// Open a window. It is shown once `show` has been called after the server gave it a size.
 pub fn open(wish: Wish) -> Ui ! OpenErrors {
-    return broken
+    let face = letters.face(1, 1)?
+    let tools = draw.tools(CORNERS)?
+    let canvas = pigment.bitmap(1, 1, pigment.BGRX) else |_| { return no_memory }
+    var k = horizon.connect(wish.name, ["core"])?
+    let desk = horizon.root_desk(k.client)
+    let surface = horizon.desk_make_surface(mut k.client, desk)
+    let window = horizon.desk_make_window(mut k.client, desk, surface)
+    let _id = horizon.window_app_id(mut k.client, window, wish.name)
+    var u = Ui {
+        k: k,
+        surface: surface,
+        window: window,
+        usual_wide: wish.wide,
+        usual_high: wish.high,
+        asked: Size { wide: 0, high: 0, num: 1, den: 1, serial: 0 },
+        is_sized: false,
+        is_owed_size: false,
+        pool: horizon.PoolId { id: 0 },
+        has_pool: false,
+        waits_for_pool: false,
+        bytes: 0,
+        room: 0,
+        slots: [empty_slot(), empty_slot()],
+        memory: List[pigment.Shared](),
+        owed: draw.owed(),
+        canvas: canvas,
+        is_blank: true,
+        pictures: [marks.picture(), marks.picture()],
+        shown: 0,
+        is_new: false,
+        waits_for_frame: false,
+        wants: false,
+        face: face,
+        tools: tools,
+        style: marks.Style {
+            theme: theme.usual(),
+            dark: wish.dark,
+            scale: lay.Scale { num: 1, den: 1 },
+        },
+        icons: icons.none(),
+        hands: hands.hands(),
+        used: 0,
+        title: List[byte](),
+        is_over: false,
+        why: List[byte](),
+        woken: 0,
+        sent: 0,
+    }
+    title(mut u, wish.title)
+    behind(mut u)
+    let _open = horizon.window_open(mut u.k.client, u.window)
+    horizon.write_ready(mut u.k)
+    u
 }
 
 /// Close the window and give everything back.
