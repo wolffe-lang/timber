@@ -1,0 +1,103 @@
+//! Widths, cutting, lines, and the letters themselves. Every letter is 8 pixels wide here, or 16.
+
+use pigment
+use timber.letters
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+fn cuts(name: str, f: letters.Face, s: str, room: int, middle: bool, want: str) {
+    let got = letters.fit(f, s, 13, room, middle)
+    check(name, got == want, got)
+}
+
+fn breaks(name: str, f: letters.Face, s: str, room: int, want: str) {
+    var got = ""
+    for l in letters.lines(f, s, 13, room) { got = got + l + "|" }
+    check(name, got == want, got)
+}
+
+// The rows of one picture, a # for each pixel that is not black.
+fn drawn(mut f: letters.Face, s: str, wide: int, high: int) -> str {
+    var b = pigment.bitmap(wide, high, pigment.BGRX) else return "no memory"
+    let bytes = s.bytes()
+    letters.draw(
+        mut b,
+        pigment.area(b),
+        0,
+        0,
+        bytes,
+        0,
+        bytes.len,
+        mut f,
+        pigment.rgb(255, 255, 255),
+    )
+    var out = ""
+    for y in 0..high {
+        for x in 0..wide {
+            out = out + (if pigment.pixel(b, x, y) & 0xffffff != 0 then "#" else ".")
+        }
+        out = out + "/"
+    }
+    pigment.end_bitmap(take b)
+    out
+}
+
+fn main() -> int {
+    var f = letters.face(1, 1) else return 1
+    var g = letters.face(2, 1) else return 1
+    let half = letters.face(3, 2) else return 1
+    let sizes = "{letters.width(f, "abc", 13)} {letters.width(g, "abc", 26)} {letters.height(f, 13)} {letters.height(g, 26)} {letters.width(half, "a", 20)}"
+    check("letters.width", sizes == "24 48 16 32 16", sizes)
+    // A control character is a frame of two cells, so that no file name hides one.
+    let control = "{letters.width(f, "a\tb", 13)} {letters.width(f, "\u{1b}", 13)} {letters.width(f, "\u{e9}", 13)}"
+    check("letters.width.control", control == "32 16 8", control)
+    // Two that are wide, a letter with a mark on it, and a family of three that is one sign.
+    let wide = "{letters.width(f, "日本", 13)} {letters.width(f, "e\u{301}", 13)} {letters.width(f, "👨‍👩‍👧", 13)} {letters.width(f, "", 13)}"
+    check("letters.width.clusters", wide == "32 8 16 0", wide)
+
+    cuts("letters.fit.whole", f, "folder", 48, false, "folder")
+    cuts("letters.fit.end", f, "folder", 47, false, "fold…")
+    cuts("letters.fit.middle", f, "holiday photo.jpg", 80, true, "holid….jpg")
+    cuts("letters.fit.dots", f, "folder", 8, true, "…")
+    cuts("letters.fit.nothing", f, "folder", 7, false, "")
+    cuts("letters.fit.wide", f, "日本語", 32, false, "日…")
+    cuts("letters.fit.mark", f, "e\u{301}e\u{301}e\u{301}", 16, false, "e\u{301}…")
+
+    breaks("letters.lines.words", f, "one two three", 56, "one two|three|")
+    breaks("letters.lines.exact", f, "one two", 56, "one two|")
+    breaks("letters.lines.spaces", f, "one   two ", 40, "one|two|")
+    breaks("letters.lines.long", f, "a verylongword b", 48, "a|verylo|ngword|b|")
+    breaks("letters.lines.given", f, "one\n\ntwo", 80, "one||two|")
+    breaks("letters.lines.narrow", f, "ab", 3, "a|b|")
+    check(
+        "letters.widest",
+        letters.widest(f, "one\nthree\n", 13) == 40,
+        "{letters.widest(f, "one\nthree\n", 13)}",
+    )
+
+    // A dash from the font file, by hand: ENCODING 45 is one line of the sixteen.
+    let dash = drawn(mut f, "-", 8, 16)
+    let twice = drawn(mut g, "-", 16, 32)
+    var enlarged = ""
+    for row in dash.split("/") {
+        var line = ""
+        for c in row.chars() { line = line + "{c}{c}" }
+        if line != "" { enlarged = enlarged + line + "/" + line + "/" }
+    }
+    let some = dash.count("#")
+    check("letters.draw.twice", twice == enlarged && some > 3 && some < 17, dash)
+    let missing = "......../......../.######./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.######./......../......../"
+    let box = drawn(mut f, "\u{10ffff}", 8, 16)
+    check("letters.draw.missing", box == missing, box)
+    // More signs than there are places for: each is drawn again rightly after the others took its place.
+    let before = drawn(mut f, "é", 8, 16)
+    for cp in 0x2500..0x2540 { let _other = drawn(mut f, "{cp as char}", 8, 16) }
+    check("letters.draw.again", drawn(mut f, "é", 8, 16) == before && before.contains("#"), before)
+    letters.end(take f)
+    letters.end(take g)
+    letters.end(take half)
+    print("DONE letters")
+    0
+}
