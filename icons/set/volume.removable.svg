@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect fill="var(--tone-2, #3a6cab)" x="23" y="4" width="18" height="20" rx="2.5"/>
+  <rect fill="var(--tone-1, #5294e2)" x="18" y="21" width="28" height="39" rx="6"/>
+  <circle fill="var(--tone-2, #3a6cab)" cx="32" cy="49" r="3.2"/>
+  <rect fill="var(--tone-1, #5294e2)" x="27.2" y="9" width="3" height="5" rx="0.8"/>
+  <rect fill="var(--tone-1, #5294e2)" x="33.8" y="9" width="3" height="5" rx="0.8"/>
+</svg>
