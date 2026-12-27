@@ -369,7 +369,7 @@ red = ["list.bar.focus"]
 [[plant]]
 name = "show a list though rows of it are missing"
 file = "ui/ui.lu"
-within = "pub fn show("
+within = "fn put_up("
 edits = [["if !again && (", "if false && ("]]
 families = ["window"]
 red = ["window.list.first"]
@@ -457,7 +457,8 @@ file = "hands/hands.lu"
 within = "fn picked("
 edits = [["if index >= 0 { h.spots[i].lead = index }", "if false { h.spots[i].lead = index }"]]
 families = ["list", "window"]
-red = ["list.turn.keys", "list.turn.range", "list.turn.click", "window.list.turn"]
+red = ["list.turn.keys", "list.turn.range", "list.turn.click", "window.list.turn",
+       "window.hold.down", "window.hold.quiet", "window.hold.sort"]
 
 [[plant]]
 name = "give the keyboard only with the next description"
@@ -521,7 +522,7 @@ file = "ui/ui.lu"
 within = "pub fn next("
 edits = [["if said.kind != NOTHING then return said", "if said.kind != NOTHING {\n            // Only at Delete, since what is read ahead is lost.\n            while said.kind == KEY && said.symbol == 1114188 {\n                let more = horizon.next(mut u.k.client)\n                if more.kind == horizon.NOTHING { break }\n                let _ahead = heed(mut u, more)\n            }\n            return said\n        }"]]
 families = ["window"]
-red = ["window.focus.keys", "window.focus.press"]
+red = ["window.focus.keys", "window.focus.press", "window.hold.delete", "window.hold.delete.poll"]
 
 [[plant]]
 name = "forget which row the program says is the current one"
@@ -539,3 +540,45 @@ within = "pub fn next("
 edits = [["if horizon.is_open(u.k) then return plain(NOTHING)", "if true then return plain(NOTHING)"]]
 families = ["window"]
 red = ["window.server.gone", "window.server.gone.list", "window.server.gone.lazy", "window.server.gone.deaf", "window.lazy"]
+
+[[plant]]
+name = "tell the next thing before the rows are described again"
+file = "ui/ui.lu"
+within = "pub fn next("
+edits = [["if u.holds then return plain(NOTHING)", "if false then return plain(NOTHING)"]]
+families = ["window"]
+red = ["window.hold.delete", "window.hold.delete.poll", "window.hold.sort", "window.focus.keys", "window.focus.press"]
+
+[[plant]]
+name = "keep back every selection too"
+file = "ui/ui.lu"
+within = "fn may_change("
+edits = [["kind == KEY ||", "kind == PICKED || kind == KEY ||"]]
+families = ["window"]
+red = ["window.hold.down", "window.focus.press"]
+
+[[plant]]
+name = "forget what was kept back when the program says nothing"
+file = "ui/ui.lu"
+within = "pub fn wait("
+edits = [["        u.holds = false\n", ""]]
+families = ["window"]
+red = ["window.hold.quiet"]
+
+[[plant]]
+name = "sleep over what was kept back"
+file = "ui/ui.lu"
+within = "pub fn show("
+edits = [["        u.hurries = true\n", ""]]
+families = ["window"]
+red = ["window.hold.delete", "window.hold.sort", "window.hold.quiet", "window.focus.keys", "window.focus.press",
+       "window.alike", "window.different", "window.light", "window.list.turn", "window.newest", "window.paced",
+       "window.wrong", "window.keys"]
+
+[[plant]]
+name = "do not say that something was kept back"
+file = "ui/ui.lu"
+within = "pub fn show("
+edits = [["        u.wants = true\n", ""]]
+families = ["window"]
+red = ["window.hold.delete.poll"]
