@@ -552,7 +552,9 @@ pub fn finish(mut v: Page) -> str {
         there[path] = true
         let one_of = kind == ITEM || kind == TILE
         if one_of && v.nodes[up].kind != LIST then return "{path}: a row outside of a list"
+        if kind == DOT && (v.nodes[i].index < 1 || v.nodes[i].index > 7) then return "{path}: there are seven labels, from 1"
         if v.nodes[up].kind == LIST && !one_of && kind != BAR then return "{path}: a list holds only rows"
+        if one_of && (kind == TILE) != (v.nodes[up].cell > 0) then return "{path}: a grid holds tiles, and a list rows"
         if one_of && (v.nodes[i].index < 0 || v.nodes[i].index >= v.nodes[up].count) {
             return "{path}: the list has no such row"
         }

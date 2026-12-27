@@ -97,7 +97,10 @@ pub fn lines(count: int, across: int) -> int {
 // The cells of a grid: as many as fit beside the scroll bar, whether there is one or not, so that they stay where they are when
 // there comes one.
 fn cells(n: page.Node, wide: int, s: Scale, t: theme.Theme) -> (int, int) {
-    (1, 0)
+    if n.kind != page.LIST || n.cell == 0 then return (1, 0)
+    let room = larger(wide - px(s, theme.measure(t, theme.BAR)), 0)
+    let across = larger(room / larger(px(s, n.cell), 1), 1)
+    (across, room / across)
 }
 
 fn holds(kind: int) -> bool {

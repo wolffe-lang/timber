@@ -924,13 +924,93 @@ fn on_content(h: Hands, i: int) -> bool {
     false
 }
 
+// The cells from `from` up to `to`, in pixels, whose inside is touched: all but `edge` at both ends. Cells are `size` long, and
+// there are `most`.
+fn touched(from: int, to: int, size: int, edge: int, most: int) -> (int, int) {
+    let first = (from + edge) / size
+    let end = if to < edge then 0 else (to - edge) / size + 1
+    (if first > most then most else first, if end > most then most else end)
+}
+
+fn within(n: int, first: int, end: int) -> int {
+    if n < first then first else if n >= end then end - 1 else n
+}
+
+// Where the pointer is, counted from the beginning of all the rows, and not outside of them.
+fn in_rows(h: Hands, i: int) -> (int, int) {
+    let x = h.x - h.spots[i].at.x
+    let y = h.y - h.spots[i].top + shift_of(h, i)
+    (if x < 0 then 0 else x, if y < 0 then 0 else y)
+}
+
 fn draw_frame(mut h: Hands, i: int) -> Act {
-    act(NOTHING)
+    let begins = !h.frames
+    if begins {
+        let far = h.x - h.at_x > h.near ||
+            h.at_x - h.x > h.near ||
+            h.y - h.at_y > h.near ||
+            h.at_y - h.y > h.near
+        if !far then return act(NOTHING)
+        h.frames = true
+        h.waits = false
+        // What comes is no second press.
+        h.row = -1
+    }
+    // There is no clock to scroll by, so each move of the pointer above or below the list scrolls a little.
+    let step = lay.px(h.scale, 28)
+    let now = shift_of(h, i)
+    if h.y < h.spots[i].top { let _up = roll_to(mut h, i, now - step) }
+    if h.y >= h.spots[i].top + h.spots[i].high { let _down = roll_to(mut h, i, now + step) }
+    let (x, y) = in_rows(h, i)
+    let grid = h.spots[i].cell > 0
+    let edge = if grid then lay.px(h.scale, 10) else 0
+    let row = h.spots[i].row
+    let across = h.spots[i].across
+    let (top, foot) = if y < h.frame_y then (y, h.frame_y) else (h.frame_y, y)
+    let (left, right) = if x < h.frame_x then (x, h.frame_x) else (h.frame_x, x)
+    let (first, end) = touched(top, foot, row, edge, lines_of(h, i))
+    let (from, to) = if grid then touched(left, right, h.spots[i].cell, edge, across) else (0, 1)
+    let is_same = !begins &&
+        h.told_frame[0] == first &&
+        h.told_frame[1] == end &&
+        h.told_frame[2] == from &&
+        h.told_frame[3] == to
+    if is_same then return act(LOOKS)
+    (mut h.told_frame).reset()
+    for n in [first, end, from, to] { (mut h.told_frame).push(n) }
+    var a = on(FRAMED, path_at(h, i), -1, -1)
+    let count = h.spots[i].count
+    let none = end <= first || to <= from
+    let cell = if grid then h.spots[i].cell else 1
+    let start = within(h.frame_y / row, first, end) * across +
+        (if grid then within(h.frame_x / cell, from, to) else 0)
+    let here = within(y / row, first, end) * across +
+        (if grid then within(x / cell, from, to) else 0)
+    a.frame = pick.Frame {
+        first: first,
+        end: end,
+        left: from,
+        right: to,
+        across: across,
+        begins: begins,
+        adds: h.adds,
+        undone: false,
+        anchor: if none then -1 else if start < count then start else count - 1,
+        lead: if none then -1 else if here < count then here else count - 1,
+    }
+    a
 }
 
 // The frame as it is on the window now.
 fn framed(h: Hands) -> pigment.Rect {
-    pigment.rect(0, 0, 0, 0)
+    let i = find(h, h.pressed)
+    if !h.frames || i < 0 then return pigment.rect(0, 0, 0, 0)
+    let (x, y) = in_rows(h, i)
+    let left = if x < h.frame_x then x else h.frame_x
+    let top = if y < h.frame_y then y else h.frame_y
+    let wide = (if x < h.frame_x then h.frame_x - x else x - h.frame_x) + 1
+    let high = (if y < h.frame_y then h.frame_y - y else y - h.frame_y) + 1
+    pigment.rect(h.spots[i].at.x + left, h.spots[i].top + top - shift_of(h, i), wide, high)
 }
 
 // A list was pressed.
@@ -1057,6 +1137,12 @@ fn list_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
     let count = h.spots[i].count
     let lead = h.spots[i].lead
     if held == CTRL {
+        if (symbol == HOME || symbol == END) && count > 0 {
+            let index = if symbol == HOME then 0 else count - 1
+            let _far = show_row(mut h, i, index)
+            h.ringed = true
+            return picked(mut h, i, path, pick.LEAD, index)
+        }
         if again then return act(UNUSED)
         if symbol == LETTER_A then return picked(mut h, i, path, pick.ALL, -1)
         if symbol == SPACE && lead >= 0 then return picked(mut h, i, path, pick.TOGGLE, lead)

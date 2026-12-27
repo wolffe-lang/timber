@@ -187,7 +187,16 @@ pub fn fit(f: Face, s: str, _size: int, room: int, in_middle: bool) -> str {
 
 /// The same in at most `most` lines: the last is cut in the middle if there is more.
 pub fn few_lines(f: Face, s: str, size: int, room: int, most: int) -> List[str] {
-    lines(f, s, size, room)
+    let all = lines(f, s, size, room)
+    if all.len <= most then return all
+    var out = List[str]()
+    var rest = copy s
+    for i in 0..most - 1 {
+        (mut out).push(copy all[i])
+        rest = rest[all[i].len..].trim_start()
+    }
+    (mut out).push(fit(f, rest, size, room, true))
+    out
 }
 
 /// The lines of a text in `room` pixels, each without the spaces it was broken at. A word that is too long for a line is
