@@ -522,3 +522,20 @@ within = "pub fn next("
 edits = [["if said.kind != NOTHING then return said", "if said.kind != NOTHING {\n            // Only at Delete, since what is read ahead is lost.\n            while said.kind == KEY && said.symbol == 1114188 {\n                let more = horizon.next(mut u.k.client)\n                if more.kind == horizon.NOTHING { break }\n                let _ahead = heed(mut u, more)\n            }\n            return said\n        }"]]
 families = ["window"]
 red = ["window.focus.keys", "window.focus.press"]
+
+[[plant]]
+name = "forget which row the program says is the current one"
+file = "hands/hands.lu"
+within = "pub fn learn("
+edits = [["lead: v.nodes[of].lead,", "lead: -1,"]]
+families = ["list"]
+red = ["list.keys.down", "list.keys.far", "list.keys.held", "list.keys.others", "list.turn.keys", "list.turn.range",
+       "list.turn.click", "list.turn.said"]
+
+[[plant]]
+name = "do not say that the server is gone"
+file = "ui/ui.lu"
+within = "pub fn next("
+edits = [["if horizon.is_open(u.k) then return plain(NOTHING)", "if true then return plain(NOTHING)"]]
+families = ["window"]
+red = ["window.server.gone", "window.server.gone.list", "window.server.gone.lazy", "window.server.gone.deaf", "window.lazy"]
