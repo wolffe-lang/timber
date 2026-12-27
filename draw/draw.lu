@@ -65,13 +65,14 @@ pub fn paint(
     mut k: Tools,
     mut f: letters.Face,
 ) {
-    let tone = parts[0].w % 256
-    pigment.fill(
-        mut b,
-        pigment.area(b),
-        pigment.rect(0, 0, pigment.width(b), pigment.height(b)),
-        pigment.rgb(tone, 0, 0),
-    )
+    let all = pigment.area(b)
+    for part in parts {
+        for i in 0..p.marks.len {
+            let clip = pigment.meet(p.marks[i].clip, part)
+            if pigment.is_empty(pigment.meet(clip, p.marks[i].at)) { continue }
+            one(mut b, pigment.clipped(all, clip), p, i, mut k, mut f)
+        }
+    }
 }
 
 /// What each of two buffers has missed since it was last brought up to date.
@@ -86,9 +87,16 @@ pub fn owed() -> Owed {
 }
 
 /// These parts of the picture changed: neither buffer has them.
-pub fn note(mut o: Owed, parts: List[pigment.Rect]) {}
+pub fn note(mut o: Owed, parts: List[pigment.Rect]) {
+    for r in parts {
+        marks.join(mut o.first, r)
+        marks.join(mut o.second, r)
+    }
+}
 
 /// What buffer 0 or 1 must get. From then on it owes nothing.
 pub fn settle(mut o: Owed, which: int) -> List[pigment.Rect] {
-    List[pigment.Rect]()
+    let out = if which == 0 then copy o.first else copy o.second
+    if which == 0 { (mut o.first).reset() } else { (mut o.second).reset() }
+    out
 }
