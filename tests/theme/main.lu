@@ -1,0 +1,108 @@
+//! The theme file: what is taken, what is refused, and that a refused file changes nothing.
+
+use timber.theme
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+// Why a file is refused, or what became of it.
+fn said(text: str) -> str {
+    let r = theme.read(text)
+    if r.taken then "taken" else "{r.line}: {r.why}"
+}
+
+fn refuses(name: str, text: str, want: str) {
+    let r = theme.read(text)
+    // What is given instead is the default theme, whole.
+    let ok = said(text) == want &&
+        theme.measure(r.theme, theme.ROW) == 28 &&
+        theme.is_whole(r.theme)
+    check(name, ok, said(text))
+}
+
+fn colour_of(text: str) -> int {
+    let r = theme.read("[dark]\ntext = {text}")
+    if r.taken then theme.colour(r.theme, true, theme.TEXT) else -1
+}
+
+fn main() {
+    let t = theme.usual()
+    check("theme.usual.whole", theme.is_whole(t), "something missing")
+    let some = "{theme.colour(t, true, theme.SHEET)} {theme.colour(t, false, theme.SHEET)} {t.interface}, {t.mono}, {t.icons}."
+    // 0xff1e1e2e and 0xffeff1f5.
+    check("theme.usual.values", some == "4280163886 4293915125 Inter, JetBrains Mono, .", some)
+    let all = "{theme.measure(t, theme.ROW)} {theme.measure(t, theme.WINDOW_ROUND)} {theme.measure(t, theme.SMALL)} {theme.measure(t, theme.CUT)}"
+    check("theme.usual.measures", all == "28 10 11 50", all)
+
+    check("theme.colour.long", colour_of("#5294e2") == 0xff5294e2, "{colour_of("#5294e2")}")
+    check("theme.colour.short", colour_of("#1aF") == 0xff11aaff, "{colour_of("#1aF")}")
+    // Seen through, and not multiplied: the digits stay as they were written.
+    check("theme.colour.clear", colour_of("#ff800040") == 0x40ff8000, "{colour_of("#ff800040")}")
+
+    let two = theme.read("[dark]\nfill = #010203\n[light]\nfill = #040506\n")
+    let pair = "{theme.colour(two.theme, true, theme.FILL)} {theme.colour(two.theme, false, theme.FILL)}"
+    check("theme.sets", two.taken && pair == "4278256131 4278453510", pair)
+
+    let few = theme.read(
+        "# only this\n\n  [size]\r\n  row   =  24  \r\n[icons]\ndirectory = my icons\n",
+    )
+    let kept = "{theme.measure(few.theme, theme.ROW)} {theme.measure(few.theme, theme.HEADER)} {few.theme.icons} {theme.is_whole(few.theme)}"
+    check("theme.missing", few.taken && kept == "24 24 my icons true", kept)
+    check("theme.empty", said("") == "taken", said(""))
+
+    let newer = theme.read(
+        "[size]\nrow = 30\nglow = 3\n[sound]\nclick = tock\n[dark]\nshine = #000000",
+    )
+    var names = ""
+    for n in newer.unknown { names = names + n + ";" }
+    let unknown = newer.taken &&
+        names == "size.glow;sound.click;dark.shine;" &&
+        theme.measure(newer.theme, theme.ROW) == 30
+    check("theme.unknown", unknown, names)
+
+    refuses(
+        "theme.refused.colour",
+        "[size]\nrow = 30\n[dark]\ntext = blue",
+        "4: dark.text is not a colour",
+    )
+    refuses("theme.refused.digits", "[light]\ntext = #12345", "2: light.text is not a colour")
+    refuses("theme.refused.number", "[size]\nrow = 28px", "2: size.row is not a number up to 16384")
+    refuses("theme.refused.sign", "[size]\nrow = -28", "2: size.row is not a number up to 16384")
+    refuses("theme.refused.large", "[size]\nrow = 16385", "2: size.row is not a number up to 16384")
+    refuses("theme.refused.none", "[size]\nrow = 0", "2: size.row may not be 0")
+    refuses(
+        "theme.refused.strength",
+        "[strength]\ncut = 101",
+        "2: strength.cut is more than 100 percent",
+    )
+    refuses(
+        "theme.refused.twice",
+        "[size]\nrow = 30\nheader = 3\n[size]\nrow = 30",
+        "5: size.row stands twice",
+    )
+    refuses("theme.refused.value", "[type]\nmono =", "2: type.mono has no value")
+    refuses("theme.refused.equals", "[type]\n\nmono Inter", "3: there is no = in it")
+    refuses("theme.refused.section", "row = 28", "1: it stands before the first section")
+    refuses("theme.refused.bracket", "[size\nrow = 28", "1: a section without its ]")
+    let round = theme.read("[size]\ncontrol_round = 0\n[window]\nround = 0")
+    check(
+        "theme.none.allowed",
+        round.taken && theme.measure(round.theme, theme.CONTROL_ROUND) == 0,
+        said("[size]\ncontrol_round = 0"),
+    )
+
+    let no = theme.load("no-such-file")
+    check(
+        "theme.load.missing",
+        !no.taken && no.why == "there is no such file" && theme.is_whole(no.theme),
+        no.why,
+    )
+    let dir = theme.load(".")
+    check("theme.load.directory", !dir.taken && dir.why == "it is not an ordinary file", dir.why)
+    let bad = theme.load("latin1.txt")
+    check("theme.load.not.text", !bad.taken && bad.why == "it is not UTF-8", bad.why)
+    let good = theme.load("small.txt")
+    check("theme.load.file", good.taken && theme.measure(good.theme, theme.ROW) == 33, good.why)
+    print("DONE theme")
+}

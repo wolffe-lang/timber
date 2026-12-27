@@ -1,0 +1,99 @@
+# The look of every program of the desktop. A line that begins with # is a note; there are none at the end of a line.
+# A name that is left out has the value it has here. Lengths are in points, strengths in percent.
+
+[dark]
+strip = #808080
+sheet = #808080
+menu = #808080
+text = #808080
+quiet = #808080
+off = #808080
+line = #808080
+control = #808080
+hover = #808080
+accent = #808080
+ring = #808080
+fill = #808080
+on_fill = #808080
+fill_idle = #808080
+tile = #808080
+tone1 = #808080
+tone2 = #808080
+folder1 = #808080
+folder2 = #808080
+danger = #808080
+label1 = #808080
+label2 = #808080
+label3 = #808080
+label4 = #808080
+label5 = #808080
+label6 = #808080
+label7 = #808080
+
+[light]
+strip = #808080
+sheet = #808080
+menu = #808080
+text = #808080
+quiet = #808080
+off = #808080
+line = #808080
+control = #808080
+hover = #808080
+accent = #808080
+ring = #808080
+fill = #808080
+on_fill = #808080
+fill_idle = #808080
+tile = #808080
+tone1 = #808080
+tone2 = #808080
+folder1 = #808080
+folder2 = #808080
+danger = #808080
+label1 = #808080
+label2 = #808080
+label3 = #808080
+label4 = #808080
+label5 = #808080
+label6 = #808080
+label7 = #808080
+
+[size]
+row = 28
+header = 24
+path = 28
+status = 24
+control = 28
+control_round = 6
+field_round = 7
+sheet_gap = 6
+sheet_round = 6
+sidebar = 200
+sidebar_least = 140
+sidebar_most = 400
+icon_small = 16
+tab_least = 80
+tab_most = 200
+menu_least = 160
+menu_pad = 5
+dialog = 420
+bar = 8
+bar_least = 28
+ring = 2
+
+[type]
+interface = Inter
+mono = JetBrains Mono
+body = 13
+small = 11
+
+[icons]
+# A directory beside this file, whose pictures go before the toolkit's own; - is none.
+directory = -
+
+[window]
+round = 10
+
+[strength]
+cut = 50

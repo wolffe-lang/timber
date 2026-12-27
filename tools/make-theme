@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Put theme/default.theme into theme/builtin.lu, so that a program has a theme before it has read a file.
+
+    python3 -I tools/make-theme            write it
+    python3 -I tools/make-theme --check    say whether it is what this writes
+"""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1] / "theme"
+
+
+def source():
+    lines = HERE.joinpath("default.theme").read_text().splitlines()
+    assert not any(set(x) & set('{}"\\') for x in lines), "a character that a string would change"
+    # Strings that stand beside each other are not joined by the compiler, so this is one long line of text.
+    text = "\\n".join(lines)
+    return ("//! Written by tools/make-theme from default.theme: do not edit.\n\n"
+            "// The default theme, as its file has it.\nfn builtin() -> str {\n    \"" + text + "\\n\"\n}\n")
+
+
+if __name__ == "__main__":
+    out = HERE / "builtin.lu"
+    if sys.argv[1:] == ["--check"]:
+        same = out.exists() and out.read_text() == source()
+        print("PASS builtin.lu" if same else "FAIL theme/builtin.lu is not what tools/make-theme writes")
+        sys.exit(0 if same else 1)
+    out.write_text(source())

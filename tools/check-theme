@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Every text of the default theme can be read on every ground it stands on.
+
+    python3 -I tools/check-theme [FILE]
+
+The contrast is the ratio of the Web Content Accessibility Guidelines 2.2, section 1.4.3: at least 4.5 for text of this
+size, and at least 3 for the ring around what has the keyboard (1.4.11). `off`, for what is disabled, is exempt there too.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TEXT = {
+    "text": ["strip", "sheet", "menu", "control", "hover", "fill_idle"],
+    "quiet": ["strip", "sheet", "menu", "control"],
+    "on_fill": ["fill"],
+    "danger": ["sheet", "menu"],
+}
+RING = {"ring": ["strip", "sheet", "menu"]}
+
+
+def light(c):
+    parts = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in parts)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    a, b = sorted((light(a), light(b)))
+    return (b + 0.05) / (a + 0.05)
+
+
+def main():
+    file = Path(sys.argv[1]) if sys.argv[1:] else ROOT / "theme/default.theme"
+    sets, section = {}, ""
+    for line in file.read_text().splitlines():
+        if line.startswith("["):
+            section = line[1:-1]
+        elif "=" in line and not line.startswith("#"):
+            name, value = (x.strip() for x in line.split("="))
+            sets.setdefault(section, {})[name] = value
+    bad = 0
+    for mode in ("dark", "light"):
+        c = sets[mode]
+        for least, pairs in ((4.5, TEXT), (3, RING)):
+            for ink, grounds in pairs.items():
+                worst, on = min((contrast(c[ink], c[g]), g) for g in grounds)
+                ok = worst >= least
+                bad += not ok
+                print(f"{'PASS' if ok else 'FAIL'} contrast.{mode}.{ink}" + ("" if ok else f" (got {worst:.2f} on {on})"))
+    print("DONE contrast")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
