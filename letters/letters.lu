@@ -50,7 +50,7 @@ pub fn end(take f: Face) {
 
 /// How high a line is, in pixels, for text of this size in pixels.
 pub fn height(f: Face, _size: int) -> int {
-    0
+    pigment.CELL_H * f.step
 }
 
 fn cell(f: Face) -> int {
@@ -107,24 +107,87 @@ fn cells(b: List[byte], from: int, to: int) -> int {
 
 /// How wide a text of this size is, in pixels.
 pub fn width(f: Face, s: str, _size: int) -> int {
-    0
+    let b = s.bytes()
+    cells(b, 0, b.len) * cell(f)
 }
 
 /// How wide the widest line of a text is that is broken only where it says so.
 pub fn widest(f: Face, s: str, size: int) -> int {
-    0
+    var most: int = 0
+    for part in s.split("\n") {
+        let n = width(f, part, size)
+        if n > most { most = n }
+    }
+    most
 }
 
 /// The text as it fits into `room` pixels: whole, or with dots for what was cut out, at the end or in the middle. If not
 /// even the dots fit, nothing.
 pub fn fit(f: Face, s: str, _size: int, room: int, in_middle: bool) -> str {
-    "?"
+    let b = s.bytes()
+    let have = if room < 0 then 0 else room / cell(f)
+    if cells(b, 0, b.len) <= have then return copy s
+    if have < 1 then return ""
+    // Where each cluster begins, and how many cells stand before it.
+    var starts = List[int]()
+    var before = List[int]()
+    var at: int = 0
+    var sum: int = 0
+    while at < b.len {
+        let c = cluster(b, at, b.len)
+        (mut starts).push(at)
+        (mut before).push(sum)
+        sum += c.cells
+        at = c.end
+    }
+    (mut starts).push(b.len)
+    (mut before).push(sum)
+    let spare = have - 1
+    var tail = starts.len - 1
+    if in_middle { while tail > 0 && sum - before[tail - 1] <= spare / 2 { tail -= 1 } }
+    let rest = spare - (sum - before[tail])
+    var head: int = 0
+    while head < tail && before[head + 1] <= rest { head += 1 }
+    s[0..starts[head]] + DOTS + s[starts[tail]..]
 }
 
 /// The lines of a text in `room` pixels, each without the spaces it was broken at. A word that is too long for a line is
 /// broken inside.
 pub fn lines(f: Face, s: str, _size: int, room: int) -> List[str] {
-    ["?"]
+    let have = if room < cell(f) then 1 else room / cell(f)
+    var out = List[str]()
+    for part in s.split("\n") {
+        let b = part.bytes()
+        var from: int = 0
+        // The end of the last word that fitted, and where the next begins.
+        var good: int = -1
+        var onward: int = 0
+        var at: int = 0
+        var used: int = 0
+        while at < b.len {
+            let c = cluster(b, at, b.len)
+            if b[at] as int == 32 {
+                if good < 0 || b[at - 1] as int != 32 { good = at }
+                onward = at + 1
+                used += 1
+                at += 1
+                continue
+            }
+            if used + c.cells > have && at > from {
+                let cut = if good > from then good else at
+                let next = if good > from then onward else at
+                (mut out).push(part[from..cut])
+                from = next
+                used = cells(b, from, at)
+                good = -1
+                if used + c.cells > have && at > from { continue }
+            }
+            used += c.cells
+            at = c.end
+        }
+        (mut out).push(part[from..].trim_end())
+    }
+    out
 }
 
 // The place of a letter on the sheet, where it is drawn now if it is not there, or -1 if there is no such letter.
@@ -173,7 +236,41 @@ pub fn draw(
     to: int,
     mut f: Face,
     ink: pigment.Color,
-) {}
+) {
+    let step = f.step
+    let wide = cell(f)
+    let high = pigment.CELL_H * step
+    var left = x
+    var at = from
+    while at < to {
+        let c = cluster(b, at, to)
+        at = c.end
+        if c.cells == 0 { continue }
+        if c.first != 32 && c.first != 160 {
+            let n = place_of(mut f, c.first)
+            if n >= 0 {
+                pigment.stamp(
+                    mut dst,
+                    a,
+                    left,
+                    y,
+                    f.sheet,
+                    pigment.rect(n * wide, 0, wide, high),
+                    ink,
+                )
+            } else {
+                let frame = pigment.rect(
+                    left + step,
+                    y + 2 * step,
+                    c.cells * wide - 2 * step,
+                    12 * step,
+                )
+                outline(mut dst, a, frame, step, ink)
+            }
+        }
+        left += c.cells * wide
+    }
+}
 
 // pigment's own outline stores its colour, and this one is seen through where the ink is.
 fn outline(
