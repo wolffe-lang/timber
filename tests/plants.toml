@@ -450,3 +450,11 @@ file = "tools/check-plants"
 edits = [["        p.terminate()\n", "        p.kill()\n"]]
 families = ["runner"]
 red = ["runner.plants.ended"]
+
+[[plant]]
+name = "count from the row that was described last"
+file = "hands/hands.lu"
+within = "fn picked("
+edits = [["if index >= 0 { h.spots[i].lead = index }", "if false { h.spots[i].lead = index }"]]
+families = ["list", "window"]
+red = ["list.turn.keys", "list.turn.range", "list.turn.click", "window.list.turn"]
