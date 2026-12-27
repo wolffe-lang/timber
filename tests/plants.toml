@@ -458,3 +458,67 @@ within = "fn picked("
 edits = [["if index >= 0 { h.spots[i].lead = index }", "if false { h.spots[i].lead = index }"]]
 families = ["list", "window"]
 red = ["list.turn.keys", "list.turn.range", "list.turn.click", "window.list.turn"]
+
+[[plant]]
+name = "give the keyboard only with the next description"
+file = "hands/hands.lu"
+within = "pub fn give("
+edits = [["if path_at(h, i) != path { continue }", "if path != \"\" { continue }"]]
+families = ["hands", "window"]
+red = ["hands.give", "hands.give.disabled", "hands.give.absent", "hands.give.later", "hands.give.ring", "hands.focused.each",
+       "window.focus"]
+
+[[plant]]
+name = "want the keyboard for a control for ever"
+file = "hands/hands.lu"
+within = "pub fn learn("
+edits = [["    (mut h.wanted).reset()\n", ""]]
+families = ["hands"]
+red = ["hands.give.once"]
+
+[[plant]]
+name = "show a ring for whatever the program gave the keyboard"
+file = "hands/hands.lu"
+within = "pub fn give("
+edits = [["h.ringed = h.by_key", "h.ringed = true"]]
+families = ["hands"]
+red = ["hands.give.ring"]
+
+[[plant]]
+name = "give the keyboard to a disabled control"
+file = "hands/hands.lu"
+within = "fn takes_keys("
+edits = [["is_stop(v.nodes[i].kind) && v.nodes[i].enabled &&", "is_stop(v.nodes[i].kind) &&"]]
+families = ["hands"]
+red = ["hands.give.disabled"]
+
+[[plant]]
+name = "give the keyboard to a control that is not there"
+file = "hands/hands.lu"
+within = "pub fn learn("
+edits = [["if wanted != \"\" && takes_keys(v, wanted) {", "if wanted != \"\" {"]]
+families = ["hands"]
+red = ["hands.give.disabled", "hands.give.absent", "hands.give.later", "hands.give.once"]
+
+[[plant]]
+name = "let an empty list not have the keyboard"
+file = "hands/hands.lu"
+within = "pub fn learn("
+edits = [["if !is_control(v.nodes[i].kind) { continue }", "if !is_control(v.nodes[i].kind) || kind == page.LIST && v.nodes[i].count == 0 { continue }"]]
+families = ["list"]
+red = ["list.empty.focus"]
+
+[[plant]]
+name = "tell who had the keyboard when the turn began"
+file = "ui/ui.lu"
+edits = [["    used: u64,\n", "    used: u64,\n    began: List[byte],\n"], ["        used: 0,\n", "        used: 0,\n        began: List[byte](),\n"], ["        fail(mut u, \"the system refused to wait\")\n        return\n    }\n", "        fail(mut u, \"the system refused to wait\")\n        return\n    }\n    (mut u.began).reset()\n    for b in hands.focused(u.hands).bytes() { (mut u.began).push(b) }\n"], ["    hands.focused(u.hands)\n", "    str_from_utf8(u.began) else \"\"\n"]]
+families = ["window"]
+red = ["window.focus", "window.focus.keys", "window.focus.press"]
+
+[[plant]]
+name = "tell who will have the keyboard when the turn ends"
+file = "ui/ui.lu"
+within = "pub fn next("
+edits = [["if said.kind != NOTHING then return said", "if said.kind != NOTHING {\n            // Only at Delete, since what is read ahead is lost.\n            while said.kind == KEY && said.symbol == 1114188 {\n                let more = horizon.next(mut u.k.client)\n                if more.kind == horizon.NOTHING { break }\n                let _ahead = heed(mut u, more)\n            }\n            return said\n        }"]]
+families = ["window"]
+red = ["window.focus.keys", "window.focus.press"]
