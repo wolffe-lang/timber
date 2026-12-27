@@ -1,0 +1,268 @@
+//! lay: from what was said about a window to a place in pixels for each thing. Every length is turned from points into
+//! pixels once, and from there on whole pixels are added, so that equal rows are equally high at every scale.
+
+use timber.letters
+use pigment
+use timber.theme
+use timber.page
+
+/// Pixels to a point, as a fraction.
+pub struct Scale {
+    pub num: int,
+    pub den: int,
+}
+
+/// A length in pixels: to the nearest, halves up, as the display protocol says.
+pub fn px(s: Scale, points: int) -> int {
+    0
+}
+
+/// The thinnest line: a point, but at least a pixel.
+pub fn hair(s: Scale) -> int {
+    0
+}
+
+/// Where a thing is, and the part of the window in which it may be seen.
+pub struct Place {
+    pub at: pigment.Rect,
+    pub clip: pigment.Rect,
+}
+
+fn larger(a: int, b: int) -> int {
+    if a > b then a else b
+}
+
+fn smaller(a: int, b: int) -> int {
+    if a < b then a else b
+}
+
+// The lengths in one direction: across the window or down it.
+struct Side {
+    // As said: pixels, NATURAL, or a share.
+    said: List[int],
+    natural: List[int],
+    out: List[int],
+}
+
+fn side() -> Side {
+    Side { said: List[int](), natural: List[int](), out: List[int]() }
+}
+
+// What each box holds: the first thing, the one after each, how many.
+struct Kin {
+    first: List[int],
+    next: List[int],
+    count: List[int],
+}
+
+fn kin(v: page.Page) -> Kin {
+    var k = Kin { first: List[int](), next: List[int](), count: List[int]() }
+    for i in 0..v.nodes.len {
+        (mut k.first).push(-1)
+        (mut k.next).push(-1)
+        (mut k.count).push(0)
+    }
+    for back in 0..v.nodes.len {
+        let i = v.nodes.len - 1 - back
+        let up = v.nodes[i].up
+        if up < 0 { continue }
+        k.next[i] = k.first[up]
+        k.first[up] = i
+        k.count[up] += 1
+    }
+    k
+}
+
+fn holds(kind: int) -> bool {
+    kind == page.ROW || kind == page.COLUMN
+}
+
+// What a thing needs of its box in one direction.
+fn needs(d: Side, i: int, least: int) -> int {
+    let said = d.said[i]
+    if said >= 0 then return said
+    if said == page.NATURAL then d.natural[i] else least
+}
+
+// The natural length of a box from what it holds. `along`: things follow each other in this direction.
+fn gathered(d: Side, k: Kin, i: int, along: bool, least: List[int], gap: int, pad: int) -> int {
+    var sum: int = 0
+    var most: int = 0
+    var at = k.first[i]
+    while at >= 0 {
+        let n = needs(d, at, if along then least[at] else 0)
+        sum += n
+        most = larger(most, n)
+        at = k.next[at]
+    }
+    2 * pad + (if along then sum + gap * larger(k.count[i] - 1, 0) else most)
+}
+
+// Give what a box holds its lengths where the things follow each other. `inner` is the room without the padding.
+fn along(mut d: Side, k: Kin, i: int, least: List[int], gap: int, inner: int) {
+    var room = inner - gap * larger(k.count[i] - 1, 0)
+    var weights: int = 0
+    var at = k.first[i]
+    while at >= 0 {
+        if d.said[at] >= page.NATURAL {
+            d.out[at] = needs(d, at, 0)
+            room -= d.out[at]
+        } else {
+            d.out[at] = -1
+            weights += -1 - d.said[at]
+        }
+        at = k.next[at]
+    }
+    // Whoever would get less than its least gets that, and the others share the rest.
+    var again = true
+    while again {
+        again = false
+        at = k.first[i]
+        while at >= 0 {
+            if d.out[at] < 0 {
+                let weight = -1 - d.said[at]
+                if larger(room, 0) * weight / weights < least[at] {
+                    d.out[at] = least[at]
+                    room -= least[at]
+                    weights -= weight
+                    again = true
+                }
+            }
+            at = k.next[at]
+        }
+    }
+    if weights == 0 then return
+    room = larger(room, 0)
+    var left = room
+    at = k.first[i]
+    while at >= 0 {
+        if d.out[at] < 0 { left -= room * (-1 - d.said[at]) / weights }
+        at = k.next[at]
+    }
+    // What the division left goes to the first ones, a pixel each.
+    at = k.first[i]
+    while at >= 0 {
+        if d.out[at] < 0 {
+            d.out[at] = room * (-1 - d.said[at]) / weights + (if left > 0 then 1 else 0)
+            left -= 1
+        }
+        at = k.next[at]
+    }
+}
+
+// Give what a box holds its lengths in the other direction.
+fn across(mut d: Side, k: Kin, i: int, inner: int) {
+    let room = larger(inner, 0)
+    var at = k.first[i]
+    while at >= 0 {
+        let said = d.said[at]
+        d.out[at] = if said >= 0 {
+            said
+        } else if said == page.NATURAL {
+            smaller(d.natural[at], room)
+        } else {
+            room
+        }
+        at = k.next[at]
+    }
+}
+
+/// The size of a style of text, in pixels.
+pub fn style_px(t: theme.Theme, s: Scale, style: int) -> int {
+    px(s, theme.measure(t, if style == page.SMALL then theme.SMALL else theme.BODY))
+}
+
+/// The room at each side of a button's label, in points.
+pub const LABEL_ROOM: int = 12
+
+// How wide a thing is by itself, if it holds no others.
+fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
+    if n.kind == page.TEXT {
+        letters.width(f, n.text, style_px(t, s, n.style))
+    } else if n.kind == page.PARAGRAPH {
+        letters.widest(f, n.text, style_px(t, s, n.style))
+    } else if n.kind == page.ICON {
+        px(s, n.points)
+    } else if n.kind == page.BUTTON {
+        letters.width(f, n.text, style_px(t, s, page.BODY)) + 2 * px(s, LABEL_ROOM)
+    } else {
+        0
+    }
+}
+
+// How high it is, once its width is known.
+fn own_height(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face) -> int {
+    if n.kind == page.TEXT {
+        letters.height(f, style_px(t, s, n.style))
+    } else if n.kind == page.PARAGRAPH {
+        let size = style_px(t, s, n.style)
+        letters.lines(f, n.text, size, wide).len * letters.height(f, size)
+    } else if n.kind == page.ICON {
+        px(s, n.points)
+    } else if n.kind == page.BUTTON {
+        px(s, theme.measure(t, theme.CONTROL_HIGH))
+    } else {
+        0
+    }
+}
+
+fn in_pixels(s: Scale, length: int) -> int {
+    if length < 0 then length else px(s, length)
+}
+
+/// Places for everything in a window of this size. `v` was finished without a fault.
+pub fn arrange(
+    v: page.Page,
+    wide: int,
+    high: int,
+    s: Scale,
+    t: theme.Theme,
+    f: letters.Face,
+) -> List[Place] {
+    var out = List[Place]()
+    for i in 0..v.nodes.len {
+        (mut out).push(Place { at: pigment.rect(1, 1, 1, 1), clip: pigment.rect(1, 1, 1, 1) })
+    }
+    out
+}
+
+// How far from the beginning something of this length stands.
+fn shifted(how: int, room: int, length: int) -> int {
+    let spare = larger(room - length, 0)
+    if how == page.CENTRE then spare / 2 else if how == page.END then spare else 0
+}
+
+fn places(v: page.Page, k: Kin, w: Side, h: Side, s: Scale) -> List[Place] {
+    var out = List[Place]()
+    var x = List[int]()
+    var y = List[int]()
+    for i in 0..v.nodes.len {
+        (mut x).push(0)
+        (mut y).push(0)
+    }
+    for i in 0..v.nodes.len {
+        let at = pigment.rect(x[i], y[i], w.out[i], h.out[i])
+        let up = v.nodes[i].up
+        let clip = if up < 0 then copy at else pigment.meet(at, out[up].clip)
+        (mut out).push(Place { at: copy at, clip: copy clip })
+        if !holds(v.nodes[i].kind) { continue }
+        let pad = px(s, v.nodes[i].pad)
+        let gap = px(s, v.nodes[i].gap)
+        let how = v.nodes[i].across
+        var next = pad
+        var child = k.first[i]
+        while child >= 0 {
+            if v.nodes[i].kind == page.ROW {
+                x[child] = x[i] + next
+                y[child] = y[i] + pad + shifted(how, h.out[i] - 2 * pad, h.out[child])
+                next += w.out[child] + gap
+            } else {
+                y[child] = y[i] + next
+                x[child] = x[i] + pad + shifted(how, w.out[i] - 2 * pad, w.out[child])
+                next += h.out[child] + gap
+            }
+            child = k.next[child]
+        }
+    }
+    out
+}

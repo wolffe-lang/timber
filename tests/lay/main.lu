@@ -1,0 +1,233 @@
+//! Places. Every number here was worked out by hand; letters are 8 by 16 pixels.
+
+use pigment
+use timber.lay
+use timber.letters
+use timber.theme
+use timber.page
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+fn one() -> lay.Scale {
+    lay.Scale { num: 1, den: 1 }
+}
+
+fn told(r: pigment.Rect) -> str {
+    "{r.x},{r.y} {r.w}x{r.h}"
+}
+
+// The places of everything but the window, one after the other.
+// Made once: unpacking a font and reading a theme are most of the work of these rows.
+struct With {
+    one: letters.Face,
+    two: letters.Face,
+    theme: theme.Theme,
+}
+
+fn placed(w: With, given: page.Page, wide: int, high: int, s: lay.Scale) -> str {
+    var v = copy given
+    let bad = page.finish(mut v)
+    if bad != "" then return bad
+    let places = if s.num == 2 {
+        lay.arrange(v, wide, high, s, w.theme, w.two)
+    } else {
+        lay.arrange(v, wide, high, s, w.theme, w.one)
+    }
+    var out = ""
+    for i in 1..places.len { out = out + told(places[i].at) + "; " }
+    out
+}
+
+fn lies(w: With, name: str, v: page.Page, wide: int, high: int, want: str) {
+    let got = placed(w, v, wide, high, one())
+    check(name, got == want, got)
+}
+
+fn across(gap: int, pad: int) -> page.Box {
+    var b = page.box(page.FILL, page.FILL)
+    b.gap = gap
+    b.pad = pad
+    b
+}
+
+// Three boxes side by side that share what is left.
+fn shares(a: int, b: int, c: int, least: int) -> page.Page {
+    var v = page.page(0)
+    page.row(mut v, "r", across(0, 0))
+    for w in [a, b, c] {
+        var x = page.box(w, page.FILL)
+        x.least = least
+        page.row(mut v, "", x)
+        page.end(mut v)
+    }
+    page.end(mut v)
+    v
+}
+
+// A window with everything whose size does not come from a text.
+fn some() -> page.Page {
+    var v = page.page(0)
+    page.row(mut v, "bar", page.box(page.FILL, 40))
+    page.space(mut v, 7)
+    page.icon(mut v, "i", "folder", "", 16, page.look(3))
+    page.space(mut v, page.FILL)
+    page.icon(mut v, "j", "folder", "", 64, page.look(3))
+    page.end(mut v)
+    page.line(mut v, 6)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 5
+    b.gap = 3
+    b.across = page.END
+    page.column(mut v, "sheet", b)
+    for n in 0..3 {
+        page.row(mut v, "r{n}", page.box(if n == 1 then 50 else page.FILL, 28))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    v
+}
+
+fn main() -> int {
+    let w = With {
+        one: letters.face(1, 1) else return 1,
+        two: letters.face(2, 1) else return 1,
+        theme: theme.usual(),
+    }
+    // With an argument every length up to 4,096, which takes too long on the slower engines.
+    let most = if env_args().len > 0 then 4097 else 130
+    var bad: int = -1
+    let scales: List[int] = [1, 1, 5, 4, 3, 2, 2, 1, 7, 4, 3, 1]
+    for at in 0..6 {
+        let s = lay.Scale { num: scales[2 * at], den: scales[2 * at + 1] }
+        for n in 0..most {
+            // The nearest whole number: no more than a half away, and at a half the larger one.
+            let p = lay.px(s, n)
+            let off = 2 * (p * s.den - n * s.num)
+            if off > s.den || off <= -s.den { bad = n }
+        }
+    }
+    check("lay.px.nearest", bad < 0, "{bad}")
+    let quarter = lay.Scale { num: 5, den: 4 }
+    let known = "{lay.px(quarter, 28)} {lay.px(quarter, 6)} {lay.px(quarter, 7)} {lay.px(quarter, 10)} {lay.px(quarter, 13)} {lay.px(one(), 28)}"
+    check("lay.px.known", known == "35 8 9 13 16 28", known)
+    let hair = "{lay.hair(one())} {lay.hair(lay.Scale { num: 1, den: 4 })} {lay.hair(lay.Scale { num: 2, den: 1 })}"
+    check("lay.hair", hair == "1 1 2", hair)
+
+    lies(
+        w,
+        "lay.share.even",
+        shares(-2, -2, -2, 0),
+        90,
+        10,
+        "0,0 90x10; 0,0 30x10; 30,0 30x10; 60,0 30x10; ",
+    )
+    lies(
+        w,
+        "lay.share.left.over",
+        shares(-2, -2, -2, 0),
+        92,
+        10,
+        "0,0 92x10; 0,0 31x10; 31,0 31x10; 62,0 30x10; ",
+    )
+    lies(
+        w,
+        "lay.share.weights",
+        shares(-2, -3, 20, 0),
+        80,
+        10,
+        "0,0 80x10; 0,0 20x10; 20,0 40x10; 60,0 20x10; ",
+    )
+    // The first two would get 10 and 20; 15 is the least, and the second then has what is left.
+    lies(
+        w,
+        "lay.share.least",
+        shares(-2, -3, 20, 15),
+        50,
+        10,
+        "0,0 50x10; 0,0 15x10; 15,0 15x10; 30,0 20x10; ",
+    )
+    lies(
+        w,
+        "lay.share.too.little",
+        shares(-2, 30, 30, 0),
+        50,
+        10,
+        "0,0 50x10; 0,0 0x10; 0,0 30x10; 30,0 30x10; ",
+    )
+
+    var v = page.page(0)
+    page.row(mut v, "r", across(4, 6))
+    page.text(mut v, "", "abc", page.look(3))
+    page.button(mut v, "ok", "OK", true, false)
+    page.end(mut v)
+    lies(w, "lay.natural", v, 200, 50, "0,0 200x50; 6,6 24x16; 34,6 40x28; ")
+
+    var c = page.page(0)
+    var middle = page.box(page.NATURAL, page.NATURAL)
+    middle.pad = 2
+    middle.across = page.CENTRE
+    page.column(mut c, "c", middle)
+    page.text(mut c, "", "abcd", page.look(3))
+    page.text(mut c, "", "ab", page.look(3))
+    page.end(mut c)
+    lies(w, "lay.nested.natural", c, 200, 100, "0,0 36x36; 2,2 32x16; 10,18 16x16; ")
+
+    var p = page.page(0)
+    var narrow = page.box(60, page.NATURAL)
+    page.column(mut p, "c", narrow)
+    page.paragraph(mut p, "", "one two three", page.look(3))
+    page.line(mut p, 6)
+    page.end(mut p)
+    lies(w, "lay.paragraph", p, 200, 100, "0,0 60x33; 0,0 60x32; 0,32 60x1; ")
+
+    lies(
+        w,
+        "lay.some",
+        some(),
+        200,
+        150,
+        "0,0 200x40; 0,0 7x0; 7,0 16x16; 23,0 113x0; 136,0 64x40; 0,40 200x1; 0,41 200x109; 5,46 190x28; 145,77 50x28; 5,108 190x28; ",
+    )
+    let least = placed(w, some(), 1, 1, one())
+    check("lay.one.pixel", least.starts_with("0,0 1x40; "), least)
+    let nothing = placed(w, some(), 0, 0, one())
+    check("lay.no.pixel", nothing.starts_with("0,0 0x40; "), nothing)
+
+    // At scale 2 everything without a text is exactly twice as far and twice as large.
+    let small = placed(w, some(), 200, 150, one())
+    let large = placed(w, some(), 400, 300, lay.Scale { num: 2, den: 1 })
+    var doubled = ""
+    for part in small.split("; ") {
+        if part == "" { continue }
+        var n: int = 0
+        for c in part.chars() {
+            if c >= '0' && c <= '9' {
+                n = n * 10 + (c as int - 48)
+            } else {
+                doubled = doubled + "{2 * n}{c}"
+                n = 0
+            }
+        }
+        doubled = doubled + "{2 * n}; "
+    }
+    check("lay.twice", large == doubled, large)
+
+    var k = page.page(0)
+    page.row(mut k, "a", page.box(20, 20))
+    page.row(mut k, "b", page.box(50, 10))
+    page.end(mut k)
+    page.end(mut k)
+    let _fine = page.finish(mut k)
+    let places = lay.arrange(k, 100, 100, one(), w.theme, w.one)
+    check(
+        "lay.clip",
+        told(places[2].at) == "0,0 50x10" && told(places[2].clip) == "0,0 20x10",
+        told(places[2].clip),
+    )
+    letters.end(take w.one)
+    letters.end(take w.two)
+    print("DONE lay")
+    0
+}
