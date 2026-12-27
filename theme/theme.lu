@@ -108,6 +108,12 @@ pub fn load(path: str) -> Reading {
     read(text)
 }
 
+/// The text of a theme file that was taken, for a copy of it in another place.
+pub fn settled(text: str, home: str) -> str ! {bad_directory} {
+    if home == "" then return bad_directory
+    ""
+}
+
 fn place(names: List[str], name: str) -> int {
     for i in 0..names.len { if names[i] == name then return i }
     -1

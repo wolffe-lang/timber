@@ -1,0 +1,32 @@
+# What a theme file may say for each number, in the order of theme/names.lu: the least, the greatest, the built-in value.
+# A program may be older or newer than the desktop it runs on, and both read the same file. So what one version takes no
+# later one refuses, and what one refuses no later one takes: a line here never changes, and new names are added below.
+size.row 1 16384 28
+size.header 1 16384 24
+size.path 1 16384 28
+size.status 1 16384 24
+size.control 1 16384 28
+size.control_round 0 16384 6
+size.field_round 0 16384 7
+size.sheet_gap 0 16384 6
+size.sheet_round 0 16384 6
+size.sidebar 1 16384 200
+size.sidebar_least 1 16384 140
+size.sidebar_most 1 16384 400
+size.icon_small 1 16384 16
+size.tab_least 1 16384 80
+size.tab_most 1 16384 200
+size.menu_least 1 16384 160
+size.menu_pad 0 16384 5
+size.dialog 1 16384 420
+size.bar 1 16384 8
+size.bar_least 1 16384 28
+size.ring 0 16384 2
+type.body 1 16384 13
+type.small 1 16384 11
+window.round 0 256 10
+strength.cut 0 100 50
+window.strip 20 256 40
+window.menu_round 0 256 10
+window.border 0 256 2
+window.shadow 0 1 1

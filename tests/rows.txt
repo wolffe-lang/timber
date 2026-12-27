@@ -26,6 +26,13 @@ theme.load.missing
 theme.load.directory
 theme.load.not.text
 theme.load.file
+theme.kept
+theme.refused.outside
+theme.refused.break
+theme.load.large
+theme.settled
+theme.settled.same
+theme.settled.refused
 icons.numbers
 icons.find.style
 icons.find.other.style

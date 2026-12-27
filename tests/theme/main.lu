@@ -1,5 +1,7 @@
 //! The theme file: what is taken, what is refused, and that a refused file changes nothing.
 
+use std.fmt
+use std.fs
 use timber.theme
 
 fn check(name: str, ok: bool, got: str) {
@@ -19,6 +21,42 @@ fn refuses(name: str, text: str, want: str) {
         theme.measure(r.theme, theme.ROW) == 28 &&
         theme.is_whole(r.theme)
     check(name, ok, said(text))
+}
+
+// Whether a number is taken for this name, and known.
+fn takes(name: str, value: int) -> bool {
+    let dot = name.find(".") else return false
+    let r = theme.read("[{name[0..dot]}]\n{name[dot + 1..]} = {value}")
+    r.taken && r.unknown.len == 0
+}
+
+// The least and the greatest number of every name, against the list that never changes.
+fn unlike_the_list() -> str {
+    let text = fs.read_text("kept.txt") else return "no list"
+    let t = theme.usual()
+    var bad = ""
+    var n: int = 0
+    for line in text.split("\n") {
+        if line == "" || line.starts_with("#") { continue }
+        let words = line.split(" ")
+        let least = fmt.parse_int(words[1]) else return line
+        let most = fmt.parse_int(words[2]) else return line
+        let usual = fmt.parse_int(words[3]) else return line
+        let right = takes(words[0], least) &&
+            takes(words[0], most) &&
+            !takes(words[0], most + 1) &&
+            (least == 0 || !takes(words[0], least - 1)) &&
+            n < theme.MEASURES &&
+            theme.measure(t, n) == usual
+        if !right { bad = bad + words[0] + " " }
+        n += 1
+    }
+    if n != theme.MEASURES { bad = bad + "{n} of {theme.MEASURES}" }
+    bad
+}
+
+fn settled(text: str, home: str) -> str {
+    theme.settled(text, home) else "refused"
 }
 
 fn colour_of(text: str) -> int {
@@ -104,5 +142,43 @@ fn main() {
     check("theme.load.not.text", !bad.taken && bad.why == "it is not UTF-8", bad.why)
     let good = theme.load("small.txt")
     check("theme.load.file", good.taken && theme.measure(good.theme, theme.ROW) == 33, good.why)
+
+    let differs = unlike_the_list()
+    check("theme.kept", differs == "", differs)
+    refuses("theme.refused.outside", "[window]\nshadow = 2", "2: window.shadow is not from 0 to 1")
+    refuses(
+        "theme.refused.break",
+        "[icons]\ndirectory = my\ricons",
+        "2: icons.directory has a line break in it",
+    )
+
+    // A mebibyte is read, and one more is not.
+    var long = "#"
+    while long.len < 1048576 { long = long + long }
+    fs.write_text("long.txt", long) else |_| {}
+    fs.write_text("longer.txt", long + "#") else |_| {}
+    let most = theme.load("long.txt")
+    let more = theme.load("longer.txt")
+    let limit = "{most.taken} {more.taken} {more.why}"
+    check("theme.load.large", limit == "true false it is larger than 1 MiB", limit)
+
+    // Only the one line changes: not another section's, not a note, and not how the line itself was written.
+    let whole = "# directory = a\n[first]\ndirectory = z\n[size]\nrow = 30\r\n[icons]\n# directory = b\n  directory =  my icons \r\n[more]\ndirectory = c"
+    let want = "# directory = a\n[first]\ndirectory = z\n[size]\nrow = 30\r\n[icons]\n# directory = b\n  directory =  /home/x/my icons \r\n[more]\ndirectory = c"
+    let got = settled(whole, "/home/x")
+    let again = theme.read(got)
+    check("theme.settled", got == want && again.theme.icons == "/home/x/my icons", got)
+    var same = true
+    for text in [
+        "",
+        "[size]\nrow = 30",
+        "[icons]\ndirectory = -",
+        "[icons]\ndirectory = /usr/icons\n",
+    ] {
+        if settled(text, "/home/x") != text { same = false }
+    }
+    check("theme.settled.same", same, "something changed")
+    let odd = settled(whole, "/home/x\ny") + settled(whole, "/home/\rx") + settled(whole, "home")
+    check("theme.settled.refused", odd == "refusedrefusedrefused", odd)
     print("DONE theme")
 }
