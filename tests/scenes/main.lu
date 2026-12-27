@@ -125,6 +125,27 @@ fn pictures() -> Scene {
     Scene { v: v, wide: 112, high: 80, touch: marks.untouched() }
 }
 
+// Rows 1 and 2 of a hundred are selected, or only row 1, and the keyboard is at row 2.
+fn list(focused: bool, both: bool) -> Scene {
+    var v = page.page(theme.SHEET)
+    page.list(mut v, "files", "Files", 100, 2, 28, page.box(page.FILL, page.FILL))
+    for i in 0..4 {
+        page.item(mut v, i, i == 1 || both && i == 2, 0)
+        page.space(mut v, 8)
+        var name = page.look(theme.TEXT)
+        name.wide = page.FILL
+        page.text(mut v, "name", "row {i}", name)
+        page.text(mut v, "size", "1 KB", page.look(theme.QUIET))
+        page.space(mut v, 12)
+        page.end(mut v)
+    }
+    page.end(mut v)
+    var t = marks.untouched()
+    t.focused = if focused then "/files" else ""
+    t.ringed = focused
+    Scene { v: v, wide: 176, high: 112, touch: t }
+}
+
 fn hex(word: int) -> str {
     let digits = "0123456789abcdef"
     var s = ""
@@ -189,6 +210,9 @@ fn main() -> !int {
             let _d = show("texts", texts(), dark, scale)?
             let _e = show("paragraph", paragraph(), dark, scale)?
             let _f = show("icons", pictures(), dark, scale)?
+            let _g = show("list", list(true, true), dark, scale)?
+            let _h = show("list-idle", list(false, true), dark, scale)?
+            let _i = show("list-lead", list(true, false), dark, scale)?
         }
     }
     print("DONE scenes")

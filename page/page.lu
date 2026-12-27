@@ -32,6 +32,15 @@ pub const SPACE: int = 6
 /// A button.
 pub const BUTTON: int = 7
 
+/// A list of equally high rows, of which only those in sight are said.
+pub const LIST: int = 8
+
+/// A row of a list.
+pub const ITEM: int = 9
+
+/// The scroll bar of a list. It is said by `end`.
+pub const BAR: int = 10
+
 /// At the beginning: left or top.
 pub const START: int = 0
 
@@ -135,6 +144,14 @@ pub struct Node {
     pub enabled: bool,
     /// The button that Enter presses.
     pub usual: bool,
+    /// How many rows a list has in all, and which one the keyboard is at, or -1.
+    pub count: int,
+    pub lead: int,
+    /// Which row of the list this is, and whether it is selected.
+    pub index: int,
+    pub chosen: bool,
+    /// How far a list is scrolled, in pixels. The window puts it here.
+    pub shift: int,
 }
 
 /// All that was said.
@@ -181,6 +198,11 @@ fn plain(kind: int, key: str) -> Node {
         points: 0,
         enabled: true,
         usual: false,
+        count: 0,
+        lead: -1,
+        index: -1,
+        chosen: false,
+        shift: 0,
     }
 }
 
@@ -222,7 +244,31 @@ pub fn end(mut v: Page) {
         v.extra = true
         return
     }
+    if v.nodes[v.open[v.open.len - 1]].kind == LIST { put(mut v, take plain(BAR, "")) }
     let _last = (mut v.open).pop() else return
+}
+
+/// Begin a list of `count` rows, each `row` points high, with a name for who cannot see it. `lead` is the row that the
+/// keyboard is at, or -1. Of the box, the padding and the gap are not used. Say the rows with `item`: those that the window
+/// names as in sight are enough, however many there are.
+pub fn list(mut v: Page, key: str, name: str, count: int, lead: int, row: int, b: Box) {
+    let at = v.nodes.len
+    begin(mut v, LIST, key, b)
+    v.nodes[at].text = name
+    v.nodes[at].count = count
+    v.nodes[at].lead = lead
+    v.nodes[at].points = row
+}
+
+/// Begin a row of the list. What it holds stands side by side, `gap` apart, in the middle of its height.
+pub fn item(mut v: Page, index: int, chosen: bool, gap: int) {
+    var b = box(FILL, FILL)
+    b.gap = gap
+    b.across = CENTRE
+    let at = v.nodes.len
+    begin(mut v, ITEM, "{index}", b)
+    v.nodes[at].index = index
+    v.nodes[at].chosen = chosen
 }
 
 fn dress(mut n: Node, l: Look) {
@@ -301,11 +347,14 @@ pub fn finish(mut v: Page) -> str {
         let nth = inside[up]
         inside[up] = nth + 1
         let key = v.nodes[i].key
-        let path = v.paths[up] + "/" + (if key == "" then "#{nth}" else key)
+        let kind = v.nodes[i].kind
+        let path = v.paths[up] +
+            "/" +
+            (if kind == BAR then "#bar" else if key == "" then "#{nth}" else key)
         if key.contains("/") || key.starts_with("#") then return "{path}: a key has no / and does not begin with #"
-        if there.get(path) else false then return "{path}: this key stands twice"
+        if kind != ITEM && (there.get(path) else false) then return "{path}: this key stands twice"
         there[path] = true
-        if v.nodes[i].kind == BUTTON {
+        if kind == BUTTON {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }

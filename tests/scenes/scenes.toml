@@ -80,6 +80,61 @@ draw = [
     "icon 80 8 24 quiet 128",
 ]
 
+# A list of a hundred rows. Selected neighbours are one shape. The scroll bar is 8 wide, its thumb a point smaller all around.
+
+[[scene]]
+name = "list"
+size = [176, 112]
+draw = [
+    "flat 0 0 176 112 sheet",
+    "text 8 6 text 255 row 0",
+    "text 132 6 quiet 255 1 KB",
+    "round 0 28 176 56 6 fill",
+    "text 8 34 on_fill 255 row 1",
+    "text 132 34 on_fill 255 1 KB",
+    "text 8 62 on_fill 255 row 2",
+    "text 132 62 on_fill 255 1 KB",
+    "text 8 90 text 255 row 3",
+    "text 132 90 quiet 255 1 KB",
+    "round 169 1 6 26 3 off",
+]
+
+[[scene]]
+name = "list-idle"
+size = [176, 112]
+draw = [
+    "flat 0 0 176 112 sheet",
+    "text 8 6 text 255 row 0",
+    "text 132 6 quiet 255 1 KB",
+    "round 0 28 176 56 6 fill_idle",
+    "text 8 34 text 255 row 1",
+    "text 132 34 text 255 1 KB",
+    "text 8 62 text 255 row 2",
+    "text 132 62 text 255 1 KB",
+    "text 8 90 text 255 row 3",
+    "text 132 90 quiet 255 1 KB",
+    "round 169 1 6 26 3 off",
+]
+
+# The keyboard is at a row that is not selected.
+[[scene]]
+name = "list-lead"
+size = [176, 112]
+draw = [
+    "flat 0 0 176 112 sheet",
+    "text 8 6 text 255 row 0",
+    "text 132 6 quiet 255 1 KB",
+    "round 0 28 176 28 6 fill",
+    "text 8 34 on_fill 255 row 1",
+    "text 132 34 on_fill 255 1 KB",
+    "frame 0 56 176 28 6 2 ring",
+    "text 8 62 text 255 row 2",
+    "text 132 62 quiet 255 1 KB",
+    "text 8 90 text 255 row 3",
+    "text 132 90 quiet 255 1 KB",
+    "round 169 1 6 26 3 off",
+]
+
 # The window of tests/window/main.lu.
 
 [[scene]]
@@ -137,4 +192,19 @@ draw = [
     "text 80 42 text 255 Two",
     "round 124 36 48 28 6 control",
     "text 136 42 off 255 Off",
+]
+
+# Its list, scrolled to the last row.
+[[scene]]
+name = "window-list"
+size = [240, 120]
+draw = [
+    "flat 0 0 240 120 sheet",
+    "text 8 -14 text 255 row 995",
+    "text 8 14 text 255 row 996",
+    "text 8 42 text 255 row 997",
+    "text 8 70 text 255 row 998",
+    "round 0 92 240 28 6 fill",
+    "text 8 98 on_fill 255 row 999",
+    "round 233 93 6 26 3 off",
 ]

@@ -64,11 +64,13 @@ pub struct Touch {
     pub focused: str,
     /// The keyboard is seen to be there: it came by a key.
     pub ringed: bool,
+    /// The window has the keyboard.
+    pub awake: bool,
 }
 
 /// Nothing is touched.
 pub fn untouched() -> Touch {
-    Touch { hovered: "", pressed: "", focused: "", ringed: false }
+    Touch { hovered: "", pressed: "", focused: "", ringed: false, awake: true }
 }
 
 /// What a picture is made with.
@@ -223,6 +225,44 @@ fn of_button(
     }
 }
 
+// The number of the list's row that a thing is in, or that it is; -1 outside of one.
+fn row_of(v: page.Page, i: int) -> int {
+    var at = i
+    while at >= 0 && v.nodes[at].kind != page.ITEM { at = v.nodes[at].up }
+    at
+}
+
+// Whether a list shows its selection as the one that keys are for.
+fn is_live(v: page.Page, list: int, touch: Touch) -> bool {
+    touch.awake && touch.focused == v.paths[list]
+}
+
+// The role of a text or icon: on a selected row it is what can be read there.
+fn ink_on(v: page.Page, i: int, touch: Touch) -> int {
+    v.nodes[i].ink
+}
+
+// Whether this row of the list was said and is selected.
+fn is_chosen(v: page.Page, list: int, index: int) -> bool {
+    for i in list + 1..v.nodes.len {
+        if v.nodes[i].up == list && v.nodes[i].kind == page.ITEM && v.nodes[i].index == index {
+            return v.nodes[i].chosen
+        }
+    }
+    false
+}
+
+fn ring_in(mut p: Picture, o: lay.Place, s: Style) {
+    var m = mark(FRAME, o.at, o.clip, colour(s, theme.RING))
+    m.size = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
+    m.thick = lay.px(s.scale, theme.measure(s.theme, theme.RING_THICK))
+    add(mut p, take m)
+}
+
+fn of_item(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {}
+
+fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {}
+
 // The number of the nearest box around a thing that has a ground, or of the window. A ring is cut there and not at the
 // boxes between, which only say where things stand.
 fn ground_of(v: page.Page, i: int) -> int {
@@ -249,15 +289,26 @@ pub fn build(
         let to = keep(mut p, v.paths[i])
         let first = p.marks.len
         let kind = v.nodes[i].kind
-        if kind == page.ROW || kind == page.COLUMN {
+        if kind == page.ROW || kind == page.COLUMN || kind == page.LIST {
             if v.nodes[i].ground >= 0 {
                 let radius = lay.px(s.scale, v.nodes[i].round)
                 shape(mut p, places[i].at, places[i].clip, radius, colour(s, v.nodes[i].ground))
             }
+            // No row can show that the keyboard is here.
+            let empty = kind == page.LIST && (v.nodes[i].count == 0 || v.nodes[i].lead < 0)
+            if empty && touch.ringed && is_live(v, i, touch) { ring_in(mut p, places[i], s) }
+        } else if kind == page.ITEM {
+            of_item(mut p, v, i, places[i], s, touch)
+        } else if kind == page.BAR {
+            of_bar(mut p, v, i, places[i], s, touch)
         } else if kind == page.TEXT || kind == page.PARAGRAPH {
-            of_text(mut p, v.nodes[i], places[i], s, f)
+            var n = copy v.nodes[i]
+            n.ink = ink_on(v, i, touch)
+            of_text(mut p, n, places[i], s, f)
         } else if kind == page.ICON {
-            of_icon(mut p, v.nodes[i], places[i], s, mut k)
+            var n = copy v.nodes[i]
+            n.ink = ink_on(v, i, touch)
+            of_icon(mut p, n, places[i], s, mut k)
         } else if kind == page.LINE {
             let m = mark(FLAT, places[i].at, places[i].clip, colour(s, v.nodes[i].ink))
             add(mut p, take m)
@@ -381,7 +432,19 @@ pub fn changes(old: Picture, new: Picture) -> List[pigment.Rect] {
 
 fn kind_name(kind: int) -> str {
     // In the order of the numbers in `page`.
-    let names = ["row", "column", "text", "paragraph", "icon", "line", "space", "button"]
+    let names = [
+        "row",
+        "column",
+        "text",
+        "paragraph",
+        "icon",
+        "line",
+        "space",
+        "button",
+        "list",
+        "item",
+        "bar",
+    ]
     copy names[kind]
 }
 
@@ -393,6 +456,8 @@ pub fn listed(v: page.Page, places: List[lay.Place], touch: Touch) -> List[str] 
         var s = "{if i == 0 then "/" else v.paths[i]} {kind_name(v.nodes[i].kind)} {r.x},{r.y} {r.w}x{r.h}"
         if !v.nodes[i].enabled { s = s + " off" }
         if v.nodes[i].usual { s = s + " usual" }
+        if v.nodes[i].chosen { s = s + " selected" }
+        if v.nodes[i].kind == page.LIST { s = s + " of {v.nodes[i].count}" }
         if i > 0 && touch.hovered == v.paths[i] { s = s + " hovered" }
         if i > 0 && touch.pressed == v.paths[i] { s = s + " pressed" }
         if i > 0 && touch.focused == v.paths[i] { s = s + " focused" }

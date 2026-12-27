@@ -43,6 +43,12 @@ pub const TYPED: int = 3
 /// The user wants the window closed. The program decides.
 pub const CLOSE: int = 4
 
+/// The user selects in the list at `path`: `pick.apply` does it, with `how` and `index`.
+pub const PICKED: int = 6
+
+/// The user opens row `index` of the list at `path`: a double press, or Enter.
+pub const OPENED: int = 7
+
 /// The window is over, and `text` says why. Nothing can be shown any more.
 pub const OVER: int = 5
 
@@ -88,6 +94,8 @@ pub struct Event {
     pub symbol: int,
     pub shifted: int,
     pub modifiers: int,
+    pub how: int,
+    pub index: int,
 }
 
 /// What a window begins with.
@@ -150,6 +158,8 @@ pub struct Ui {
     waits_for_frame: bool,
     // The program must describe the window again before anything can be drawn.
     wants: bool,
+    // The last description lacked rows that are in sight, and nothing was shown of it.
+    lacks: bool,
     face: letters.Face,
     tools: draw.Tools,
     style: marks.Style,
@@ -157,6 +167,8 @@ pub struct Ui {
     hands: hands.Hands,
     // The key that a control used last: the text that comes of it is nobody's.
     used: u64,
+    // What fingers scrolled that is not a whole pixel yet.
+    parts: int,
     title: List[byte],
     // The end, and why.
     is_over: bool,
@@ -204,6 +216,7 @@ pub fn open(wish: Wish) -> Ui ! OpenErrors {
         is_new: false,
         waits_for_frame: false,
         wants: false,
+        lacks: false,
         face: face,
         tools: tools,
         style: marks.Style {
@@ -214,6 +227,7 @@ pub fn open(wish: Wish) -> Ui ! OpenErrors {
         icons: icons.none(),
         hands: hands.hands(),
         used: 0,
+        parts: 0,
         title: List[byte](),
         is_over: false,
         why: List[byte](),
@@ -279,9 +293,22 @@ pub fn is_dark(u: Ui) -> bool {
     u.style.dark
 }
 
-/// Whether the window must be described again, though the program's data may be as before.
+/// Whether the window must be described again, though the program's data may be as before. After `show` it says that rows of
+/// a list are in sight that were not described: a program with its own wait describes once more before it waits, and `wait`
+/// returns at once for that.
 pub fn wants_page(u: Ui) -> bool {
     u.wants
+}
+
+/// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
+pub fn visible(u: Ui, path: str, count: int) -> lay.Sight {
+    hands.visible(u.hands, path, count)
+}
+
+/// Bring a row of a list into sight.
+pub fn reveal(mut u: Ui, path: str, index: int) {
+    hands.reveal(mut u.hands, path, index)
+    u.wants = true
 }
 
 // ---- waiting
@@ -290,7 +317,7 @@ pub fn wants_page(u: Ui) -> bool {
 pub fn wait(mut u: Ui) {
     make_canvas(mut u)
     horizon.write_ready(mut u.k)
-    if u.is_over || !horizon.is_open(u.k) then return
+    if u.is_over || u.lacks || !horizon.is_open(u.k) then return
     var over = [horizon.socket(u.k)]
     if horizon.wants_write(u.k) { (mut over).push(horizon.socket_to_write(u.k)) }
     let _came = os_wait_ready(over, 0, -1) else {
@@ -323,7 +350,16 @@ pub fn ready(mut u: Ui) {
 // ---- what happened
 
 fn plain(kind: int) -> Event {
-    Event { kind: kind, path: "", text: "", symbol: 0, shifted: 0, modifiers: 0 }
+    Event {
+        kind: kind,
+        path: "",
+        text: "",
+        symbol: 0,
+        shifted: 0,
+        modifiers: 0,
+        how: -1,
+        index: -1,
+    }
 }
 
 fn ending(u: Ui) -> Event {
@@ -385,6 +421,7 @@ fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
             fail(mut u, "there is no memory for letters at this scale")
             return
         }
+        hands.rescale(mut u.hands, m.scale_num * u.style.scale.den, m.scale_den * u.style.scale.num)
         u.style.scale.num = m.scale_num
         u.style.scale.den = m.scale_den
     }
@@ -400,7 +437,7 @@ fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
 
 // What the user did with the pointer or the keyboard.
 fn felt(mut u: Ui, e: horizon.Event) -> Event {
-    var a = hands.Act { kind: hands.NOTHING, path: "" }
+    var a = hands.Act { kind: hands.NOTHING, path: "", how: -1, index: -1 }
     if e.kind == horizon.POINTER_ENTER {
         let m = horizon.as_pointer_enter(e) else return plain(NOTHING)
         if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
@@ -413,9 +450,18 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_pointer_button(e) else return plain(NOTHING)
         if m.button != horizon.BUTTON_LEFT then return plain(NOTHING)
         if m.down {
-            if hands.press(mut u.hands) { u.wants = true }
+            a = hands.press(mut u.hands, m.modifiers, m.time as int)
         } else {
             a = hands.release(mut u.hands)
+        }
+    } else if e.kind == horizon.POINTER_SCROLL {
+        let m = horizon.as_pointer_scroll(e) else return plain(NOTHING)
+        // Parts of a pixel are kept for the next time, or slow fingers would scroll nothing.
+        let wheel = m.kind == horizon.SCROLL_KIND_WHEEL
+        let parts = if wheel then 0 else u.parts + m.y
+        u.parts = parts % PARTS
+        if hands.scroll(mut u.hands, if wheel then m.notches_y else 0, parts / PARTS) {
+            u.wants = true
         }
     } else if e.kind == horizon.KEYBOARD_ENTER || e.kind == horizon.KEYBOARD_LEAVE {
         if hands.wake(mut u.hands, e.kind == horizon.KEYBOARD_ENTER) { u.wants = true }
@@ -439,22 +485,40 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         return out
     }
     if a.kind != hands.NOTHING && a.kind != hands.UNUSED { u.wants = true }
-    if a.kind != hands.PRESSED then return plain(NOTHING)
-    var out = plain(PRESSED)
+    if a.kind != hands.PRESSED && a.kind != hands.PICKED && a.kind != hands.OPENED then return plain(NOTHING)
+    let kind = if a.kind == hands.PRESSED {
+        PRESSED
+    } else if a.kind == hands.PICKED {
+        PICKED
+    } else {
+        OPENED
+    }
+    var out = plain(kind)
     out.path = a.path
+    out.how = a.how
+    out.index = a.index
     out
 }
 
 // ---- pictures
 
 /// Show this. Answers what is wrong with the description, or "": then nothing changed. Nothing is drawn or sent if it looks
-/// like what is there. It never waits: if the server is not ready, the newest description is drawn when it is.
+/// like what is there. If rows of a list are in sight that were not described, nothing is shown either, but only once: see
+/// `wants_page`. It never waits: if the server is not ready, the newest description is drawn when it is.
 pub fn show(mut u: Ui, mut v: page.Page) -> str {
     let wrong = page.finish(mut v)
+    let again = u.lacks
+    u.lacks = false
     if wrong != "" then return wrong
     if u.is_over || !u.is_sized then return ""
+    hands.place(u.hands, mut v)
     let places = lay.arrange(v, u.asked.wide, u.asked.high, u.style.scale, u.style.theme, u.face)
-    hands.learn(mut u.hands, v, places)
+    let moved = hands.learn(mut u.hands, v, places, u.style.scale, u.style.theme)
+    if !again && (moved || !lay.covers(v, places, u.style.scale)) {
+        u.lacks = true
+        u.wants = true
+        return ""
+    }
     let touch = hands.touch(u.hands)
     marks.build(mut u.pictures[1 - u.shown], v, places, u.style, touch, u.face, mut u.icons)
     u.is_new = true

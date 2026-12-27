@@ -35,7 +35,7 @@ fn learn(mut h: hands.Hands, s: str, f: letters.Face, t: theme.Theme) {
     var v = row(s)
     assert(page.finish(mut v) == "")
     let places = lay.arrange(v, 400, 60, lay.Scale { num: 1, den: 1 }, t, f)
-    hands.learn(mut h, v, places)
+    let _same = hands.learn(mut h, v, places, lay.Scale { num: 1, den: 1 }, t)
 }
 
 // What is touched: hovered, pressed, focused, and a * where the focus is shown.
@@ -45,7 +45,7 @@ fn told(h: hands.Hands) -> str {
 }
 
 fn did(a: hands.Act) -> str {
-    let names = ["nothing", "looks", "pressed", "unused"]
+    let names = ["nothing", "looks", "pressed", "unused", "picked", "opened"]
     names[a.kind] + a.path
 }
 
@@ -71,7 +71,7 @@ fn main() -> int {
     check("hands.leave", gone == "/r/a,, true ,, false", gone)
 
     let _back = hands.move_to(mut h, 20, 20)
-    let _down = hands.press(mut h)
+    let _down = hands.press(mut h, 0, 0)
     let held = told(h)
     let up = did(hands.release(mut h))
     check(
@@ -79,7 +79,7 @@ fn main() -> int {
         held == "/r/a,/r/a,/r/a" && up == "pressed/r/a" && told(h) == "/r/a,,/r/a",
         "{held} {up} {told(h)}",
     )
-    let _again = hands.press(mut h)
+    let _again = hands.press(mut h, 0, 0)
     let _away = hands.move_to(mut h, 80, 20)
     let elsewhere = did(hands.release(mut h))
     check(
@@ -87,12 +87,12 @@ fn main() -> int {
         elsewhere == "looks" && told(h) == "/r/b,,/r/a",
         "{elsewhere} {told(h)}",
     )
-    let _third = hands.press(mut h)
+    let _third = hands.press(mut h, 0, 0)
     let escape = did(hands.key(mut h, hands.ESCAPE, 0, false)) + did(hands.release(mut h))
     check("hands.press.escape", escape == "looksnothing", escape)
     let _out = hands.move_to(mut h, 300, 50)
-    let nowhere = "{hands.press(mut h)} {did(hands.release(mut h))}"
-    check("hands.press.nowhere", nowhere == "false nothing", nowhere)
+    let nowhere = "{did(hands.press(mut h, 0, 0))} {did(hands.release(mut h))}"
+    check("hands.press.nowhere", nowhere == "nothing nothing", nowhere)
     let _leave = hands.leave(mut h)
 
     var k = hands.hands()
@@ -148,7 +148,7 @@ fn main() -> int {
     var held_down = hands.hands()
     learn(mut held_down, "ab", f, t)
     let _over = hands.move_to(mut held_down, 20, 20)
-    let _pressed = hands.press(mut held_down)
+    let _pressed = hands.press(mut held_down, 0, 0)
     learn(mut held_down, "Ab", f, t)
     let disabled = did(hands.release(mut held_down))
     check("hands.press.disabled", disabled == "nothing", disabled)
