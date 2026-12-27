@@ -332,7 +332,7 @@ file = "lay/lay.lu"
 within = "pub fn furthest("
 edits = [["count * row - high", "count * row"]]
 families = ["list"]
-red = ["list.sight", "list.reveal", "list.wheel"]
+red = ["list.sight", "list.reveal", "list.wheel", "list.edge.short"]
 
 [[plant]]
 name = "let the other rows go when a selected one is pressed"
@@ -380,7 +380,7 @@ file = "marks/marks.lu"
 within = "fn of_item("
 edits = [["if is_chosen(v, list, v.nodes[i].index - 1) {", "if false {"]]
 families = ["scenes"]
-red = ["scenes.list-dark-1", "scenes.list-dark-2", "scenes.list-light-1", "scenes.list-light-2", "scenes.list-idle-dark-1", "scenes.list-idle-dark-2", "scenes.list-idle-light-1", "scenes.list-idle-light-2"]
+red = ["scenes.list-dark-1", "scenes.list-dark-2", "scenes.list-light-1", "scenes.list-light-2", "scenes.list-idle-dark-1", "scenes.list-idle-dark-2", "scenes.list-idle-light-1", "scenes.list-idle-light-2", "scenes.list-fits-dark-1", "scenes.list-fits-dark-2", "scenes.list-fits-light-1", "scenes.list-fits-light-2"]
 
 [[plant]]
 name = "never sleep once rows of a list were missing"
@@ -389,3 +389,27 @@ within = "pub fn show("
 edits = [["    u.lacks = false\n", ""]]
 families = ["window"]
 red = ["window.list.idle", "window.list", "window.list.first", "window.list.twice"]
+
+[[plant]]
+name = "let the scroll bar lie on the selected rows"
+file = "lay/lay.lu"
+within = "fn make_room("
+edits = [["larger(w.out[at] - strip, 0)", "w.out[at]"]]
+families = ["list", "scenes", "window"]
+red = ["list.edge", "list.places", "scenes.list-dark-1", "scenes.list-dark-2", "scenes.list-light-1", "scenes.list-light-2", "scenes.list-idle-dark-1", "scenes.list-idle-dark-2", "scenes.list-idle-light-1", "scenes.list-idle-light-2", "scenes.list-lead-dark-1", "scenes.list-lead-dark-2", "scenes.list-lead-light-1", "scenes.list-lead-light-2", "window.list"]
+
+[[plant]]
+name = "keep room for a scroll bar that is not there"
+file = "lay/lay.lu"
+within = "pub fn arrange("
+edits = [["h.out[i]) == 0 { continue }", "h.out[i]) < 0 { continue }"]]
+families = ["list", "scenes"]
+red = ["list.edge.short", "scenes.list-fits-dark-1", "scenes.list-fits-dark-2", "scenes.list-fits-light-1", "scenes.list-fits-light-2"]
+
+[[plant]]
+name = "draw the ring of a list around its scroll bar"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["ring_in(mut p, beside_bar(v, places, i), s)", "ring_in(mut p, places[i], s)"]]
+families = ["list"]
+red = ["list.edge"]
