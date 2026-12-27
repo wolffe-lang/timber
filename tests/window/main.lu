@@ -15,7 +15,8 @@
 //! shows a thousand different windows in the turn that sent the first picture, when the other buffer is still free.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
 //! is over.
-//! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened.
+//! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
+//! it sleep, so that what comes meanwhile is one turn.
 
 use std.fs
 use std.poll
@@ -134,7 +135,9 @@ fn main() -> int {
                     status = 1
                     break
                 }
-                if e.kind == ui.CLOSE {
+                if listed && e.kind == ui.TYPED && e.text == "s" {
+                    time.sleep(time.millis(400))
+                } else if e.kind == ui.CLOSE {
                     going = false
                 } else if e.kind == ui.PRESSED {
                     n += 1

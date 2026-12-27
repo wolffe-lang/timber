@@ -253,3 +253,19 @@ wait windows 1
 type f
 wait title first some
 '''
+
+# The three keys come while the program sleeps, so it is told of all of them before it describes its list again.
+[[row]]
+name = "window.list.turn"
+run = ["list"]
+steps = '''
+wait windows 1
+key tab
+key down
+wait title picked 0 of 1
+type s
+key down
+key down
+key enter
+wait title opened 2
+'''

@@ -176,6 +176,10 @@ list.keys.far
 list.keys.held
 list.keys.others
 list.empty
+list.turn.keys
+list.turn.range
+list.turn.click
+list.turn.said
 list.bar
 list.bar.focus
 list.reveal
@@ -240,6 +244,7 @@ window.close
 window.list
 window.list.twice
 window.list.first
+window.list.turn
 window.idle
 window.list.idle
 window.steady

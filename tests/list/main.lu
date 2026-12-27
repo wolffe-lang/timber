@@ -101,6 +101,12 @@ fn key(mut d: Desk, symbol: int, held: int, f: letters.Face, t: theme.Theme) -> 
     did
 }
 
+// A key that comes before the program has described its list again.
+fn quick(mut d: Desk, symbol: int, held: int) -> str {
+    let a = hands.key(mut d.hands, symbol, held, false)
+    heed(mut d, a)
+}
+
 // A press and its release at row `row` of those in sight, at a time in milliseconds.
 fn click(mut d: Desk, y: int, held: int, time: int, f: letters.Face, t: theme.Theme) -> str {
     let _over = hands.move_to(mut d.hands, 50, y)
@@ -351,6 +357,35 @@ fn main() -> int {
     let _e1 = hands.key(mut e.hands, hands.TAB, 0, false)
     let nothing = "{key(mut e, hands.DOWN, 0, f, t)} {key(mut e, hands.ENTER, 0, f, t)}"
     check("list.empty", nothing == "unused pressed" && e.turns == 3, "{nothing}, {e.turns} turns")
+
+    // Several things in one turn, before the list is described again: each counts from what the one before it did.
+    var o = desk(1000)
+    let _o0 = show(mut o, f, t)
+    let _o1 = hands.key(mut o.hands, hands.TAB, 0, false)
+    let _o2 = key(mut o, hands.DOWN, 0, f, t)
+    let turn_down = "{quick(mut o, hands.DOWN, 0)}, {quick(mut o, hands.DOWN, 0)}, {quick(mut o, hands.ENTER, 0)}"
+    check("list.turn.keys", turn_down == "picked 1, picked 2, opened 2", turn_down)
+    let _o3 = show(mut o, f, t)
+    let _o4 = quick(mut o, hands.DOWN, hands.SHIFT)
+    let _o5 = quick(mut o, hands.DOWN, hands.SHIFT)
+    check("list.turn.range", told(o) == "2-4 @4", told(o))
+    let _o6 = show(mut o, f, t)
+    // Row 4 was brought into sight, so the list is scrolled by 40, and 10 down in it is row 1.
+    let _o7 = hands.move_to(mut o.hands, 50, 20)
+    let clicked = hands.press(mut o.hands, 0, 0)
+    let first_row = heed(mut o, clicked)
+    let _o8 = hands.release(mut o.hands)
+    let after_click = "{first_row}, {quick(mut o, hands.DOWN, 0)}, {quick(mut o, hands.END, 0)}, {quick(mut o, hands.UP, 0)}"
+    check(
+        "list.turn.click",
+        after_click == "picked 1, picked 2, picked 999, picked 998",
+        after_click,
+    )
+    // What the program says itself in the next description is what counts from then on.
+    o.chosen.lead = 7
+    let _o9 = show(mut o, f, t)
+    let said = quick(mut o, hands.DOWN, 0)
+    check("list.turn.said", said == "picked 8", said)
 
     // The scroll bar: from the thumb it goes with the pointer, beside it a page.
     var b = desk(1000)
