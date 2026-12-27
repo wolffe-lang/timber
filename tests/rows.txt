@@ -160,6 +160,8 @@ list.sight
 list.thumb
 list.first
 list.places
+list.edge
+list.edge.short
 list.wheel
 list.fingers
 list.wheel.beside
@@ -214,6 +216,10 @@ scenes.list-lead-dark-1
 scenes.list-lead-dark-2
 scenes.list-lead-light-1
 scenes.list-lead-light-2
+scenes.list-fits-dark-1
+scenes.list-fits-dark-2
+scenes.list-fits-light-1
+scenes.list-fits-light-2
 window.first
 window.picture
 window.hover

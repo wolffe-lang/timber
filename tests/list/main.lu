@@ -2,6 +2,7 @@
 //! 200 by 100 and stands 10 down and 10 in; rows are 28 high, so that at the top three and a part of the fourth are seen.
 
 use timber.hands
+use timber.icons
 use timber.lay
 use timber.letters
 use timber.marks
@@ -190,6 +191,36 @@ fn arithmetic() {
     check("list.thumb", bad == "", bad)
 }
 
+// How far right the selection and the ring of a list go, and where its scroll bar begins: in the picture itself, not in the
+// places. The list goes from 10 to 210. `lead` is the row the keyboard is at, and row 0 is selected if `chosen`.
+fn edges(count: int, chosen: bool, lead: int, live: bool, f: letters.Face, t: theme.Theme) -> str {
+    var d = desk(count)
+    if chosen { pick.apply(mut d.chosen, pick.ONLY, 0, count) }
+    d.chosen.lead = lead
+    let _first = show(mut d, f, t)
+    let v = show(mut d, f, t)
+    let places = lay.arrange(v, 300, 200, unscaled(), t, f)
+    var touch = marks.untouched()
+    touch.focused = if live then "/in/files" else ""
+    touch.ringed = live
+    var p = marks.picture()
+    var files = icons.none()
+    let s = marks.Style { theme: copy t, dark: true, scale: unscaled() }
+    marks.build(mut p, v, places, s, touch, f, mut files)
+    let fill = theme.colour(t, true, if live then theme.FILL else theme.FILL_IDLE)
+    var out = ""
+    for m in p.marks {
+        let right = m.at.x + m.at.w
+        if m.kind == marks.FRAME { out = out + "ring {right} " }
+        if m.kind == marks.SHAPE && m.at.w > 100 && m.ink == fill { out = out + "row {right} " }
+    }
+    for i in 0..v.nodes.len {
+        if v.nodes[i].kind != page.BAR { continue }
+        out = out + (if places[i].at.w == 0 then "no bar" else "bar {places[i].at.x}")
+    }
+    out
+}
+
 fn main() -> int {
     let f = letters.face(1, 1) else return 1
     let t = theme.usual()
@@ -205,8 +236,18 @@ fn main() -> int {
     for s in lines {
         if s.starts_with("/in/files") && !s.contains("name") { where = where + s + "; " }
     }
-    let want = "/in/files list 10,10 200x100 of 1000 \"Files\"; /in/files/0 item 10,10 200x28; /in/files/1 item 10,38 200x28; /in/files/2 item 10,66 200x28; /in/files/3 item 10,94 200x28; /in/files/4 item 10,122 200x28; /in/files/#bar bar 202,10 8x100; "
+    let want = "/in/files list 10,10 200x100 of 1000 \"Files\"; /in/files/0 item 10,10 192x28; /in/files/1 item 10,38 192x28; /in/files/2 item 10,66 192x28; /in/files/3 item 10,94 192x28; /in/files/4 item 10,122 192x28; /in/files/#bar bar 202,10 8x100; "
     check("list.places", where == want, where)
+
+    // What is selected ends where the scroll bar begins, and only a list that can be scrolled has one.
+    let long = "{edges(1000, true, 1, true, f, t)}; {edges(1000, true, 0, false, f, t)}; {edges(1000, false, -1, true, f, t)}"
+    check("list.edge", long == "row 202 ring 202 bar 202; row 202 bar 202; ring 202 bar 202", long)
+    let short = "{edges(3, true, 1, true, f, t)}; {edges(3, true, 0, false, f, t)}; {edges(3, false, -1, true, f, t)}"
+    check(
+        "list.edge.short",
+        short == "row 210 ring 210 no bar; row 210 no bar; ring 210 no bar",
+        short,
+    )
 
     // The wheel goes three rows, and never past the ends.
     let _over = hands.move_to(mut d.hands, 50, 20)

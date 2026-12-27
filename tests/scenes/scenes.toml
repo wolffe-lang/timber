@@ -80,10 +80,65 @@ draw = [
     "icon 80 8 24 quiet 128",
 ]
 
-# A list of a hundred rows. Selected neighbours are one shape. The scroll bar is 8 wide, its thumb a point smaller all around.
+# A list of a hundred rows. Selected neighbours are one shape. The scroll bar is 8 wide, its thumb a point smaller all
+# around, and the rows end where it begins.
 
 [[scene]]
 name = "list"
+size = [176, 112]
+draw = [
+    "flat 0 0 176 112 sheet",
+    "text 8 6 text 255 row 0",
+    "text 124 6 quiet 255 1 KB",
+    "round 0 28 168 56 6 fill",
+    "text 8 34 on_fill 255 row 1",
+    "text 124 34 on_fill 255 1 KB",
+    "text 8 62 on_fill 255 row 2",
+    "text 124 62 on_fill 255 1 KB",
+    "text 8 90 text 255 row 3",
+    "text 124 90 quiet 255 1 KB",
+    "round 169 1 6 26 3 off",
+]
+
+[[scene]]
+name = "list-idle"
+size = [176, 112]
+draw = [
+    "flat 0 0 176 112 sheet",
+    "text 8 6 text 255 row 0",
+    "text 124 6 quiet 255 1 KB",
+    "round 0 28 168 56 6 fill_idle",
+    "text 8 34 text 255 row 1",
+    "text 124 34 text 255 1 KB",
+    "text 8 62 text 255 row 2",
+    "text 124 62 text 255 1 KB",
+    "text 8 90 text 255 row 3",
+    "text 124 90 quiet 255 1 KB",
+    "round 169 1 6 26 3 off",
+]
+
+# The keyboard is at a row that is not selected.
+[[scene]]
+name = "list-lead"
+size = [176, 112]
+draw = [
+    "flat 0 0 176 112 sheet",
+    "text 8 6 text 255 row 0",
+    "text 124 6 quiet 255 1 KB",
+    "round 0 28 168 28 6 fill",
+    "text 8 34 on_fill 255 row 1",
+    "text 124 34 on_fill 255 1 KB",
+    "frame 0 56 168 28 6 2 ring",
+    "text 8 62 text 255 row 2",
+    "text 124 62 quiet 255 1 KB",
+    "text 8 90 text 255 row 3",
+    "text 124 90 quiet 255 1 KB",
+    "round 169 1 6 26 3 off",
+]
+
+# With four rows there is nothing to scroll and no bar, and the rows are as wide as the list.
+[[scene]]
+name = "list-fits"
 size = [176, 112]
 draw = [
     "flat 0 0 176 112 sheet",
@@ -96,43 +151,6 @@ draw = [
     "text 132 62 on_fill 255 1 KB",
     "text 8 90 text 255 row 3",
     "text 132 90 quiet 255 1 KB",
-    "round 169 1 6 26 3 off",
-]
-
-[[scene]]
-name = "list-idle"
-size = [176, 112]
-draw = [
-    "flat 0 0 176 112 sheet",
-    "text 8 6 text 255 row 0",
-    "text 132 6 quiet 255 1 KB",
-    "round 0 28 176 56 6 fill_idle",
-    "text 8 34 text 255 row 1",
-    "text 132 34 text 255 1 KB",
-    "text 8 62 text 255 row 2",
-    "text 132 62 text 255 1 KB",
-    "text 8 90 text 255 row 3",
-    "text 132 90 quiet 255 1 KB",
-    "round 169 1 6 26 3 off",
-]
-
-# The keyboard is at a row that is not selected.
-[[scene]]
-name = "list-lead"
-size = [176, 112]
-draw = [
-    "flat 0 0 176 112 sheet",
-    "text 8 6 text 255 row 0",
-    "text 132 6 quiet 255 1 KB",
-    "round 0 28 176 28 6 fill",
-    "text 8 34 on_fill 255 row 1",
-    "text 132 34 on_fill 255 1 KB",
-    "frame 0 56 176 28 6 2 ring",
-    "text 8 62 text 255 row 2",
-    "text 132 62 quiet 255 1 KB",
-    "text 8 90 text 255 row 3",
-    "text 132 90 quiet 255 1 KB",
-    "round 169 1 6 26 3 off",
 ]
 
 # The window of tests/window/main.lu.
@@ -204,7 +222,7 @@ draw = [
     "text 8 14 text 255 row 996",
     "text 8 42 text 255 row 997",
     "text 8 70 text 255 row 998",
-    "round 0 92 240 28 6 fill",
+    "round 0 92 232 28 6 fill",
     "text 8 98 on_fill 255 row 999",
     "round 233 93 6 26 3 off",
 ]
