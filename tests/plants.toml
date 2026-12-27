@@ -1,0 +1,178 @@
+# Planted faults. tools/check-plants puts each into a copy of the tree and demands that exactly the named rows fail in the
+# families it names. `within` limits an edit to one function. An edit that is not found exactly once is itself a failure.
+
+[[plant]]
+name = "keep what a refused theme had said so far"
+file = "theme/theme.lu"
+within = "pub fn read("
+edits = [["theme: if taken then t else usual(),", "theme: t,"]]
+families = ["theme"]
+red = ["theme.refused.colour", "theme.refused.twice"]
+
+[[plant]]
+name = "take the light colours for the dark ones"
+file = "theme/theme.lu"
+within = "pub fn colour("
+edits = [["if dark then role else ROLES + role", "ROLES + role"]]
+families = ["theme"]
+red = ["theme.usual.values", "theme.sets", "theme.colour.long", "theme.colour.short", "theme.colour.clear"]
+
+[[plant]]
+name = "multiply a colour by its alpha"
+file = "theme/theme.lu"
+within = "fn straight("
+edits = [["if text.len != 9 then return whole", "if text.len > 0 then return whole"]]
+families = ["theme"]
+red = ["theme.colour.clear"]
+
+[[plant]]
+name = "stop looking when the theme's icon was refused"
+file = "icons/icons.lu"
+within = "pub fn find("
+edits = [["                if n >= 0 then return n\n", "                if n >= 0 then return n\n                if from == THEME && (k.at.get(key(from, file)) else -1) >= 0 then return STAND_IN\n"]]
+families = ["icons"]
+red = ["icons.find.refused"]
+
+[[plant]]
+name = "look for our icon before the theme's"
+file = "icons/icons.lu"
+within = "pub fn find("
+edits = [["in [THEME, OURS]", "in [OURS, THEME]"]]
+families = ["icons"]
+red = ["icons.find.theme", "icons.find.theme.style"]
+
+[[plant]]
+name = "draw the outline only below the small size"
+file = "icons/icons.lu"
+within = "pub fn find("
+edits = [["points <= small", "points < small"]]
+families = ["icons"]
+red = ["icons.find.style", "icons.find.theme.style"]
+
+[[plant]]
+name = "accept a key that stands twice"
+file = "page/page.lu"
+within = "pub fn finish("
+edits = [["if there.get(path) else false then", "if false && (there.get(path) else false) then"]]
+families = ["page"]
+red = ["page.wrong.twice"]
+
+[[plant]]
+name = "round a half down"
+file = "lay/lay.lu"
+within = "pub fn px("
+edits = [["2 * points * s.num + s.den", "2 * points * s.num + s.den - 1"]]
+families = ["lay"]
+red = ["lay.px.nearest", "lay.px.known"]
+
+[[plant]]
+name = "lose the pixels that a division leaves"
+file = "lay/lay.lu"
+within = "fn along("
+edits = [["(if left > 0 then 1 else 0)", "0"]]
+families = ["lay"]
+red = ["lay.share.left.over"]
+
+[[plant]]
+name = "forget the least length"
+file = "lay/lay.lu"
+within = "fn along("
+edits = [["/ weights < least[at]", "/ weights < 0"]]
+families = ["lay"]
+red = ["lay.share.least"]
+
+[[plant]]
+name = "see a thing outside of what holds it"
+file = "lay/lay.lu"
+within = "fn places("
+edits = [["if up < 0 then copy at else pigment.meet(at, out[up].clip)", "copy at"]]
+families = ["lay"]
+red = ["lay.clip"]
+
+[[plant]]
+name = "cut the end of a file's name"
+file = "letters/letters.lu"
+within = "pub fn fit("
+edits = [["if in_middle {", "if false && in_middle {"]]
+families = ["letters", "scenes"]
+red = ["letters.fit.middle", "scenes.texts-dark-1", "scenes.texts-dark-2", "scenes.texts-light-1", "scenes.texts-light-2"]
+
+[[plant]]
+name = "take only the new place as changed"
+file = "marks/marks.lu"
+within = "pub fn changes("
+edits = [["                join(mut parts, seen(old, was + n))\n", ""]]
+families = ["marks", "changes"]
+red = ["marks.small.shorter", "changes.picture"]
+
+[[plant]]
+name = "forget what is no longer there"
+file = "marks/marks.lu"
+within = "pub fn changes("
+edits = [["if !met[i] {", "if false && !met[i] {"]]
+families = ["marks", "changes"]
+red = ["marks.small.left", "changes.picture"]
+
+[[plant]]
+name = "leave the strength of an icon out of the comparison"
+file = "marks/marks.lu"
+within = "fn same("
+edits = [["        a.marks[i].thick == b.marks[j].thick &&\n", ""]]
+families = ["marks"]
+red = ["marks.small.strength"]
+
+[[plant]]
+name = "do not see that two things changed places"
+file = "marks/marks.lu"
+within = "pub fn changes("
+edits = [["if i < last {", "if i < -1 {"]]
+families = ["marks"]
+red = ["marks.order"]
+
+[[plant]]
+name = "show a disabled button as touched"
+file = "marks/marks.lu"
+within = "fn of_button("
+edits = [["let over = n.enabled &&", "let over = "]]
+families = ["marks"]
+red = ["marks.disabled.untouched"]
+
+[[plant]]
+name = "tell only one buffer what changed"
+file = "draw/draw.lu"
+within = "pub fn note("
+edits = [["        marks.join(mut o.second, r)\n", ""]]
+families = ["changes"]
+red = ["changes.buffers"]
+
+[[plant]]
+name = "draw outside of what changed"
+file = "draw/draw.lu"
+within = "pub fn paint("
+edits = [["pigment.clipped(all, clip)", "pigment.clipped(all, p.marks[i].clip)"]]
+families = ["changes"]
+red = ["changes.picture", "changes.outside", "changes.buffers"]
+
+[[plant]]
+name = "let the ring be cut at the button"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["let sheet = ground_of(v, i)", "let sheet = i"]]
+families = ["marks", "scenes"]
+red = ["marks.small.ring", "marks.small.ring.gone", "scenes.buttons-dark-1", "scenes.buttons-dark-2",
+       "scenes.buttons-light-1", "scenes.buttons-light-2"]
+
+[[plant]]
+name = "quieter text than can be read"
+file = "theme/default.theme"
+edits = [["quiet = #5c5f77", "quiet = #6c6f85"]]
+families = ["contrast"]
+red = ["contrast.light.quiet"]
+
+[[plant]]
+name = "leave the last letter on the sheet under the next"
+file = "letters/letters.lu"
+within = "fn put("
+edits = [["    pigment.cover(mut f.sheet, pigment.rect(left, 0, cell(f), pigment.CELL_H * f.step), 0)\n", ""]]
+families = ["letters"]
+red = ["letters.draw.again"]
