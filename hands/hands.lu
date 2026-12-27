@@ -624,17 +624,70 @@ fn widened(mut h: Hands, heads: int, index: int, wide: int) -> Act {
 // before the edge that changes, but the one after it if the column that fills the row lies before: then all that follows
 // stands at the right end.
 fn take_edge(mut h: Hands) -> bool {
+    if !h.inside then return false
+    for i in 0..h.spots.len {
+        if h.spots[i].kind != page.HEADS || !pigment.contains(h.spots[i].at, h.x, h.y) { continue }
+        let fills = filling(h, i)
+        for n in 1..heading_count(h, i) {
+            let before = copy h.spots[heading(h, i, n - 1)].at
+            let after = copy h.spots[heading(h, i, n)].at
+            let edge = (before.x + before.w + after.x) / 2
+            if h.x - edge > h.near || edge - h.x > h.near { continue }
+            let right = fills >= 0 && fills < n
+            h.column = if right then n else n - 1
+            h.grows = if right then -1 else 1
+            h.from_x = h.x
+            h.was_wide = h.spots[heading(h, i, h.column)].wide
+            h.told_wide = h.was_wide
+            let path = path_at(h, i)
+            keep(mut h.pressed, path)
+            return true
+        }
+    }
     false
 }
 
 /// After `move_to`: whether a column's edge that is held went with the pointer.
 pub fn drag(mut h: Hands) -> Act {
-    act(NOTHING)
+    if h.column < 0 then return act(NOTHING)
+    let heads = find(h, h.pressed)
+    if heads < 0 || heading(h, heads, h.column) < 0 then return act(NOTHING)
+    let by = (h.x - h.from_x) * h.grows
+    let points = by * h.scale.den / h.scale.num
+    let wide = allowed(h, heads, h.column, h.was_wide, h.was_wide + points)
+    if wide == h.told_wide then return act(NOTHING)
+    h.told_wide = wide
+    let column = h.column
+    widened(mut h, heads, column, wide)
 }
 
 // The headings have this key.
 fn head_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
-    act(PRESSED)
+    let count = heading_count(h, i)
+    if count == 0 then return act(UNUSED)
+    let now = if h.head < count then h.head else count - 1
+    let by = if symbol == RIGHT then 1 else if symbol == LEFT then -1 else 0
+    if held == 0 && by != 0 {
+        let to = now + by
+        h.head = if to < 0 then 0 else if to >= count then count - 1 else to
+        h.ringed = true
+        return act(LOOKS)
+    }
+    let at = heading(h, i, now)
+    if held == CTRL && by != 0 {
+        let was = h.spots[at].wide
+        // The one that fills has no width of its own.
+        if was < 0 {
+            return act(NOTHING)
+        }
+        let wide = allowed(h, i, now, was, was + by * WIDEN_BY)
+        return if wide == was then act(NOTHING) else widened(mut h, i, now, wide)
+    }
+    if held == 0 && symbol == ENTER {
+        if again || !h.spots[at].enabled then return act(NOTHING)
+        return on(SORTED, path_at(h, i), -1, now)
+    }
+    act(UNUSED)
 }
 
 // A scroll bar was pressed: the thumb is taken, or it goes a page towards the pointer.
@@ -705,7 +758,8 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
         press_bar(mut h, over)
         return act(LOOKS)
     }
-    if false {
+    // The list keeps the keyboard while it is sorted.
+    if h.spots[over].kind == page.HEAD {
         return act(LOOKS)
     }
     keep(mut h.focused, path)
@@ -730,7 +784,7 @@ pub fn release(mut h: Hands) -> Act {
     let over = hit(h)
     if edge || over < 0 || path_at(h, over) != held then return act(LOOKS)
     if h.spots[over].kind == page.HEAD {
-        return on(OPENED, path_at(h, over), -1, 0)
+        return on(SORTED, path_at(h, h.spots[over].list), -1, h.spots[over].index)
     }
     if h.spots[over].kind == page.LIST {
         let row = row_under(h, over)

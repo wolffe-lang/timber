@@ -340,7 +340,7 @@ pub fn arrange(
             said_h = if level then page.FILL else hair(s)
         }
         if kind == page.ITEM && up >= 0 { said_h = row_px(s, v.nodes[up].points) }
-        if kind == page.HEADS { said_h = px(s, 1) }
+        if kind == page.HEADS { said_h = px(s, theme.measure(t, theme.HEADER)) }
         if kind == page.BAR {
             said_w = px(s, theme.measure(t, theme.BAR))
             said_h = page.FILL
@@ -377,7 +377,7 @@ pub fn arrange(
             let kind = v.nodes[i].kind
             if !holds(kind) { continue }
             // Headings end where the rows under them do.
-            let under = if kind == page.HEADS && k.next[i] >= 0 then 0 else 0
+            let under = if kind == page.HEADS && k.next[i] >= 0 then strip[k.next[i]] else 0
             let inner = w.out[i] - under - 2 * px(s, v.nodes[i].pad)
             if beside(kind) {
                 along(mut w, k, i, least, px(s, v.nodes[i].gap), inner)

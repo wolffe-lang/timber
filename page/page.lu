@@ -465,7 +465,7 @@ pub fn finish(mut v: Page) -> str {
             return "{path}: the list has no such row"
         }
         if kind == LIST && v.nodes[i].points < 1 then return "{path}: its rows have no height"
-        if kind == BUTTON || kind == LIST {
+        if kind == BUTTON || kind == LIST || kind == HEADS || kind == HEAD {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }

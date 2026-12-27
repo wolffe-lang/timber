@@ -348,6 +348,50 @@ fn of_head(
     touch: Touch,
     f: letters.Face,
 ) {
+    let path = copy v.paths[i]
+    let heads = v.nodes[i].up
+    let order = v.nodes[i].order
+    let over = v.nodes[i].enabled && touch.hovered == path
+    let ink = colour(s, if over || order != page.UNSORTED then theme.TEXT else theme.QUIET)
+    let size = lay.style_px(s.theme, s.scale, page.SMALL)
+    let dot = lay.hair(s.scale)
+    let arrow = if order == page.UNSORTED then 0 else (ARROW_WIDE + ARROW_ROOM) * dot
+    let room = if o.at.w > arrow then o.at.w - arrow else 0
+    let text = letters.fit(f, v.nodes[i].text, size, room, false)
+    let wide = letters.width(f, text, size)
+    let at_end = v.nodes[i].along == page.END
+    let x = if at_end then o.at.x + o.at.w - wide else o.at.x
+    let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
+    write(mut p, f, text, size, x, y, o.clip, ink)
+    if arrow > 0 {
+        let left = if at_end then x - arrow else x + wide + ARROW_ROOM * dot
+        let top = o.at.y + spare(o.at.h, ARROW_HIGH * dot, page.CENTRE)
+        for n in 0..ARROW_HIGH {
+            let inset = if order == page.RISING then ARROW_HIGH - 1 - n else n
+            let r = pigment.rect(
+                left + inset * dot,
+                top + n * dot,
+                (ARROW_WIDE - 2 * inset) * dot,
+                dot,
+            )
+            add(mut p, take mark(FLAT, r, o.clip, ink))
+        }
+    }
+    if v.nodes[i].index > 0 {
+        // Between two columns, where the pointer takes hold of the edge.
+        let gap = lay.px(s.scale, v.nodes[heads].gap)
+        let high = o.at.h / 2
+        let r = pigment.rect(o.at.x - gap / 2, o.at.y + (o.at.h - high) / 2, dot, high)
+        add(mut p, take mark(FLAT, r, p.whole, colour(s, theme.LINE)))
+    }
+    if touch.ringed &&
+        touch.awake &&
+        touch.focused == v.paths[heads] &&
+        touch.head == v.nodes[i].index {
+        let side = lay.px(s.scale, ARROW_ROOM)
+        let r = pigment.rect(o.at.x - side, o.at.y, o.at.w + 2 * side, o.at.h)
+        ring_in(mut p, lay.Place { at: r, clip: copy p.whole }, s)
+    }
 }
 
 // The number of the nearest box around a thing that has a ground, or of the window. A ring is cut there and not at the
