@@ -226,6 +226,9 @@ wait title picked 4 of 1
 key down
 wait title picked 5 of 1
 key shift+down
+# Shift is a key too, and holds back what comes with it. This wakes a program that would sleep over that.
+pause 200
+point 50 51
 wait title picked 6 of 2
 key end
 wait title picked 999 of 1
@@ -253,6 +256,7 @@ name = "window.list.first"
 run = ["list"]
 steps = '''
 wait windows 1
+pause 500
 type f
 wait title first some
 '''
@@ -277,6 +281,7 @@ wait title opened 2
 name = "window.focus"
 steps = '''
 wait windows 1
+pause 500
 type o
 wait title /in/row/two has it
 key enter
@@ -390,15 +395,15 @@ key enter
 wait title opened b
 '''
 
-# Down 200 times at once: the program describes its list a few times at most, as the bytes arrive, and not 200 times.
+# Down 200 times at once, while the program sleeps at the first: it describes its list a few times at most, as the bytes
+# arrive, and not 200 times.
 [[row]]
 name = "window.hold.down"
-run = ["list"]
+run = ["list", "doze"]
 steps = '''
 wait windows 1
 key tab
 pause 100
-type s
 key down
 key down
 key down

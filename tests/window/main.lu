@@ -25,7 +25,7 @@
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
 //! is over.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
-//! it sleep as well.
+//! it sleep as well. With `list doze` it sleeps at the first selection instead, for after a selection nothing is kept back.
 
 use std.fs
 use std.poll
@@ -147,6 +147,7 @@ fn main() -> int {
     let own = words.len > 0 && words[words.len - 1] == "poll"
     let lazy = words.len > 0 && words[0] == "lazy"
     let listed = lazy || words.len > 0 && words[0] == "list"
+    var dozes = listed && words.len > 1 && words[1] == "doze"
     let deaf = words.len > 0 && words[0] == "deaf"
     // Whether a lazy program has described its window since it has a size.
     var was_lazy = false
@@ -241,6 +242,11 @@ fn main() -> int {
                 } else if e.kind == ui.PICKED {
                     pick.apply(mut chosen, e.how, e.index, 1000)
                     ui.title(mut u, "picked {chosen.lead} of {pick.count(chosen)}")
+                    if dozes {
+                        dozes = false
+                        at_sleep = described
+                        time.sleep(time.millis(400))
+                    }
                 } else if e.kind == ui.OPENED {
                     ui.title(mut u, "opened {e.index}")
                 } else if e.kind == ui.TYPED {
