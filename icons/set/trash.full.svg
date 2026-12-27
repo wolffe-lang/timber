@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path fill="var(--tone-2, #3a6cab)" d="M17.5 24l2.2-10.3c.2-1 1-1.7 1.9-1.9l7-1.4c.9-.2 1.8.1 2.4.8l3 3.6 5.6-3.4c1.4-.9 3.2-.2 3.7 1.4L46.6 24z"/>
+  <rect fill="var(--tone-2, #3a6cab)" x="8" y="21" width="48" height="7" rx="3.5"/>
+  <path fill="var(--tone-1, #5294e2)" d="M13.5 32h37l-1.9 22.6c-.3 3.1-2.8 5.4-5.9 5.4H21.3c-3.1 0-5.6-2.3-5.9-5.4z"/>
+  <path fill="none" stroke="var(--tone-2, #3a6cab)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M26 39v13M38 39v13"/>
+</svg>
