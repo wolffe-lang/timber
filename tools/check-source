@@ -37,7 +37,7 @@ USES = {
     "draw": {"pigment", "timber.letters", "timber.marks"},
     "hands": {"pigment", "timber.edit", "timber.lay", "timber.marks", "timber.page", "timber.pick", "timber.theme"},
     "ui": {"pigment", "std.poll", "std.time", "timber.draw", "timber.edit", "timber.hands", "timber.horizon", "timber.icons", "timber.lay",
-           "timber.letters", "timber.marks", "timber.page", "timber.theme"},
+           "timber.letters", "timber.marks", "timber.page", "timber.pick", "timber.theme"},
 }
 COPIED = ("unicode", "horizon")
 DRAWS = r"\bpigment\.(fill|tint|outline|blit|over|stamp|shift|fill_round|outline_round|shade|cell|bold_cell|text)\("

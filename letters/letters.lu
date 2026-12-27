@@ -185,6 +185,11 @@ pub fn fit(f: Face, s: str, _size: int, room: int, in_middle: bool) -> str {
     s[0..starts[head]] + DOTS + s[starts[tail]..]
 }
 
+/// The same in at most `most` lines: the last is cut in the middle if there is more.
+pub fn few_lines(f: Face, s: str, size: int, room: int, most: int) -> List[str] {
+    lines(f, s, size, room)
+}
+
 /// The lines of a text in `room` pixels, each without the spaces it was broken at. A word that is too long for a line is
 /// broken inside.
 pub fn lines(f: Face, s: str, _size: int, room: int) -> List[str] {

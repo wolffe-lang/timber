@@ -19,6 +19,9 @@ pub const ALL: int = 4
 /// No row.
 pub const NONE: int = 5
 
+/// The keyboard goes to this row, and what is selected stays.
+pub const LEAD: int = 6
+
 /// Rows from `first` up to, but not including, `end`.
 pub struct Span {
     pub first: int,
@@ -33,11 +36,58 @@ pub struct Pick {
     pub anchor: int,
     /// The row that the keyboard is at, or -1.
     pub lead: int,
+    // What was selected when the user began to draw a frame, and the two rows above then.
+    before: List[int],
+    before_anchor: int,
+    before_lead: int,
+}
+
+/// What a frame touches that the user draws around rows, or around things in a grid: the lines from `first` up to, but not
+/// including, `end`, and in each the cells from `left` up to `right`. So a frame around a million rows is as small as any.
+pub struct Frame {
+    pub first: int,
+    pub end: int,
+    pub left: int,
+    pub right: int,
+    /// How many cells a line has. A list has 1.
+    pub across: int,
+    /// It is the first of this frame.
+    pub begins: bool,
+    /// What was selected before stays selected.
+    pub adds: bool,
+    /// The user gave it up: all is as it was before.
+    pub undone: bool,
+    /// Where the frame was begun and where the pointer is, as numbers of rows, or -1.
+    pub anchor: int,
+    pub lead: int,
+}
+
+/// A frame around nothing.
+pub fn no_frame() -> Frame {
+    Frame {
+        first: 0,
+        end: 0,
+        left: 0,
+        right: 0,
+        across: 1,
+        begins: false,
+        adds: false,
+        undone: false,
+        anchor: -1,
+        lead: -1,
+    }
 }
 
 /// Nothing is selected.
 pub fn none() -> Pick {
-    Pick { ends: List[int](), anchor: -1, lead: -1 }
+    Pick {
+        ends: List[int](),
+        anchor: -1,
+        lead: -1,
+        before: List[int](),
+        before_anchor: -1,
+        before_lead: -1,
+    }
 }
 
 /// Whether this row is selected.
@@ -113,6 +163,9 @@ pub fn mark(mut p: Pick, first: int, end: int, chosen: bool) {
     }
     put(mut p, out)
 }
+
+/// Select what a frame touches, in a list of `rows` rows.
+pub fn frame(mut p: Pick, f: Frame, rows: int) {}
 
 /// Do what the user did, in a list of `rows` rows.
 pub fn apply(mut p: Pick, how: int, row: int, rows: int) {

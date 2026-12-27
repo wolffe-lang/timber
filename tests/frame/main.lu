@@ -1,0 +1,262 @@
+//! A frame that is drawn around rows. The list is 200 wide and 140 high, so five rows of 28 are in sight, and each has a text of
+//! 40 pixels at its left end. The grid is 260 wide: two cells of 126 by 120, of which 10 at every side are never touched.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.pick
+use timber.theme
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+struct Desk {
+    grid: bool,
+    count: int,
+    chosen: pick.Pick,
+    hands: hands.Hands,
+}
+
+fn desk(grid: bool, count: int) -> Desk {
+    Desk { grid: grid, count: count, chosen: pick.none(), hands: hands.hands() }
+}
+
+fn describe(d: Desk) -> page.Page {
+    var v = page.page(theme.SHEET)
+    let b = page.box(page.FILL, page.FILL)
+    if d.grid {
+        page.grid(mut v, "files", "Files", d.count, d.chosen.lead, 112, 120, b)
+    } else {
+        page.list(mut v, "files", "Files", d.count, d.chosen.lead, 28, b)
+    }
+    let sight = hands.visible(d.hands, "/files", d.count)
+    var wide = page.look(theme.TEXT)
+    wide.wide = page.FILL
+    for i in sight.first..sight.end {
+        if d.grid {
+            page.tile(mut v, i, pick.has(d.chosen, i))
+            page.icon(mut v, "icon", "file", "", 64, page.look(theme.TEXT))
+            page.name(mut v, "name", "file", page.look(theme.TEXT))
+        } else {
+            page.item(mut v, i, pick.has(d.chosen, i), 0)
+            page.text(mut v, "name", "row {i % 10}", wide)
+        }
+        page.end(mut v)
+    }
+    page.end(mut v)
+    v
+}
+
+fn show(mut d: Desk, f: letters.Face, t: theme.Theme) {
+    let s = lay.Scale { num: 1, den: 1 }
+    // The second time the rows in sight are known.
+    for turn in 0..2 {
+        var v = describe(d)
+        let bad = page.finish(mut v)
+        if bad != "" { print(bad) }
+        hands.place(d.hands, mut v)
+        let places = lay.arrange(
+            v,
+            if d.grid then 260 else 200,
+            if d.grid then 300 else 140,
+            s,
+            t,
+            f,
+        )
+        let _moved = hands.learn(mut d.hands, v, places, s, t)
+    }
+}
+
+fn heed(mut d: Desk, a: hands.Act) -> str {
+    if a.kind == hands.PICKED {
+        pick.apply(mut d.chosen, a.how, a.index, d.count)
+        return told(d)
+    }
+    if a.kind == hands.FRAMED {
+        pick.frame(mut d.chosen, a.frame, d.count)
+        return told(d)
+    }
+    if a.kind == hands.LOOKS then "looks" else "nothing"
+}
+
+fn told(d: Desk) -> str {
+    var out = ""
+    for s in pick.spans(d.chosen) {
+        out = out +
+            (if out == "" then "" else " ") +
+            (if s.end - s.first == 1 then "{s.first}" else "{s.first}-{s.end - 1}")
+    }
+    "[{out}]"
+}
+
+fn let_go(mut d: Desk) -> str {
+    let a = hands.release(mut d.hands)
+    heed(mut d, a)
+}
+
+fn press(mut d: Desk, x: int, y: int, held: int, time: int) -> str {
+    let _m = hands.move_to(mut d.hands, x, y)
+    let a = hands.press(mut d.hands, held, time * 1000000000)
+    heed(mut d, a)
+}
+
+fn drag(mut d: Desk, x: int, y: int, f: letters.Face, t: theme.Theme) -> str {
+    let _m = hands.move_to(mut d.hands, x, y)
+    let a = hands.drag(mut d.hands)
+    let did = heed(mut d, a)
+    show(mut d, f, t)
+    did
+}
+
+fn frame_of(
+    first: int,
+    end: int,
+    left: int,
+    right: int,
+    across: int,
+    begins: bool,
+    adds: bool,
+) -> pick.Frame {
+    var f = pick.no_frame()
+    f.first = first
+    f.end = end
+    f.left = left
+    f.right = right
+    f.across = across
+    f.begins = begins
+    f.adds = adds
+    f
+}
+
+struct Dice {
+    at: int,
+}
+
+fn roll(mut d: Dice, sides: int) -> int {
+    d.at = (d.at * 1103515245 + 12345) % 2147483648
+    d.at / 65536 % sides
+}
+
+// Random frames over random selections in 30 things, against a plain list of yes and no.
+fn against_model(turns: int) -> str {
+    var dice = Dice { at: 5 }
+    for turn in 0..turns {
+        var p = pick.none()
+        var before = List[bool]()
+        for i in 0..30 {
+            let yes = roll(mut dice, 3) == 0
+            (mut before).push(yes)
+            if yes { pick.mark(mut p, i, i + 1, true) }
+        }
+        let across = 1 + roll(mut dice, 5)
+        let adds = roll(mut dice, 2) == 0
+        for step in 0..3 {
+            let first = roll(mut dice, 8)
+            let end = first + roll(mut dice, 8)
+            let left = roll(mut dice, across)
+            let right = left + roll(mut dice, across - left + 1)
+            let f = frame_of(first, end, left, right, across, step == 0, adds)
+            pick.frame(mut p, f, 30)
+            for i in 0..30 {
+                let line = i / across
+                let cell = i % across
+                let inside = line >= first && line < end && cell >= left && cell < right
+                if pick.has(p, i) != (inside || adds && before[i]) then return "turn {turn}, step {step}: {i}"
+            }
+            // Runs never touch.
+            var last: int = -1
+            for s in pick.spans(p) {
+                if s.first <= last then return "turn {turn}: runs that touch"
+                last = s.end
+            }
+        }
+    }
+    "the same"
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+
+    var p = desk(true, 10)
+    pick.mark(mut p.chosen, 0, 6, true)
+    pick.frame(mut p.chosen, frame_of(1, 3, 1, 3, 4, true, true), 10)
+    let adds = told(p)
+    pick.frame(mut p.chosen, frame_of(1, 2, 3, 4, 4, false, true), 10)
+    let less = told(p)
+    var undone = pick.no_frame()
+    undone.undone = true
+    pick.frame(mut p.chosen, undone, 10)
+    let back = told(p)
+    pick.frame(mut p.chosen, frame_of(1, 3, 1, 3, 4, true, false), 10)
+    let only = told(p)
+    check(
+        "frame.pick",
+        "{adds} {less} {back} {only}" == "[0-6 9] [0-5 7] [0-5] [5-6 9]",
+        "{adds} {less} {back} {only}",
+    )
+    var many = pick.none()
+    pick.frame(mut many, frame_of(3, 1000000, 0, 1, 1, true, false), 1000000)
+    let one = "{pick.count(many)} in {pick.spans(many).len}"
+    check("frame.large", one == "999997 in 1", one)
+    let model = against_model(60)
+    check("frame.model", model == "the same", model)
+
+    // A press on a row that is selected waits for the release, so it says nothing yet. From a text a drag is something else. From beside it, it is a frame, once the pointer has gone more than four pixels.
+    var d = desk(false, 20)
+    show(mut d, f, t)
+    let on_text = "{press(mut d, 10, 40, 0, 1)} {drag(mut d, 100, 100, f, t)}"
+    let _r0 = hands.release(mut d.hands)
+    let beside = "{press(mut d, 150, 30, 0, 3)} {drag(mut d, 152, 31, f, t)}"
+    let down = drag(mut d, 100, 90, f, t)
+    let ends = "{d.chosen.anchor} {d.chosen.lead}"
+    let up = "{drag(mut d, 100, 10, f, t)} {drag(mut d, 101, 10, f, t)}"
+    let at = hands.touch(d.hands).framed
+    check(
+        "frame.list",
+        "{on_text}; {beside}; {down} {ends}; {up}" ==
+            "[1] nothing; looks nothing; [1-3] 1 3; [0-1] looks",
+        "{on_text}; {beside}; {down} {ends}; {up}",
+    )
+    check(
+        "frame.place",
+        "{at.x},{at.y} {at.w}x{at.h}" == "101,10 50x21",
+        "{at.x},{at.y} {at.w}x{at.h}",
+    )
+    let escape = hands.key(mut d.hands, hands.ESCAPE, 0, false)
+    let given_up = heed(mut d, escape)
+    let after = "{given_up} {drag(mut d, 100, 100, f, t)} {let_go(mut d)} {hands.touch(d.hands).framed_in}"
+    check("frame.escape", after == "[1] nothing nothing ", after)
+
+    // With Ctrl it adds, and a press on nothing takes nothing away then.
+    let ctrl = "{press(mut d, 150, 118, hands.CTRL, 5)} {drag(mut d, 100, 90, f, t)} {let_go(mut d)}"
+    check("frame.adds", ctrl == "[1 4] [1 3-4] looks", ctrl)
+
+    // Below the list each move of the pointer scrolls one row further.
+    let below = "{press(mut d, 150, 130, 0, 7)} {drag(mut d, 100, 145, f, t)} {drag(mut d, 100, 146, f, t)} {drag(mut d, 100, 147, f, t)}"
+    let _r1 = hands.release(mut d.hands)
+    let shown = hands.visible(d.hands, "/files", 20)
+    check(
+        "frame.scroll",
+        "{below} {shown.first}" == "looks [4-6] [4-7] [4-8] 2",
+        "{below} {shown.first}",
+    )
+
+    // Four pixels into a cell is still the gap.
+    var g = desk(true, 7)
+    show(mut g, f, t)
+    let begin = press(mut g, 5, 5, 0, 1)
+    let gap = drag(mut g, 9, 60, f, t)
+    let first = drag(mut g, 60, 60, f, t)
+    let near = drag(mut g, 135, 60, f, t)
+    let two = drag(mut g, 136, 60, f, t)
+    let four = drag(mut g, 200, 200, f, t)
+    let left = drag(mut g, 60, 200, f, t)
+    let grid = "{begin} {gap} {first} {near} {two} {four} {left}"
+    check("frame.grid", grid == "[] [] [0] looks [0-1] [0-3] [0 2]", grid)
+    letters.end(take f)
+    print("DONE frame")
+    0
+}

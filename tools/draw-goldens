@@ -106,6 +106,8 @@ def picture(scene, colours, scale, glyphs):
             n = [int(v) * scale for v in n]
             if what == "clip":
                 left, top, right, foot = n[0], n[1], n[0] + n[2], n[1] + n[3]
+            elif what == "wash":
+                shape(*n[:4], 0, role, n[4] // scale)
             elif what == "flat":
                 shape(*n, 0, role)
             elif what == "round":
