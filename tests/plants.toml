@@ -262,3 +262,42 @@ within = "pub fn build("
 edits = [["    (mut p.bytes).reset()\n", ""]]
 families = ["window"]
 red = ["window.steady"]
+
+[[plant]]
+name = "take a wider border than before"
+file = "theme/names.lu"
+within = "fn bounds("
+edits = [["if m == measure then return Bounds { least: 0, most: 256 }", "if m == measure then return Bounds { least: 0, most: 512 }"]]
+families = ["theme"]
+red = ["theme.kept"]
+
+[[plant]]
+name = "read a theme file of any size"
+file = "theme/theme.lu"
+within = "pub fn load("
+edits = [["> LARGEST_FILE", "> LARGEST_FILE * 2"]]
+families = ["theme"]
+red = ["theme.load.large"]
+
+[[plant]]
+name = "change the first line called directory"
+file = "theme/theme.lu"
+within = "pub fn settled("
+edits = [["section == \"icons\" && ", ""]]
+families = ["theme"]
+red = ["theme.settled"]
+
+[[plant]]
+name = "put a directory with a line break into a theme"
+file = "theme/theme.lu"
+within = "pub fn settled("
+edits = [[" || home.contains(\"\\n\")", ""]]
+families = ["theme"]
+red = ["theme.settled.refused"]
+
+[[plant]]
+name = "give the yellow window button no edge in light"
+file = "theme/default.theme"
+edits = [["away_edge = #ba7718", "away_edge = #df8e1d"]]
+families = ["contrast"]
+red = ["contrast.light.edges"]
