@@ -3,6 +3,7 @@
 //! and the only time it knows is the one in an event.
 
 use pigment
+use timber.edit
 use timber.lay
 use timber.marks
 use timber.page
@@ -285,7 +286,7 @@ fn find(h: Hands, path: List[byte]) -> int {
 
 // What the keyboard can be at.
 fn is_stop(kind: int) -> bool {
-    kind == page.BUTTON || kind == page.LIST || kind == page.HEADS
+    kind == page.BUTTON || kind == page.LIST || kind == page.HEADS || kind == page.FIELD
 }
 
 // What the pointer can press.
@@ -704,27 +705,82 @@ pub fn drag(mut h: Hands) -> Act {
 
 // ---- fields
 
+fn edited(h: Hands, i: int, how: int, extends: bool) -> Act {
+    var a = on(EDITED, path_at(h, i), how, -1)
+    a.extends = extends
+    a
+}
+
 // The caret goes to where the pointer is.
 fn placed(h: Hands, i: int, extends: bool) -> Act {
-    act(NOTHING)
+    var a = edited(h, i, edit.PLACE, extends)
+    a.x = h.x - h.spots[i].start
+    a
 }
 
 fn field_key(h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
+    if held == 0 && symbol == ENTER {
+        return if again then act(NOTHING) else on(SUBMITTED, path_at(h, i), -1, -1)
+    }
+    if held == 0 && symbol == ESCAPE {
+        return if again then act(NOTHING) else on(CANCELLED, path_at(h, i), -1, -1)
+    }
+    let extends = held & SHIFT != 0
+    let bare = held & (CTRL | ALT | SUPER)
+    if bare == 0 || bare == CTRL {
+        let word = bare == CTRL
+        let how = if symbol == LEFT {
+            if word then edit.WORD_LEFT else edit.LEFT
+        } else if symbol == RIGHT {
+            if word then edit.WORD_RIGHT else edit.RIGHT
+        } else if symbol == HOME && !word {
+            edit.HOME
+        } else if symbol == END && !word {
+            edit.END
+        } else if symbol == BACKSPACE {
+            if word then edit.WORD_BACK else edit.BACK
+        } else if symbol == DELETE {
+            if word then edit.WORD_DELETE else edit.DELETE
+        } else if word && symbol == 97 && !extends {
+            edit.ALL
+        } else if word && symbol == 122 {
+            if extends then edit.REDO else edit.UNDO
+        } else if word && symbol == 121 && !extends {
+            edit.REDO
+        } else {
+            -1
+        }
+        if how >= 0 then return edited(h, i, how, extends)
+        // A letter: no shortcut of the window may take it.
+        if !word && symbol < NO_LETTER {
+            return act(AWAITS)
+        }
+    }
     act(UNUSED)
 }
 
 /// Text was typed. The change to the field that has the keyboard, or UNUSED.
 pub fn types(h: Hands) -> Act {
-    act(UNUSED)
+    let i = find(h, h.focused)
+    if i < 0 || h.spots[i].kind != page.FIELD || !h.spots[i].enabled then return act(UNUSED)
+    edited(h, i, edit.INSERT, false)
 }
 
 /// What stood in the field of this path when it was described last.
 pub fn value(h: Hands, path: str) -> str {
+    for i in 0..h.spots.len {
+        if h.spots[i].kind == page.FIELD && path_at(h, i) == path {
+            return text(h.bytes[h.spots[i].value_from..h.spots[i].value_to])
+        }
+    }
     ""
 }
 
 /// Where the caret of that field was.
 pub fn caret(h: Hands, path: str) -> int {
+    for i in 0..h.spots.len {
+        if h.spots[i].kind == page.FIELD && path_at(h, i) == path then return h.spots[i].caret
+    }
     0
 }
 

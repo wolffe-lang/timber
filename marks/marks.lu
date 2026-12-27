@@ -248,7 +248,69 @@ fn of_field(
     s: Style,
     touch: Touch,
     f: letters.Face,
-) {}
+) {
+    let radius = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
+    shape(mut p, o.at, o.clip, radius, colour(s, theme.CONTROL))
+    let size = lay.style_px(s.theme, s.scale, page.BODY)
+    let high = letters.height(f, size)
+    let pad = lay.px(s.scale, lay.FIELD_ROOM)
+    let y = o.at.y + spare(o.at.h, high, page.CENTRE)
+    let clip = pigment.meet(pigment.rect(o.at.x + pad, o.at.y, o.at.w - 2 * pad, o.at.h), o.clip)
+    let x = o.at.x + pad - o.shift
+    let live = touch.awake && touch.focused == path
+    if n.value == "" {
+        write(
+            mut p,
+            f,
+            letters.fit(f, n.other, size, o.at.w - 2 * pad, false),
+            size,
+            x,
+            y,
+            clip,
+            colour(s, theme.QUIET),
+        )
+    }
+    let from = if n.caret < n.anchor then n.caret else n.anchor
+    let to = if n.caret < n.anchor then n.anchor else n.caret
+    let left = x + letters.width(f, n.value[0..from], size)
+    let right = x + letters.width(f, n.value[0..to], size)
+    // The selection stays in sight without the keyboard, but is not what the eye goes to.
+    if from < to {
+        let ground = if live then theme.FILL else theme.FILL_IDLE
+        add(
+            mut p,
+            take mark(FLAT, pigment.rect(left, y, right - left, high), clip, colour(s, ground)),
+        )
+    }
+    write(mut p, f, n.value[0..from], size, x, y, clip, colour(s, theme.TEXT))
+    write(
+        mut p,
+        f,
+        n.value[from..to],
+        size,
+        left,
+        y,
+        clip,
+        colour(s, if live then theme.ON_FILL else theme.TEXT),
+    )
+    write(mut p, f, n.value[to..], size, right, y, clip, colour(s, theme.TEXT))
+    if live {
+        let at = if n.caret == to then right else left
+        if from == to {
+            add(
+                mut p,
+                take mark(
+                    FLAT,
+                    pigment.rect(at, y, lay.hair(s.scale), high),
+                    clip,
+                    colour(s, theme.TEXT),
+                ),
+            )
+        }
+        // It shows the keyboard also after a press, since what is typed goes there.
+        ring_around(mut p, o.at, around, radius, s)
+    }
+}
 
 // The number of the list's row that a thing is in, or that it is; -1 outside of one.
 fn row_of(v: page.Page, i: int) -> int {

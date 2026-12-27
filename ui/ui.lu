@@ -25,6 +25,7 @@ use pigment
 use std.poll
 use std.time
 use timber.draw
+use timber.edit
 use timber.hands
 use timber.horizon
 use timber.icons
@@ -626,6 +627,14 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
     out.wide = a.wide
     out.extends = a.extends
     out.text = typed
+    if kind == EDITED && a.how == edit.PLACE {
+        let size = lay.style_px(u.style.theme, u.style.scale, page.BODY)
+        out.at = letters.nearest(u.face, hands.value(u.hands, a.path), size, a.x)
+        // The pointer moved, but not as far as another character.
+        if a.extends && out.at == hands.caret(u.hands, a.path) {
+            return plain(NOTHING)
+        }
+    }
     out
 }
 

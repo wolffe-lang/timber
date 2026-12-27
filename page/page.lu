@@ -503,6 +503,12 @@ pub fn finish(mut v: Page) -> str {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }
+        if kind == FIELD {
+            let most = v.nodes[i].value.len
+            let caret = v.nodes[i].caret
+            let anchor = v.nodes[i].anchor
+            if caret < 0 || caret > most || anchor < 0 || anchor > most then return "{path}: its caret is not in its text"
+        }
         (mut v.paths).push(path)
     }
     if v.extra then return "an end with nothing to end"
