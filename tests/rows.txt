@@ -117,6 +117,17 @@ changes.picture
 changes.outside
 changes.buffers
 changes.quiet
+pick.only
+pick.toggle
+pick.range
+pick.range.first
+pick.add
+pick.all
+pick.none
+pick.outside
+pick.cut
+pick.large
+pick.random
 hands.start
 hands.hover.edges
 hands.hover.disabled

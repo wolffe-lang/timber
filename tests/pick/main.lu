@@ -1,0 +1,126 @@
+//! Which rows are selected after what the user did, also against a plain list of yes and no.
+
+use timber.pick
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+fn told(p: pick.Pick) -> str {
+    var out = ""
+    for s in pick.spans(p) { out = out + "{s.first}-{s.end - 1} " }
+    out + "of {pick.count(p)}, {p.anchor} {p.lead}"
+}
+
+// What is selected after these, each a kind and a row, in a list of ten.
+fn after(name: str, did: List[int], want: str) {
+    var p = pick.none()
+    for i in 0..did.len / 2 { pick.apply(mut p, did[2 * i], did[2 * i + 1], 10) }
+    let got = told(p)
+    check(name, got == want, got)
+}
+
+struct Dice {
+    at: int,
+}
+
+fn roll(mut d: Dice, sides: int) -> int {
+    d.at = (d.at * 1103515245 + 12345) % 2147483648
+    d.at / 65536 % sides
+}
+
+// The same steps on a list of yes and no. Answers the first step after which the two differ, or -1.
+fn random(seed: int, steps: int) -> int {
+    var d = Dice { at: seed }
+    let rows: int = 40
+    var p = pick.none()
+    var plain = List[bool]()
+    for i in 0..rows { (mut plain).push(false) }
+    var anchor: int = -1
+    for step in 0..steps {
+        let how = roll(mut d, 8)
+        let row = roll(mut d, rows)
+        if how >= 6 {
+            // A stretch by itself, as a frame drawn around rows gives it.
+            let end = row + roll(mut d, 12)
+            let to = if end > rows then rows else end
+            pick.mark(mut p, row, to, how == 6)
+            for i in row..to { plain[i] = how == 6 }
+        } else {
+            pick.apply(mut p, how, row, rows)
+            if how == pick.RANGE || how == pick.ADD {
+                if anchor < 0 { anchor = row }
+            }
+            let low = if anchor < row then anchor else row
+            let high = if anchor < row then row else anchor
+            for i in 0..rows {
+                plain[i] = if how == pick.ALL {
+                    true
+                } else if how == pick.NONE {
+                    false
+                } else if how == pick.ONLY {
+                    i == row
+                } else if how == pick.TOGGLE {
+                    if i == row then !plain[i] else plain[i]
+                } else {
+                    i >= low && i <= high || how == pick.ADD && plain[i]
+                }
+            }
+            if how == pick.ONLY || how == pick.TOGGLE { anchor = row }
+        }
+        var n: int = 0
+        for i in 0..rows {
+            if plain[i] { n += 1 }
+            if plain[i] != pick.has(p, i) then return step
+        }
+        if n != pick.count(p) then return step
+        var last: int = -1
+        for s in pick.spans(p) {
+            // In order, none empty, and none that touch.
+            if s.first <= last || s.end <= s.first {
+                return step
+            }
+            last = s.end
+        }
+    }
+    -1
+}
+
+fn main() {
+    let only = pick.ONLY
+    let toggle = pick.TOGGLE
+    let range = pick.RANGE
+    let add = pick.ADD
+    after("pick.only", [only, 3, only, 5], "5-5 of 1, 5 5")
+    after("pick.toggle", [only, 3, toggle, 5, toggle, 4, toggle, 3], "4-5 of 2, 3 3")
+    // From the anchor each time, and not from where the last one ended.
+    after("pick.range", [only, 3, range, 6, range, 1], "1-3 of 3, 3 1")
+    after("pick.range.first", [range, 4], "4-4 of 1, 4 4")
+    after("pick.add", [only, 1, toggle, 5, add, 7], "1-1 5-7 of 4, 5 7")
+    after("pick.all", [only, 3, pick.ALL, -1], "0-9 of 10, 3 3")
+    after("pick.none", [only, 3, pick.NONE, -1], "of 0, 3 3")
+    after("pick.outside", [only, 3, only, 10, toggle, -1], "3-3 of 1, 3 3")
+
+    var p = pick.none()
+    pick.apply(mut p, only, 2, 10)
+    pick.apply(mut p, range, 8, 10)
+    pick.cut(mut p, 5)
+    let some = told(p)
+    pick.cut(mut p, 0)
+    let nothing = told(p)
+    check("pick.cut", some == "2-4 of 3, 2 4" && nothing == "of 0, -1 -1", "{some}; {nothing}")
+
+    var large = pick.none()
+    pick.apply(mut large, pick.ALL, -1, 10000000)
+    pick.apply(mut large, toggle, 5000000, 10000000)
+    let runs = "{pick.spans(large).len} {pick.count(large)} {pick.has(large, 5000000)} {pick.has(large, 9999999)}"
+    check("pick.large", runs == "2 9999999 false true", runs)
+
+    var bad = ""
+    for seed in 1..5 {
+        let at = random(seed, 200)
+        if at >= 0 { bad = bad + "seed {seed} step {at}; " }
+    }
+    check("pick.random", bad == "", bad)
+    print("DONE pick")
+}

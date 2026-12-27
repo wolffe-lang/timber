@@ -1,0 +1,71 @@
+//! pick: which rows of a list are selected, for a program that keeps its rows by number. It is the program's own value: an
+//! event says what the user did, and `apply` does it. A long run of rows is one entry, so all of a million cost nothing.
+
+/// This row and no other.
+pub const ONLY: int = 0
+
+/// This row as well, or no longer.
+pub const TOGGLE: int = 1
+
+/// All from the anchor to this row, and no others.
+pub const RANGE: int = 2
+
+/// All from the anchor to this row as well.
+pub const ADD: int = 3
+
+/// Every row.
+pub const ALL: int = 4
+
+/// No row.
+pub const NONE: int = 5
+
+/// Rows from `first` up to, but not including, `end`.
+pub struct Span {
+    pub first: int,
+    pub end: int,
+}
+
+/// The selected rows, and two that matter for the next key or click.
+pub struct Pick {
+    // The beginning and the end of each run, in order; two runs never touch.
+    ends: List[int],
+    /// Where a range begins, or -1.
+    pub anchor: int,
+    /// The row that the keyboard is at, or -1.
+    pub lead: int,
+}
+
+/// Nothing is selected.
+pub fn none() -> Pick {
+    Pick { ends: List[int](), anchor: -1, lead: -1 }
+}
+
+/// Whether this row is selected.
+pub fn has(p: Pick, row: int) -> bool {
+    false
+}
+
+/// How many rows are selected.
+pub fn count(p: Pick) -> int {
+    -1
+}
+
+/// The selected rows as runs, in order.
+pub fn spans(p: Pick) -> List[Span] {
+    List[Span]()
+}
+
+// Numbers and not a new list: a list made during a turn would go with it.
+fn put(mut p: Pick, ends: List[int]) {
+    (mut p.ends).reset()
+    for n in ends { (mut p.ends).push(n) }
+}
+
+/// Select these rows, or no longer.
+pub fn mark(mut p: Pick, first: int, end: int, chosen: bool) {}
+
+/// Do what the user did, in a list of `rows` rows.
+pub fn apply(mut p: Pick, how: int, row: int, rows: int) {}
+
+/// The list has only so many rows now.
+pub fn cut(mut p: Pick, rows: int) {}
