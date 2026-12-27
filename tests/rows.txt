@@ -244,7 +244,16 @@ window.idle
 window.list.idle
 window.steady
 window.server.gone
+window.server.gone.list
+window.lazy
+window.server.gone.lazy
+window.server.gone.deaf
 window.no.server
+runner.failed
+runner.hung
+runner.raised
+runner.ended
+runner.plants.ended
 contrast.dark.text
 contrast.dark.quiet
 contrast.dark.on_fill

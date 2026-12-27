@@ -19,6 +19,7 @@ The family `window` runs a small program against the display server without a sc
 written here.
 """
 import argparse
+import atexit
 import collections
 import hashlib
 import json
@@ -164,6 +165,50 @@ def until(done, seconds=5, pause=0.02):
     return False
 
 
+STARTED = []
+
+
+def start(args, **more):
+    """Starts a program that may start others. All of them are ended by `finish`, or when this one ends in any other way."""
+    p = subprocess.Popen([str(a) for a in args], start_new_session=True, **more)
+    STARTED.append(p)
+    return p
+
+
+def end_of(p, seconds):
+    """Waits so long for a program's end. Answers the seconds of processor time of its whole life, or None if it goes on."""
+    end = time.monotonic() + seconds
+    while p.returncode is None:
+        pid, status, used = os.wait4(p.pid, os.WNOHANG)
+        if pid:
+            p.returncode = os.waitstatus_to_exitcode(status)
+            return used.ru_utime + used.ru_stime
+        if time.monotonic() > end:
+            return None
+        time.sleep(0.02)
+    return 0.0
+
+
+def finish(p):
+    """Ends the program and whatever it started, also when it is gone itself and has left them behind. Answers its processor
+    time, if it had not ended before."""
+    try:
+        p.kill()
+    except (ProcessLookupError, PermissionError):
+        # Nothing is left of them. A Mac says it is not permitted when only the ended one is there.
+        pass
+    used = end_of(p, 20)
+    STARTED.remove(p)
+    return used
+
+
+def mind_the_end():
+    """Whatever ends this program but SIGKILL, what it started ends too."""
+    atexit.register(lambda: [finish(p) for p in list(STARTED)])
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        pass
+
+
 def resident(pid):
     """A process's memory in KiB, or 0 when it has ended."""
     status = Path(f"/proc/{pid}/status")
@@ -246,8 +291,7 @@ def window(server, wanted, quiet, failures):
         (at / "steps").write_text(steps)
         args = [server, "--scenario", at / "steps", at / "server", "--", program, *more]
         with (at / "said").open("w") as said:
-            host = subprocess.Popen([str(a) for a in args], cwd=at / "home", env=variables(at), stdout=said,
-                                    stderr=subprocess.STDOUT)
+            host = start(args, cwd=at / "home", env=variables(at), stdout=said, stderr=subprocess.STDOUT)
         return host
 
     for row in tomllib.loads((ROOT / "tests/window/rows.toml").read_text())["row"]:
@@ -257,9 +301,8 @@ def window(server, wanted, quiet, failures):
             code = host.wait(timeout=60)
             wrong = "" if code == 0 else f"exit {code} {(at / 'said').read_text()}"
         except subprocess.TimeoutExpired:
-            host.kill()
-            host.wait()
             wrong = "no end after 60 s"
+        finish(host)
         for step in row["steps"].splitlines():
             if step.startswith("save ") and not wrong:
                 name = step[5:]
@@ -273,19 +316,24 @@ def window(server, wanted, quiet, failures):
 
     # Nobody wakes. The program says how often its wait ended: ten quiet seconds may add no more than typing the question
     # itself does, give or take how many messages came together. On Linux, no thread of it may have run at all for as long.
+    asleep = []
     for name, more in (("window.idle", []), ("window.list.idle", ["list"])):
         at = place()
-        host = play(at, "wait windows 1\npoint 20 45\npause 500\ntype w\npause 500\ntype w\npause 10000\ntype w\npause 300\n", *more)
-        until(lambda: len(re.findall(r"^woke ", (at / "said").read_text(), re.M)) == 2, seconds=20)
-        time.sleep(1)
-        pid = int(re.search(r"pid (\d+)", (at / "said").read_text() + "pid 0")[1])
-        before = switches(pid)
-        time.sleep(7)
-        ran = switches(pid) - before
+        steps = "wait windows 1\npoint 20 45\npause 500\ntype w\npause 500\ntype w\npause 10000\ntype w\npause 300\n"
+        asleep.append((name, at, play(at, steps, *more)))
+    text = lambda at: (at / "said").read_text()
+    until(lambda: all(len(re.findall(r"^woke ", text(at), re.M)) == 2 for _, at, _ in asleep), seconds=20)
+    time.sleep(1)
+    pids = [int(re.search(r"pid (\d+)", text(at) + "pid 0")[1]) for _, at, _ in asleep]
+    before = [switches(x) for x in pids]
+    time.sleep(7)
+    ran = [switches(x) - n for x, n in zip(pids, before)]
+    for (name, at, host), times in zip(asleep, ran):
         host.wait(timeout=60)
-        woke = [int(x) for x in re.findall(r"^woke (\d+)$", (at / "said").read_text(), re.M)]
-        fine = host.returncode == 0 and len(woke) == 3 and woke[2] - woke[1] <= woke[1] - woke[0] + 1 and ran == 0
-        say(name, "" if fine else f"woke {woke}, ran {ran} times in 7 s, exit {host.returncode}")
+        finish(host)
+        woke = [int(x) for x in re.findall(r"^woke (\d+)$", text(at), re.M)]
+        fine = host.returncode == 0 and len(woke) == 3 and woke[2] - woke[1] <= woke[1] - woke[0] + 1 and times == 0
+        say(name, "" if fine else f"woke {woke}, ran {times} times in 7 s, exit {host.returncode}")
         shutil.rmtree(at, ignore_errors=True)
 
     # Ten thousand windows leave no more memory in use than ten thousand before them.
@@ -298,31 +346,48 @@ def window(server, wanted, quiet, failures):
         pid = int(re.search(r"pid (\d+)", (at / "said").read_text() + "pid 0")[1])
         sizes.append(resident(pid))
     host.wait(timeout=60)
+    finish(host)
     fine = host.returncode == 0 and 0 < sizes[2] <= sizes[1] + 64
     say("window.steady", "" if fine else f"{sizes} KiB, exit {host.returncode}")
     if not quiet:
         print(f"NOTE after each ten thousand windows: {sizes} KiB")
     shutil.rmtree(at, ignore_errors=True)
 
-    # The server is killed under it.
+    # The server is killed under it. A program that is told so ends within two seconds. One that does not listen may go on, but
+    # not spin; nor may one that was asked for the missing rows of its list and does not say them. A window that rests needs
+    # some 5 ms of processor time in its whole life, and none of these may need more than 200.
+    alone = []
+    for name, words in (("window.server.gone", []), ("window.server.gone.list", ["list"]),
+                        ("window.server.gone.lazy", ["lazy"]), ("window.server.gone.deaf", ["deaf"])):
+        at = place()
+        host = start([server, at / "server"], env=variables(at), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        socket = at / "server" / "display-1"
+        until(socket.exists)
+        with (at / "wrong").open("w") as wrong:
+            guest = start([program, *words], cwd=at / "home", stdout=subprocess.DEVNULL, stderr=wrong,
+                          env={**variables(at), "HORIZON_SOCKET": str(socket)})
+        alone.append((name, at, host, guest))
+    time.sleep(3)
+    for name, at, host, guest in alone:
+        finish(host)
+        # The last one ignores that its server is gone, so it is watched for longer.
+        is_deaf = name.endswith("deaf")
+        used = end_of(guest, 4 if is_deaf else 2)
+        goes_on = used is None
+        total = finish(guest) if goes_on else used
+        if not goes_on:
+            finish(guest)
+        told = (at / "wrong").read_text()
+        rests = "" if total < 0.2 else f"{total:.2f} s of work"
+        if is_deaf:
+            say(name, rests if goes_on else f"exit {guest.returncode}")
+        else:
+            fine = not goes_on and guest.returncode == 1 and told == "the display server is gone\n"
+            say(name, "" if fine else "it goes on" if goes_on else f"exit {guest.returncode} {told}")
+        if name.endswith("lazy"):
+            say("window.lazy", rests)
+        shutil.rmtree(at, ignore_errors=True)
     at = place()
-    host = subprocess.Popen([str(server), str(at / "server")], env=variables(at), stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL)
-    socket = at / "server" / "display-1"
-    until(socket.exists)
-    guest = subprocess.Popen([str(program)], cwd=at / "home", stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                             env={**variables(at), "HORIZON_SOCKET": str(socket)})
-    time.sleep(1)
-    host.send_signal(signal.SIGKILL)
-    host.wait()
-    try:
-        _, err = guest.communicate(timeout=10)
-        fine = guest.returncode == 1 and err == "the display server is gone\n"
-        say("window.server.gone", "" if fine else f"exit {guest.returncode} {err}")
-    except subprocess.TimeoutExpired:
-        guest.kill()
-        guest.wait()
-        say("window.server.gone", "it goes on")
     # Nobody listens any more.
     got = subprocess.run([str(program)], cwd=at / "home", env={**variables(at), "HORIZON_SOCKET": str(at / "nothing")},
                          capture_output=True, text=True, timeout=20)
@@ -356,6 +421,9 @@ def main():
         if family == "contrast":
             got = run([sys.executable, "-I", ROOT / "tools/check-theme"], ROOT)
             judge("contrast", got.stdout, "exit 0", rows[family], failures)
+        elif family == "runner":
+            got = run([sys.executable, "-I", ROOT / "tools/check-runner"], ROOT)
+            judge("runner", got.stdout, "exit 0", rows[family], failures)
         elif family == "window":
             if "native" not in engines or not a.server:
                 print("NOTE window was not run: it needs the native build and --server PATH")
@@ -378,4 +446,5 @@ def main():
 
 
 if __name__ == "__main__":
+    mind_the_end()
     sys.exit(main())

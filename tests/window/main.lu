@@ -13,6 +13,8 @@
 //!
 //! With the argument `poll` it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
 //! shows a thousand different windows in the turn that sent the first picture, when the other buffer is still free.
+//! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
+//! is over.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened.
 
 use std.fs
@@ -89,7 +91,11 @@ fn main() -> int {
     print("pid {os_pid()}")
     let words = env_args()
     let own = words.len > 0 && words[0] == "poll"
-    let listed = words.len > 0 && words[0] == "list"
+    let lazy = words.len > 0 && words[0] == "lazy"
+    let listed = lazy || words.len > 0 && words[0] == "list"
+    let deaf = words.len > 0 && words[0] == "deaf"
+    // Whether a lazy program has described its window since it has a size.
+    var was_lazy = false
     var chosen = pick.none()
     // How many rows the last description had, and the one that went out first.
     var rows: int = 0
@@ -120,6 +126,7 @@ fn main() -> int {
             loop {
                 let e = ui.next(mut u)
                 if e.kind == ui.NOTHING { break }
+                if e.kind == ui.OVER && deaf { break }
                 if e.kind == ui.OVER {
                     var err = fs.stderr()
                     fs.write(mut err, "{e.text}\n") else |_| {}
@@ -172,6 +179,10 @@ fn main() -> int {
                     // The server without a screen asks every 20 ms: 50 in a second. A slow machine makes fewer.
                     ui.title(mut u, if made > 2 && made <= 55 then "paced" else "made {made}")
                 }
+            }
+            if lazy && ui.wants_page(u) {
+                if was_lazy { continue }
+                was_lazy = true
             }
             if going {
                 let sight = ui.visible(u, "/files", 1000)

@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""The runners of rows and of planted faults leave no program behind, however they end.
+
+    python3 -I tools/check-runner
+
+A stand-in for the display server starts a program that goes on for a minute and ignores being asked to end. Then the
+runner's own functions are used and stopped in each way there is, and that program must be gone. One that is not is ended
+here.
+"""
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+GUEST = "import signal, time\nfor n in (signal.SIGTERM, signal.SIGHUP): signal.signal(n, signal.SIG_IGN)\ntime.sleep(60)\n"
+# Starts the program, writes its number, and then fails at once or hangs.
+HOST = f"""
+import pathlib, subprocess, sys, time
+p = subprocess.Popen([sys.executable, "-I", "-c", {GUEST!r}])
+place = pathlib.Path(sys.argv[1])
+(place / "part").write_text(str(p.pid))
+(place / "part").rename(place / "guest")
+if sys.argv[2] == "hang": time.sleep(60)
+sys.exit(1)
+"""
+LOAD = f"""
+import importlib.machinery, importlib.util, pathlib, sys, time
+sys.dont_write_bytecode = True
+def load(name):
+    maker = importlib.machinery.SourceFileLoader(name.replace("-", "_"), {str(ROOT / "tools")!r} + "/" + name)
+    made = importlib.util.module_from_spec(importlib.util.spec_from_loader(maker.name, maker))
+    maker.exec_module(made)
+    return made
+place = pathlib.Path(sys.argv[1])
+"""
+ROWS = LOAD + f"""
+runner = load("check-rows")
+runner.mind_the_end()
+host = runner.start([sys.executable, "-I", "-c", {HOST!r}, place, sys.argv[2]])
+while not (place / "guest").exists(): time.sleep(0.02)
+"""
+CASES = {
+    # The server failed by itself and left the program behind.
+    "runner.failed": ("fail", ROWS + "host.wait()\nrunner.finish(host)\n", False),
+    # A row that took too long.
+    "runner.hung": ("hang", ROWS + "runner.finish(host)\n", False),
+    "runner.raised": ("hang", ROWS + "raise RuntimeError\n", False),
+    "runner.ended": ("hang", ROWS + "(place / 'ready').touch()\ntime.sleep(60)\n", True),
+}
+# In place of the runner of rows: says when it is told to end.
+TELLS = """
+import pathlib, signal, sys, time
+place = pathlib.Path(sys.argv[1])
+def end(n, _):
+    (place / "told").touch()
+    sys.exit(1)
+signal.signal(signal.SIGTERM, end)
+(place / "ready").touch()
+time.sleep(60)
+"""
+PLANTS = LOAD + f"""
+runner = load("check-plants")
+runner.mind_the_end()
+runner.follow([sys.executable, "-I", "-c", {TELLS!r}, place])
+"""
+
+
+def soon(done, seconds=10):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if done():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def lives(pid):
+    """Whether a process runs. One that has ended, and that nobody has asked about yet, does not."""
+    if Path("/proc/self/stat").exists():
+        stat = Path(f"/proc/{pid}/stat")
+        return stat.exists() and stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return state != "" and state[0] != "Z"
+
+
+def run(code, d, *more, is_told):
+    p = subprocess.Popen([sys.executable, "-I", "-c", code, d, *more], stderr=subprocess.DEVNULL)
+    if is_told and soon((Path(d) / "ready").exists):
+        p.send_signal(signal.SIGTERM)
+    try:
+        p.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+
+
+def say(name, wrong):
+    print(f"FAIL {name} (got {wrong})" if wrong else f"PASS {name}")
+
+
+def main():
+    for name, (how, code, is_told) in CASES.items():
+        with tempfile.TemporaryDirectory() as d:
+            run(code, d, how, is_told=is_told)
+            if not (Path(d) / "guest").exists():
+                say(name, "nothing was started")
+                continue
+            pid = int((Path(d) / "guest").read_text())
+            gone = soon(lambda: not lives(pid), 3)
+            if not gone:
+                os.kill(pid, signal.SIGKILL)
+            say(name, "" if gone else "the program goes on")
+    with tempfile.TemporaryDirectory() as d:
+        run(PLANTS, d, is_told=True)
+        say("runner.plants.ended", "" if (Path(d) / "told").exists() else "the runner of rows was not told")
+    print("DONE runner")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
