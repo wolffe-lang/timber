@@ -263,6 +263,15 @@ fn ring_in(mut p: Picture, o: lay.Place, s: Style) {
     add(mut p, take m)
 }
 
+// The place of a list without its scroll bar, if it has one.
+fn beside_bar(v: page.Page, places: List[lay.Place], list: int) -> lay.Place {
+    var out = copy places[list]
+    for i in list + 1..v.nodes.len {
+        if v.nodes[i].up == list && v.nodes[i].kind == page.BAR { out.at.w -= places[i].at.w }
+    }
+    out
+}
+
 fn of_item(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {
     let list = v.nodes[i].up
     let live = is_live(v, list, touch)
@@ -347,7 +356,9 @@ pub fn build(
             }
             // No row can show that the keyboard is here.
             let empty = kind == page.LIST && (v.nodes[i].count == 0 || v.nodes[i].lead < 0)
-            if empty && touch.ringed && is_live(v, i, touch) { ring_in(mut p, places[i], s) }
+            if empty && touch.ringed && is_live(v, i, touch) {
+                ring_in(mut p, beside_bar(v, places, i), s)
+            }
         } else if kind == page.ITEM {
             of_item(mut p, v, i, places[i], s, touch)
         } else if kind == page.BAR {

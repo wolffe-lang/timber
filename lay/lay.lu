@@ -252,6 +252,15 @@ fn across(mut d: Side, k: Kin, i: int, inner: int) {
     }
 }
 
+// The rows of a list end where its scroll bar begins, so that it lies on none of them.
+fn make_room(mut w: Side, v: page.Page, k: Kin, list: int, strip: int) {
+    var at = k.first[list]
+    while at >= 0 {
+        if v.nodes[at].kind == page.ITEM { w.out[at] = larger(w.out[at] - strip, 0) }
+        at = k.next[at]
+    }
+}
+
 /// The size of a style of text, in pixels.
 pub fn style_px(t: theme.Theme, s: Scale, style: int) -> int {
     px(s, theme.measure(t, if style == page.SMALL then theme.SMALL else theme.BODY))
@@ -347,48 +356,63 @@ pub fn arrange(
             own_width(v.nodes[i], s, t, f)
         }
     }
-    // How wide they are, from the outside in.
-    w.out[0] = wide
-    for i in 0..n {
-        let kind = v.nodes[i].kind
-        if !holds(kind) { continue }
-        let inner = w.out[i] - 2 * px(s, v.nodes[i].pad)
-        if beside(kind) {
-            along(mut w, k, i, least, px(s, v.nodes[i].gap), inner)
-        } else {
-            across(mut w, k, i, inner)
+    // The room for a scroll bar at the right of each list, once it is known which can be scrolled: that takes its height. The
+    // rows have no say in the size of their list, so the second time is the last.
+    var strip = List[int]()
+    for i in 0..n { (mut strip).push(0) }
+    for turn in 0..2 {
+        // How wide they are, from the outside in.
+        w.out[0] = wide
+        for i in 0..n {
+            let kind = v.nodes[i].kind
+            if !holds(kind) { continue }
+            let inner = w.out[i] - 2 * px(s, v.nodes[i].pad)
+            if beside(kind) {
+                along(mut w, k, i, least, px(s, v.nodes[i].gap), inner)
+            } else {
+                across(mut w, k, i, inner)
+                if strip[i] > 0 { make_room(mut w, v, k, i, strip[i]) }
+            }
         }
-    }
-    // The same for heights, now that it is known where lines break.
-    for back in 0..n {
-        let i = n - 1 - back
-        let kind = v.nodes[i].kind
-        h.natural[i] = if kind == page.LIST {
-            v.nodes[i].count * row_px(s, v.nodes[i].points)
-        } else if holds(kind) {
-            gathered(
-                h,
-                k,
-                i,
-                kind == page.COLUMN,
-                least,
-                px(s, v.nodes[i].gap),
-                px(s, v.nodes[i].pad),
-            )
-        } else {
-            own_height(v.nodes[i], w.out[i], s, t, f)
+        // The same for heights, now that it is known where lines break.
+        for back in 0..n {
+            let i = n - 1 - back
+            let kind = v.nodes[i].kind
+            h.natural[i] = if kind == page.LIST {
+                v.nodes[i].count * row_px(s, v.nodes[i].points)
+            } else if holds(kind) {
+                gathered(
+                    h,
+                    k,
+                    i,
+                    kind == page.COLUMN,
+                    least,
+                    px(s, v.nodes[i].gap),
+                    px(s, v.nodes[i].pad),
+                )
+            } else {
+                own_height(v.nodes[i], w.out[i], s, t, f)
+            }
         }
-    }
-    h.out[0] = high
-    for i in 0..n {
-        let kind = v.nodes[i].kind
-        if !holds(kind) { continue }
-        let inner = h.out[i] - 2 * px(s, v.nodes[i].pad)
-        if kind == page.COLUMN {
-            along(mut h, k, i, least, px(s, v.nodes[i].gap), inner)
-        } else {
-            across(mut h, k, i, inner)
+        h.out[0] = high
+        for i in 0..n {
+            let kind = v.nodes[i].kind
+            if !holds(kind) { continue }
+            let inner = h.out[i] - 2 * px(s, v.nodes[i].pad)
+            if kind == page.COLUMN {
+                along(mut h, k, i, least, px(s, v.nodes[i].gap), inner)
+            } else {
+                across(mut h, k, i, inner)
+            }
         }
+        var again = false
+        for i in 0..n {
+            if v.nodes[i].kind != page.LIST || turn > 0 { continue }
+            if furthest(v.nodes[i].count, row_px(s, v.nodes[i].points), h.out[i]) == 0 { continue }
+            strip[i] = px(s, theme.measure(t, theme.BAR))
+            again = true
+        }
+        if !again { break }
     }
     places(v, k, w, h, s)
 }
