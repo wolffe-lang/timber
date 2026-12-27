@@ -707,3 +707,91 @@ file = "icons/set/names.txt"
 edits = [["gear outline\n", "gear both\n"]]
 families = ["icons"]
 red = ["icons.set.files"]
+
+[[plant]]
+name = "stop between a letter and its accent"
+file = "letters/letters.lu"
+within = "pub fn after("
+edits = [["cluster(b, at, b.len).end", "cluster(b, at, at + 1).end"]]
+families = ["edit"]
+red = ["edit.left", "edit.right", "edit.back", "edit.delete", "edit.joins", "edit.model"]
+
+[[plant]]
+name = "take all but a space for a part of a word"
+file = "edit/edit.lu"
+within = "fn in_word("
+edits = [["c >= 128 ||", "c != 32 ||"]]
+families = ["edit"]
+red = ["edit.words.left", "edit.words.right", "edit.back", "edit.model"]
+
+[[plant]]
+name = "undo one letter at a time"
+file = "edit/edit.lu"
+within = "fn change("
+edits = [["let joins = typed &&", "let joins = false && typed &&"]]
+families = ["edit"]
+red = ["edit.undo", "edit.undo.then.type", "edit.model"]
+
+[[plant]]
+name = "forget the selection that a change replaced"
+file = "edit/edit.lu"
+within = "fn undo("
+edits = [["e.anchor = e.steps[s + 4]", "e.anchor = e.caret"]]
+families = ["edit"]
+red = ["edit.undo.selection"]
+
+[[plant]]
+name = "take in control characters"
+file = "edit/edit.lu"
+within = "fn clean("
+edits = [["c >= 32 && c != 127", "c < 1000"]]
+families = ["edit"]
+red = ["edit.paste"]
+
+[[plant]]
+name = "make two spaces of one line break"
+file = "edit/edit.lu"
+within = "fn clean("
+edits = [["c == 10 && last != 13", "c == 10"]]
+families = ["edit"]
+red = ["edit.paste"]
+
+[[plant]]
+name = "move from the caret and not from the end of the selection"
+file = "edit/edit.lu"
+within = "pub fn apply("
+edits = [["if a != b && !extends then a else before(e, c)", "before(e, c)"]]
+families = ["edit"]
+red = ["edit.leave.selection"]
+
+[[plant]]
+name = "let Backspace take nothing without a selection"
+file = "edit/edit.lu"
+within = "pub fn apply("
+edits = [["if how == BACK { first = before(e, c) }\n", ""]]
+families = ["edit"]
+red = ["edit.back", "edit.model"]
+
+[[plant]]
+name = "join letters typed at different places to one change"
+file = "edit/edit.lu"
+within = "pub fn apply("
+edits = [["    e.types = false\n    if how == ALL {", "    if how == ALL {"]]
+families = ["edit"]
+red = ["edit.undo", "edit.model"]
+
+[[plant]]
+name = "leave the caret inside of a character"
+file = "edit/edit.lu"
+within = "fn change("
+edits = [["e.caret = settle(e, at + new.len)", "e.caret = at + new.len"]]
+families = ["edit"]
+red = ["edit.joins"]
+
+[[plant]]
+name = "keep the letters of a change that was undone and replaced"
+file = "edit/edit.lu"
+within = "fn change("
+edits = [["while e.log.len > keep { let _b = (mut e.log).pop() }\n", ""]]
+families = ["edit"]
+red = ["edit.undo.then.type", "edit.model"]
