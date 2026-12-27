@@ -51,6 +51,7 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 | `draw/` | from marks to pixels, through pigment |
 | `hands/` | what the pointer and the keyboard do to controls, and how far each list is scrolled |
 | `pick/` | which rows of a list are selected, for the program to keep |
+| `edit/` | the text of a field, its caret and what can be undone, for the program to keep |
 | `ui/` | the window: what the display server says, two shared pictures, and when one is sent |
 | `unicode/` | character tables, copied from [yew](https://github.com/wolffe-lang/yew) |
 | `horizon/` | the generated client of the display protocol and its socket, copied |
