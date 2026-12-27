@@ -190,10 +190,12 @@ contrast.dark.quiet
 contrast.dark.on_fill
 contrast.dark.danger
 contrast.dark.ring
+contrast.dark.edges
 contrast.dark.apart
 contrast.light.text
 contrast.light.quiet
 contrast.light.on_fill
 contrast.light.danger
 contrast.light.ring
+contrast.light.edges
 contrast.light.apart

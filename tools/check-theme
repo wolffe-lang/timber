@@ -4,7 +4,7 @@
     python3 -I tools/check-theme [FILE]
 
 The contrast is the ratio of the Web Content Accessibility Guidelines 2.2, section 1.4.3: at least 4.5 for text of this
-size, and at least 3 for the ring around what has the keyboard (1.4.11). `off`, for what is disabled, is exempt there too.
+size, and at least 3 for the ring around what has the keyboard and for the edges of a window's buttons (1.4.11). `off`, for what is disabled, is exempt there too.
 """
 import sys
 from pathlib import Path
@@ -17,6 +17,8 @@ TEXT = {
     "danger": ["sheet", "menu"],
 }
 RING = {"ring": ["strip", "sheet", "menu"]}
+# The edges of a window's three buttons on its title strip: a yellow that looks yellow is too light by itself there.
+EDGES = ("close_edge", "away_edge", "grow_edge")
 # What is drawn on what. A menu and the sheet under it are not here: a menu is a window of its own, with a shadow.
 ON = {
     "sheet": ["strip"],
@@ -58,6 +60,10 @@ def main():
                 ok = worst >= least
                 bad += not ok
                 print(f"{'PASS' if ok else 'FAIL'} contrast.{mode}.{ink}" + ("" if ok else f" (got {worst:.2f} on {on})"))
+        faint = [f"{n} {contrast(c[n], c['strip']):.2f}" if n in c else f"no {n}" for n in EDGES
+                 if n not in c or contrast(c[n], c["strip"]) < 3]
+        bad += bool(faint)
+        print(f"{'FAIL' if faint else 'PASS'} contrast.{mode}.edges" + (f" (got {', '.join(faint)})" if faint else ""))
         same = [f"{on} on {under}" for on, grounds in ON.items() for under in grounds if c[on].lower() == c[under].lower()]
         bad += bool(same)
         print(f"{'FAIL' if same else 'PASS'} contrast.{mode}.apart" + (f" (got {', '.join(same)})" if same else ""))
