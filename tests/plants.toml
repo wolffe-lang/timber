@@ -221,7 +221,7 @@ red = ["window.alike", "window.different", "window.idle", "window.newest", "wind
 name = "wake once a second to see whether something happened"
 file = "ui/ui.lu"
 within = "pub fn wait("
-edits = [["os_wait_ready(over, 0, -1)", "os_wait_ready(over, 0, 1000)"]]
+edits = [["let rest = if u.hurries then 0 else -1", "let rest = if u.hurries then 0 else 1000"]]
 families = ["window"]
 red = ["window.idle", "window.list.idle"]
 
@@ -383,14 +383,6 @@ families = ["scenes"]
 red = ["scenes.list-dark-1", "scenes.list-dark-2", "scenes.list-light-1", "scenes.list-light-2", "scenes.list-idle-dark-1", "scenes.list-idle-dark-2", "scenes.list-idle-light-1", "scenes.list-idle-light-2", "scenes.list-fits-dark-1", "scenes.list-fits-dark-2", "scenes.list-fits-light-1", "scenes.list-fits-light-2"]
 
 [[plant]]
-name = "never sleep once rows of a list were missing"
-file = "ui/ui.lu"
-within = "pub fn show("
-edits = [["    u.lacks = false\n", ""]]
-families = ["window"]
-red = ["window.list.idle", "window.list", "window.list.first", "window.list.twice"]
-
-[[plant]]
 name = "let the scroll bar lie on the selected rows"
 file = "lay/lay.lu"
 within = "fn make_room("
@@ -413,3 +405,48 @@ within = "pub fn build("
 edits = [["ring_in(mut p, beside_bar(v, places, i), s)", "ring_in(mut p, places[i], s)"]]
 families = ["list"]
 red = ["list.edge"]
+
+[[plant]]
+name = "never sleep once rows of a list were missing"
+file = "ui/ui.lu"
+within = "pub fn wait("
+edits = [["    u.hurries = false\n", ""]]
+families = ["window"]
+red = ["window.lazy"]
+
+[[plant]]
+name = "do not look at the server while rows of a list are missing"
+file = "ui/ui.lu"
+within = "pub fn wait("
+edits = [["    let rest = if u.hurries then 0 else -1\n", "    if u.hurries then return\n    let rest: int = -1\n"]]
+families = ["window"]
+red = ["window.lazy", "window.server.gone.lazy"]
+
+[[plant]]
+name = "never rest once the window is over"
+file = "ui/ui.lu"
+within = "pub fn wait("
+edits = [["if u.is_told {", "if false {"]]
+families = ["window"]
+red = ["window.server.gone.deaf"]
+
+[[plant]]
+name = "end the display server and not what it started"
+file = "tools/check-rows"
+edits = [["os.killpg(p.pid, signal.SIGKILL)", "p.kill()"]]
+families = ["runner"]
+red = ["runner.failed", "runner.hung", "runner.raised", "runner.ended"]
+
+[[plant]]
+name = "leave everything behind when the runner itself is ended"
+file = "tools/check-rows"
+edits = [["signal.signal(number, lambda n, _: sys.exit(128 + n))", "pass"]]
+families = ["runner"]
+red = ["runner.ended"]
+
+[[plant]]
+name = "do not tell the runner of rows to end"
+file = "tools/check-plants"
+edits = [["        p.terminate()\n", "        p.kill()\n"]]
+families = ["runner"]
+red = ["runner.plants.ended"]
