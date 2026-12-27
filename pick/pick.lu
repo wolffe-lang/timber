@@ -42,17 +42,28 @@ pub fn none() -> Pick {
 
 /// Whether this row is selected.
 pub fn has(p: Pick, row: int) -> bool {
-    false
+    // How many ends are at or before the row: within a run it is an odd number.
+    var low: int = 0
+    var high = p.ends.len
+    while low < high {
+        let mid = (low + high) / 2
+        if p.ends[mid] <= row { low = mid + 1 } else { high = mid }
+    }
+    low % 2 == 1
 }
 
 /// How many rows are selected.
 pub fn count(p: Pick) -> int {
-    -1
+    var n: int = 0
+    for i in 0..p.ends.len / 2 { n += p.ends[2 * i + 1] - p.ends[2 * i] }
+    n
 }
 
 /// The selected rows as runs, in order.
 pub fn spans(p: Pick) -> List[Span] {
-    List[Span]()
+    var out = List[Span]()
+    for i in 0..p.ends.len / 2 { (mut out).push(Span { first: p.ends[2 * i], end: p.ends[2 * i + 1] }) }
+    out
 }
 
 // Numbers and not a new list: a list made during a turn would go with it.
@@ -62,10 +73,79 @@ fn put(mut p: Pick, ends: List[int]) {
 }
 
 /// Select these rows, or no longer.
-pub fn mark(mut p: Pick, first: int, end: int, chosen: bool) {}
+pub fn mark(mut p: Pick, first: int, end: int, chosen: bool) {
+    if first >= end then return
+    var out = List[int]()
+    var from = first
+    var to = end
+    var placed = !chosen
+    for i in 0..p.ends.len / 2 {
+        let a = p.ends[2 * i]
+        let b = p.ends[2 * i + 1]
+        if chosen && a <= to && b >= from {
+            // They touch, so they are one run.
+            if a < from { from = a }
+            if b > to { to = b }
+            continue
+        }
+        if !placed && a > to {
+            (mut out).push(from)
+            (mut out).push(to)
+            placed = true
+        }
+        if chosen || b <= first || a >= end {
+            (mut out).push(a)
+            (mut out).push(b)
+            continue
+        }
+        if a < first {
+            (mut out).push(a)
+            (mut out).push(first)
+        }
+        if b > end {
+            (mut out).push(end)
+            (mut out).push(b)
+        }
+    }
+    if !placed {
+        (mut out).push(from)
+        (mut out).push(to)
+    }
+    put(mut p, out)
+}
 
 /// Do what the user did, in a list of `rows` rows.
-pub fn apply(mut p: Pick, how: int, row: int, rows: int) {}
+pub fn apply(mut p: Pick, how: int, row: int, rows: int) {
+    if how == ALL {
+        (mut p.ends).reset()
+        mark(mut p, 0, rows, true)
+        return
+    }
+    if how == NONE {
+        (mut p.ends).reset()
+        return
+    }
+    if row < 0 || row >= rows then return
+    if how == RANGE || how == ADD {
+        if p.anchor < 0 { p.anchor = row }
+        if how == RANGE { (mut p.ends).reset() }
+        let first = if p.anchor < row then p.anchor else row
+        let last = if p.anchor < row then row else p.anchor
+        mark(mut p, first, last + 1, true)
+        p.lead = row
+        return
+    }
+    let chosen = how == ONLY || !has(p, row)
+    if how == ONLY { (mut p.ends).reset() }
+    mark(mut p, row, row + 1, chosen)
+    p.anchor = row
+    p.lead = row
+}
 
 /// The list has only so many rows now.
-pub fn cut(mut p: Pick, rows: int) {}
+pub fn cut(mut p: Pick, rows: int) {
+    let last = if p.ends.len == 0 then 0 else p.ends[p.ends.len - 1]
+    mark(mut p, rows, last, false)
+    if p.anchor >= rows { p.anchor = rows - 1 }
+    if p.lead >= rows { p.lead = rows - 1 }
+}
