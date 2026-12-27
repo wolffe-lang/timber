@@ -686,3 +686,24 @@ file = "tools/check-plants"
 edits = [["if n % parts == part - 1]", "if n % (parts + 1) in (part - 1, part)]"]]
 families = ["runner"]
 red = ["runner.parts"]
+
+[[plant]]
+name = "leave an icon out of the list"
+file = "icons/set/names.txt"
+edits = [["chevron.down outline\n", ""]]
+families = ["icons"]
+red = ["icons.set.files"]
+
+[[plant]]
+name = "list an icon that is not there"
+file = "icons/set/names.txt"
+edits = [["close outline\n", "close outline\ncloset outline\n"]]
+families = ["icons"]
+red = ["icons.set.files", "icons.set.find"]
+
+[[plant]]
+name = "say that an outline has a filled picture too"
+file = "icons/set/names.txt"
+edits = [["gear outline\n", "gear both\n"]]
+families = ["icons"]
+red = ["icons.set.files"]
