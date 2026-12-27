@@ -1,0 +1,69 @@
+# timber
+
+The toolkit of aurora, a desktop for [PAX](https://github.com/wolffe-lang/pax), written in
+[wolf](https://github.com/wolffe-lang/wolf-lang). A program says what is in its window, and timber lays it out, draws it in
+the one theme that every program shares, and draws again only what changed.
+
+**Status: early.** Nothing opens a window yet. What works, without a display: the theme file, finding icons by name, saying
+what is in a window, laying it out at any scale, and drawing boxes, texts, buttons and plain shapes in place of icons.
+Names will change, so do not depend on it yet.
+
+```wolf
+var v = page.page(theme.STRIP)
+page.row(mut v, "buttons", page.box(page.FILL, page.NATURAL))
+page.space(mut v, page.FILL)
+page.button(mut v, "cancel", "Cancel", true, false)
+page.button(mut v, "save", "Save", true, true)
+page.end(mut v)
+```
+
+## How it works
+
+1. After its data changed, a program describes its whole window again, as plain values. There are no callbacks.
+2. The description is laid out and becomes a flat list of marks: this rectangle, this colour; this text, here.
+3. The marks are compared with those of the picture on the screen. Where they differ, the window is drawn again. If they do
+   not differ, nothing is drawn and nothing is sent.
+
+What is compared is exactly what is drawn, since the painter is given nothing but the marks.
+
+## What it promises
+
+- **One theme file**, with the colours for dark and for light, read by one parser. A mistake in it refuses the whole file and
+  says where. No other module may name a colour.
+- **Text that can be read.** In the default theme every text has a contrast of at least 4.5 on every ground it stands on.
+- **The same description at every scale.** Lengths are in points and are turned into pixels once.
+- **Every control has a name and a key.** A description without them is refused.
+- **Tests first.** A row is committed failing before the code that turns it green, and planted faults show that the rows can
+  fail.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `theme/` | the theme file, its parser, and the names of colours and measures |
+| `icons/` | from an icon's name to its file |
+| `page/` | what a program says about its window |
+| `letters/` | widths, cutting, lines and the letters: for now the 8x16 font of [pigment](https://github.com/wolffe-lang/pigment) |
+| `lay/` | from the description to places in pixels |
+| `marks/` | from places to marks, and what differs between two lists of them |
+| `draw/` | from marks to pixels, through pigment |
+| `unicode/` | character tables, copied from [yew](https://github.com/wolffe-lang/yew) |
+
+## Working on it
+
+```sh
+python3 -I tools/fetch-toolchain     # the pinned wolf and lupin, into .wolf-bin/
+python3 -I tools/fetch-pigment       # the library that draws, at the commit in pins/pigment
+python3 -I tools/check-source        # licences, copied files, which module may use which, formatting
+python3 -I tools/check-rows          # every row, on every engine that can run it
+python3 -I tools/check-plants        # each planted fault turns exactly its own rows red
+python3 -I tools/draw-goldens --look DIR    # the expected pictures, enlarged, to look at
+```
+
+Python 3.11 or later. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, among them which sources may be read.
+
+## Licence
+
+GPL-3.0-or-later, with the wolf Training Data Permission
+([LICENSE](LICENSE), [LICENSE-TRAINING-DATA](LICENSE-TRAINING-DATA)). [notices/](notices/README.md) lists what others made, and
+the notices that must travel with timber.

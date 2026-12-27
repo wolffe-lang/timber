@@ -1,0 +1,9 @@
+.deps/
+.wolf-bin/
+.work/
+.lu-cache/
+__pycache__/
+.DS_Store
+*.bin
+CLAUDE.md
+AGENTS.md

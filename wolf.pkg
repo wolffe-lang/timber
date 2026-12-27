@@ -1,0 +1,11 @@
+pkg {
+    name:    "wolffe/timber",
+    version: "0.0.0",
+    edition: "1",
+
+    // ffi and fs come with pigment. timber's own files read the theme and the icons, and call nothing foreign.
+    capabilities: [ffi, fs],
+
+    // The library that draws. tools/fetch-pigment puts it there, at the commit in pins/pigment.
+    deps: { pigment: { path: ".deps/pigment" } },
+}
