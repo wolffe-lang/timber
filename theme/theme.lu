@@ -4,6 +4,7 @@
 //! in force stays. This module needs nothing but pigment's reading of `#rrggbb`, so that the display server can use it too.
 
 use pigment
+use std.fs
 
 // The largest length the display protocol has.
 const LARGEST: int = 16384
@@ -61,7 +62,9 @@ fn blank() -> Theme {
 
 /// The default theme.
 pub fn usual() -> Theme {
-    blank()
+    var t = blank()
+    let _none = take_in(mut t, builtin())
+    t
 }
 
 /// Whether nothing is missing. For rows.
@@ -73,7 +76,16 @@ pub fn is_whole(t: Theme) -> bool {
 
 /// Read a theme from the text of its file.
 pub fn read(text: str) -> Reading {
-    Reading { theme: usual(), taken: false, line: 0, why: "", unknown: List[str]() }
+    var t = usual()
+    let f = take_in(mut t, text)
+    let taken = f.why == ""
+    Reading {
+        theme: if taken then t else usual(),
+        taken: taken,
+        line: f.line,
+        why: f.why,
+        unknown: f.unknown,
+    }
 }
 
 fn refused(why: str) -> Reading {
@@ -82,7 +94,18 @@ fn refused(why: str) -> Reading {
 
 /// Read a theme file.
 pub fn load(path: str) -> Reading {
-    read("")
+    if !fs.exists(path) then return refused("there is no such file")
+    if !fs.is_file(path) then return refused("it is not an ordinary file")
+    let text = fs.read_text(path) else |e| {
+        let why = match e {
+            not_found => "there is no such file",
+            denied => "it may not be read",
+            io => "the system could not read it",
+            utf8 => "it is not UTF-8",
+        }
+        return refused(why)
+    }
+    read(text)
 }
 
 fn place(names: List[str], name: str) -> int {
