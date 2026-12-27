@@ -132,7 +132,17 @@ pub fn width(f: Face, s: str, _size: int) -> int {
 
 /// Which place between two characters is the nearest to `x` pixels from the beginning of a text, in bytes.
 pub fn nearest(f: Face, s: str, _size: int, x: int) -> int {
-    0
+    let b = s.bytes()
+    var at: int = 0
+    var left: int = 0
+    while at < b.len {
+        let c = cluster(b, at, b.len)
+        let wide = c.cells * cell(f)
+        if x < left + (wide + 1) / 2 then return at
+        left += wide
+        at = c.end
+    }
+    b.len
 }
 
 /// How wide the widest line of a text is that is broken only where it says so.

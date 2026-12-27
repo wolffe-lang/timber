@@ -447,7 +447,14 @@ fn shifted(how: int, room: int, length: int) -> int {
 
 // The text of a field moves as little as brings its caret into sight, and never leaves room at its end that it could fill.
 fn field_shift(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face) -> int {
-    0
+    let size = style_px(t, s, page.BODY)
+    let room = larger(0, wide - 2 * px(s, FIELD_ROOM))
+    let caret = letters.width(f, n.value[0..n.caret], size)
+    let most = larger(0, letters.width(f, n.value, size) + hair(s) - room)
+    var shift = smaller(n.shift, most)
+    if caret + hair(s) - shift > room { shift = caret + hair(s) - room }
+    if caret < shift { shift = caret }
+    shift
 }
 
 fn places(
