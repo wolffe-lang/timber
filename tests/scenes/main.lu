@@ -195,6 +195,37 @@ fn hex(word: int) -> str {
     s
 }
 
+fn fields() -> Scene {
+    var v = page.page(theme.SHEET)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 8
+    b.gap = 8
+    page.column(mut v, "all", b)
+    page.field(mut v, "one", "One", "photo.jpeg", 5, 0, "", page.FILL)
+    page.field(mut v, "two", "Two", "photo.jpeg", 5, 0, "", page.FILL)
+    page.field(mut v, "three", "Three", "", 0, 0, "Name", page.FILL)
+    page.end(mut v)
+    var touch = marks.untouched()
+    touch.focused = "/all/one"
+    Scene { v: v, wide: 240, high: 116, touch: touch }
+}
+
+fn field_in_row() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.list(mut v, "files", "Files", 2, 1, 28, page.box(page.FILL, page.FILL))
+    page.item(mut v, 0, false, 8)
+    page.text(mut v, "name", "a.txt", page.look(theme.TEXT))
+    page.end(mut v)
+    page.item(mut v, 1, true, 8)
+    page.field(mut v, "name", "New name", "abcdefghijklmnopqrst", 20, 20, "", 96)
+    page.text(mut v, "size", "9 KB", page.look(theme.QUIET))
+    page.end(mut v)
+    page.end(mut v)
+    var touch = marks.untouched()
+    touch.focused = "/files/1/name"
+    Scene { v: v, wide: 160, high: 56, touch: touch }
+}
+
 fn show(name: str, scene: Scene, dark: bool, scale: int) -> !int {
     var c = copy scene
     let bad = page.finish(mut c.v)
@@ -255,6 +286,8 @@ fn main() -> !int {
             let _j = show("list-fits", list(4, true, true), dark, scale)?
             let _k = show("heads", heads(true), dark, scale)?
             let _l = show("heads-end", heads(false), dark, scale)?
+            let _m = show("field", fields(), dark, scale)?
+            let _n = show("field-row", field_in_row(), dark, scale)?
         }
     }
     print("DONE scenes")

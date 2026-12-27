@@ -23,6 +23,8 @@
 //! changes nothing it does not describe its window at all. The key `n` says how often it did since `s`, "few" up to four, and
 //! which row is the current one.
 //! With `table` its list has headings, and it says which was pressed and how wide a column is to be.
+//! With `field` it has one field, and says what is in it after Enter and after Escape. With `field doze` it sleeps after the
+//! first change, so that what is typed meanwhile comes all at once.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
 //! is over.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
@@ -31,6 +33,7 @@
 use std.fs
 use std.poll
 use std.time
+use timber.edit
 use timber.page
 use timber.pick
 use timber.theme
@@ -104,6 +107,16 @@ fn describe_table(size: int) -> page.Page {
     v
 }
 
+fn describe_field(e: edit.Edit) -> page.Page {
+    var v = page.page(theme.SHEET)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 8
+    page.column(mut v, "all", b)
+    page.field(mut v, "name", "New name", edit.text(e), e.caret, e.anchor, "Name", 96)
+    page.end(mut v)
+    v
+}
+
 // Rows with names, for a program that changes them.
 fn describe_names(names: List[str], chosen: pick.Pick) -> page.Page {
     var v = page.page(theme.SHEET)
@@ -166,7 +179,7 @@ fn main() -> int {
     let own = words.len > 0 && words[words.len - 1] == "poll"
     let lazy = words.len > 0 && words[0] == "lazy"
     let listed = lazy || words.len > 0 && words[0] == "list"
-    var dozes = listed && words.len > 1 && words[1] == "doze"
+    var dozes = words.len > 1 && words[1] == "doze"
     let deaf = words.len > 0 && words[0] == "deaf"
     // Whether a lazy program has described its window since it has a size.
     var was_lazy = false
@@ -178,6 +191,8 @@ fn main() -> int {
     // How often the window was described, also when the program went to sleep last.
     var described: int = 0
     var at_sleep: int = 0
+    let fielded = words.len > 0 && words[0] == "field"
+    var name = edit.edit("name")
     let tabled = words.len > 0 && words[0] == "table"
     var size: int = 64
     let paned = words.len > 0 && words[0] == "panes"
@@ -270,6 +285,17 @@ fn main() -> int {
                     }
                 } else if e.kind == ui.OPENED {
                     ui.title(mut u, "opened {e.index}")
+                } else if e.kind == ui.EDITED {
+                    let _changed = edit.apply(mut name, e.how, e.extends, e.text, e.at)
+                    if dozes {
+                        dozes = false
+                        time.sleep(time.millis(400))
+                    }
+                } else if e.kind == ui.SUBMITTED {
+                    ui.title(mut u, "named {edit.text(name)} at {e.path}")
+                } else if e.kind == ui.CANCELLED {
+                    edit.give_up(mut name)
+                    ui.title(mut u, "still {edit.text(name)}")
                 } else if e.kind == ui.SORTED {
                     ui.title(mut u, "sorted {e.path} {e.index}")
                 } else if e.kind == ui.WIDENED {
@@ -332,6 +358,8 @@ fn main() -> int {
                     describe_names(names, chosen)
                 } else if paned {
                     describe_panes()
+                } else if fielded {
+                    describe_field(name)
                 } else if tabled {
                     describe_table(size)
                 } else if listed {

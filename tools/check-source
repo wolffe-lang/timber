@@ -35,8 +35,8 @@ USES = {
     "lay": {"pigment", "timber.letters", "timber.theme", "timber.page"},
     "marks": {"pigment", "timber.icons", "timber.lay", "timber.letters", "timber.theme", "timber.page"},
     "draw": {"pigment", "timber.letters", "timber.marks"},
-    "hands": {"pigment", "timber.lay", "timber.marks", "timber.page", "timber.pick", "timber.theme"},
-    "ui": {"pigment", "std.poll", "std.time", "timber.draw", "timber.hands", "timber.horizon", "timber.icons", "timber.lay",
+    "hands": {"pigment", "timber.edit", "timber.lay", "timber.marks", "timber.page", "timber.pick", "timber.theme"},
+    "ui": {"pigment", "std.poll", "std.time", "timber.draw", "timber.edit", "timber.hands", "timber.horizon", "timber.icons", "timber.lay",
            "timber.letters", "timber.marks", "timber.page", "timber.theme"},
 }
 COPIED = ("unicode", "horizon")

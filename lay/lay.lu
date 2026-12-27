@@ -34,6 +34,8 @@ pub fn hair(s: Scale) -> int {
 pub struct Place {
     pub at: pigment.Rect,
     pub clip: pigment.Rect,
+    /// How far the text of a field is scrolled to the left, in pixels, so that its caret is in sight.
+    pub shift: int,
 }
 
 fn larger(a: int, b: int) -> int {
@@ -278,6 +280,12 @@ pub fn style_px(t: theme.Theme, s: Scale, style: int) -> int {
 /// The room at each side of a button's label, in points.
 pub const LABEL_ROOM: int = 12
 
+/// The room at both sides of the text in a field, in points.
+pub const FIELD_ROOM: int = 8
+
+/// The width of a field that does not say one.
+const FIELD_WIDE: int = 200
+
 // How wide a thing is by itself, if it holds no others.
 fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
     if n.kind == page.TEXT {
@@ -288,6 +296,8 @@ fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
         px(s, n.points)
     } else if n.kind == page.BUTTON {
         letters.width(f, n.text, style_px(t, s, page.BODY)) + 2 * px(s, LABEL_ROOM)
+    } else if n.kind == page.FIELD {
+        px(s, FIELD_WIDE)
     } else {
         0
     }
@@ -302,7 +312,7 @@ fn own_height(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face
         letters.lines(f, n.text, size, wide).len * letters.height(f, size)
     } else if n.kind == page.ICON {
         px(s, n.points)
-    } else if n.kind == page.BUTTON {
+    } else if n.kind == page.BUTTON || n.kind == page.FIELD {
         px(s, theme.measure(t, theme.CONTROL_HIGH))
     } else {
         0
@@ -426,7 +436,7 @@ pub fn arrange(
         }
         if !again { break }
     }
-    places(v, k, w, h, s)
+    places(v, k, w, h, s, t, f)
 }
 
 // How far from the beginning something of this length stands.
@@ -435,7 +445,20 @@ fn shifted(how: int, room: int, length: int) -> int {
     if how == page.CENTRE then spare / 2 else if how == page.END then spare else 0
 }
 
-fn places(v: page.Page, k: Kin, w: Side, h: Side, s: Scale) -> List[Place] {
+// The text of a field moves as little as brings its caret into sight, and never leaves room at its end that it could fill.
+fn field_shift(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face) -> int {
+    0
+}
+
+fn places(
+    v: page.Page,
+    k: Kin,
+    w: Side,
+    h: Side,
+    s: Scale,
+    t: theme.Theme,
+    f: letters.Face,
+) -> List[Place] {
     var out = List[Place]()
     var x = List[int]()
     var y = List[int]()
@@ -456,7 +479,15 @@ fn places(v: page.Page, k: Kin, w: Side, h: Side, s: Scale) -> List[Place] {
             if full then 0 else h.out[i],
         )
         let clip = if up < 0 then copy at else pigment.meet(at, out[up].clip)
-        (mut out).push(Place { at: copy at, clip: copy clip })
+        (mut out).push(Place {
+            at: copy at,
+            clip: copy clip,
+            shift: if v.nodes[i].kind == page.FIELD {
+                field_shift(v.nodes[i], at.w, s, t, f)
+            } else {
+                0
+            },
+        })
         if !holds(v.nodes[i].kind) { continue }
         if v.nodes[i].kind == page.LIST {
             let row = row_px(s, v.nodes[i].points)

@@ -64,6 +64,16 @@ pub const SORTED: int = 8
 /// Column `index` of the headings at `path` is to be `wide` points wide.
 pub const WIDENED: int = 9
 
+/// The user changes the text of the field at `path`, or moves its caret: `edit.apply` does it, with `how`, `extends`, `text` and
+/// `at`.
+pub const EDITED: int = 10
+
+/// Enter was pressed in the field at `path`.
+pub const SUBMITTED: int = 11
+
+/// Escape was pressed in the field at `path`.
+pub const CANCELLED: int = 12
+
 /// The window is over, and `text` says why. Nothing can be shown any more. A program with a wait of its own must take the
 /// window out of it now: the line to a server that is gone is ready for ever.
 pub const OVER: int = 5
@@ -113,6 +123,8 @@ pub struct Event {
     pub how: int,
     pub index: int,
     pub wide: int,
+    pub extends: bool,
+    pub at: int,
 }
 
 /// What a window begins with.
@@ -333,7 +345,14 @@ fn waits_inside(u: Ui) -> bool {
 
 // Whether the program may change its rows because of this, so that their numbers would mean others from then on.
 fn may_change(kind: int) -> bool {
-    kind == KEY || kind == TYPED || kind == PRESSED || kind == OPENED || kind == SORTED
+    kind == KEY ||
+        kind == TYPED ||
+        kind == PRESSED ||
+        kind == OPENED ||
+        kind == SORTED ||
+        kind == EDITED ||
+        kind == SUBMITTED ||
+        kind == CANCELLED
 }
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
@@ -424,6 +443,8 @@ fn plain(kind: int) -> Event {
         how: -1,
         index: -1,
         wide: 0,
+        extends: false,
+        at: 0,
     }
 }
 
@@ -437,7 +458,7 @@ fn ending(mut u: Ui) -> Event {
 /// The next thing that happened, or NOTHING. Call it until then: what is left would wake nobody. Things are taken in one at
 /// a time, so that `focused` speaks for the moment of the one that is told.
 ///
-/// After KEY, TYPED, PRESSED, OPENED or SORTED it answers NOTHING until the next `show`, for the program may change its rows then, and
+/// After KEY, TYPED, PRESSED, OPENED, SORTED or anything in a field it answers NOTHING until the next `show`, for the program may change its rows then, and
 /// a number in what follows must mean the row that is there by now. The rest is kept, and `wait` does not sleep over it. So
 /// PICKED and WIDENED may come many times in a turn, and the others end it.
 pub fn next(mut u: Ui) -> Event {
@@ -514,12 +535,24 @@ fn told(act: int) -> int {
     if act == hands.PICKED then return PICKED
     if act == hands.OPENED then return OPENED
     if act == hands.SORTED then return SORTED
-    if act == hands.WIDENED then WIDENED else NOTHING
+    if act == hands.WIDENED then return WIDENED
+    if act == hands.EDITED then return EDITED
+    if act == hands.SUBMITTED then return SUBMITTED
+    if act == hands.CANCELLED then CANCELLED else NOTHING
 }
 
 // What the user did with the pointer or the keyboard.
 fn felt(mut u: Ui, e: horizon.Event) -> Event {
-    var a = hands.Act { kind: hands.NOTHING, path: "", how: -1, index: -1, wide: 0 }
+    var typed = ""
+    var a = hands.Act {
+        kind: hands.NOTHING,
+        path: "",
+        how: -1,
+        index: -1,
+        wide: 0,
+        extends: false,
+        x: 0,
+    }
     if e.kind == horizon.POINTER_ENTER {
         let m = horizon.as_pointer_enter(e) else return plain(NOTHING)
         if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
@@ -552,6 +585,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_keyboard_key(e) else return plain(NOTHING)
         if m.press == horizon.PRESS_RELEASED then return plain(NOTHING)
         a = hands.key(mut u.hands, m.symbol, m.modifiers, m.press == horizon.PRESS_REPEATED)
+        if a.kind == hands.AWAITS then return plain(NOTHING)
         if a.kind == hands.UNUSED {
             var out = plain(KEY)
             out.symbol = m.symbol
@@ -563,9 +597,13 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
     } else if e.kind == horizon.KEYBOARD_TEXT {
         let m = horizon.as_keyboard_text(e) else return plain(NOTHING)
         if m.cause != 0 && m.cause == u.used then return plain(NOTHING)
-        var out = plain(TYPED)
-        out.text = m.text
-        return out
+        a = hands.types(u.hands)
+        if a.kind == hands.UNUSED {
+            var out = plain(TYPED)
+            out.text = m.text
+            return out
+        }
+        typed = m.text
     }
     if a.kind != hands.NOTHING && a.kind != hands.UNUSED { u.wants = true }
     let kind = told(a.kind)
@@ -575,6 +613,8 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
     out.how = a.how
     out.index = a.index
     out.wide = a.wide
+    out.extends = a.extends
+    out.text = typed
     out
 }
 
