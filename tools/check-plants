@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Each planted fault in tests/plants.toml must turn exactly its own rows red.
+
+    python3 -I tools/check-plants [--only WORDS]
+
+The fault goes into a copy of the tree, and the plant's families run there on the native build. The names in its `red` list,
+and no others, must be among the failures. The run starts with the unchanged copy, which must be green, so that a tree that
+is red for another reason cannot pass for a caught fault.
+"""
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+COPY = ROOT / ".work" / "plants" / "tree"
+
+
+def fresh():
+    shutil.rmtree(COPY, ignore_errors=True)
+    COPY.mkdir(parents=True)
+    names = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
+                           capture_output=True, text=True, check=True).stdout.split("\n")
+    for name in names:
+        if name and (ROOT / name).is_file():
+            (COPY / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / name, COPY / name)
+    (COPY / ".wolf-bin").symlink_to(ROOT / ".wolf-bin")
+    (COPY / ".deps").symlink_to(ROOT / ".deps")
+
+
+def spoil(plant):
+    path = COPY / plant["file"]
+    text = path.read_text()
+    # `within` limits the edits to one function; without it they are anywhere in the file, each in one place.
+    start = text.index(plant["within"]) if "within" in plant else 0
+    end = text.index("\n}\n", start) if "within" in plant else len(text)
+    part = text[start:end]
+    for old, new in plant["edits"]:
+        if part.count(old) != 1:
+            raise SystemExit(f"FAIL {plant['name']}: {old!r} is there {part.count(old)} times")
+        part = part.replace(old, new)
+    path.write_text(text[:start] + part + text[end:])
+
+
+def rows(families):
+    got = subprocess.run([sys.executable, "-I", "tools/check-rows", "--quiet", "--engine", "native",
+                          *(x for f in families for x in ("--family", f))], cwd=COPY, capture_output=True, text=True)
+    out = got.stdout + got.stderr
+    return got.returncode, out, set(re.findall(r"^FAIL [^:]+: (\S+) \((?:cut|got) ", out, re.M))
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--only")
+    a = p.parse_args()
+    plants = [x for x in tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"]
+              if not a.only or a.only in x["name"]]
+    fresh()
+    families = sorted({f for x in plants for f in x["families"]})
+    code, out, _ = rows(families)
+    if code != 0:
+        print(out[-3000:])
+        raise SystemExit("FAIL the unchanged tree is not green")
+    bad = 0
+    for plant in plants:
+        fresh()
+        spoil(plant)
+        code, out, red = rows(plant["families"])
+        want = set(plant["red"])
+        if code != 0 and red == want and "does not build" not in out:
+            print(f"PASS {plant['name']}: {', '.join(plant['red'])}")
+            continue
+        bad += 1
+        print(f"FAIL {plant['name']}: not red: {', '.join(sorted(want - red)) or '-'}; red as well: "
+              f"{', '.join(sorted(red - want)) or '-'}")
+        if not red:
+            print("    " + "\n    ".join(out.splitlines()[-8:]))
+    print("RED" if bad or not plants else "GREEN", f"plants: {len(plants) - bad} of {len(plants)} caught exactly")
+    return 1 if bad or not plants else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

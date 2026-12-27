@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [trunk]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    name: rows (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: toolchain
+        run: python3 -I tools/fetch-toolchain
+      - name: the drawing library, by commit and digest
+        run: python3 -I tools/fetch-pigment
+      - name: source
+        run: python3 -I tools/check-source
+      - name: rows
+        run: python3 -I tools/check-rows
+      - name: plants
+        run: python3 -I tools/check-plants
+
+  # wolf compiles nothing for this host yet, so the rows run on the interpreter and the checked machine alone.
+  interpreted:
+    name: rows, no compiled tier (ubuntu-24.04-arm)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: toolchain
+        run: python3 -I tools/fetch-toolchain
+      - name: the drawing library, by commit and digest
+        run: python3 -I tools/fetch-pigment
+      - name: source
+        run: python3 -I tools/check-source
+      - name: rows
+        run: python3 -I tools/check-rows --engine lupin --engine checked
