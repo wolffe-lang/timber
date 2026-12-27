@@ -1,0 +1,161 @@
+//! What the pointer and the keyboard do to controls. Letters are 8 pixels wide, so each button is 48 by 28.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+// Buttons side by side, 10 pixels in and 10 apart: one is a letter; a capital is disabled, and the one after a `!` is
+// the one that Enter presses.
+fn row(s: str) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 10
+    b.gap = 10
+    page.row(mut v, "r", b)
+    var usual = false
+    for c in s.chars() {
+        if c == '!' {
+            usual = true
+            continue
+        }
+        page.button(mut v, "{c}", "{c}{c}{c}", c >= 'a', usual)
+        usual = false
+    }
+    page.end(mut v)
+    v
+}
+
+fn learn(mut h: hands.Hands, s: str, f: letters.Face, t: theme.Theme) {
+    var v = row(s)
+    assert(page.finish(mut v) == "")
+    let places = lay.arrange(v, 400, 60, lay.Scale { num: 1, den: 1 }, t, f)
+    hands.learn(mut h, v, places)
+}
+
+// What is touched: hovered, pressed, focused, and a * where the focus is shown.
+fn told(h: hands.Hands) -> str {
+    let t = hands.touch(h)
+    "{t.hovered},{t.pressed},{t.focused}{if t.ringed then "*" else ""}"
+}
+
+fn did(a: hands.Act) -> str {
+    let names = ["nothing", "looks", "pressed", "unused"]
+    names[a.kind] + a.path
+}
+
+fn tab(mut h: hands.Hands) -> str {
+    let _done = hands.key(mut h, hands.TAB, 0, false)
+    told(h)
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+    var h = hands.hands()
+    learn(mut h, "abC", f, t)
+    check("hands.start", told(h) == ",,", told(h))
+
+    // a is at 10 to 58, b at 68 to 116, C at 126 to 174.
+    let edges = "{hands.move_to(mut h, 9, 20)} {hands.move_to(mut h, 10, 10)} {hands.move_to(mut h, 57, 37)} {hands.move_to(mut h, 58, 37)}"
+    check("hands.hover.edges", edges == "false true false true", edges)
+    let _on_c = hands.move_to(mut h, 130, 20)
+    check("hands.hover.disabled", told(h) == ",,", told(h))
+    let _on_a = hands.move_to(mut h, 20, 20)
+    let gone = "{told(h)} {hands.leave(mut h)} {told(h)} {hands.leave(mut h)}"
+    check("hands.leave", gone == "/r/a,, true ,, false", gone)
+
+    let _back = hands.move_to(mut h, 20, 20)
+    let _down = hands.press(mut h)
+    let held = told(h)
+    let up = did(hands.release(mut h))
+    check(
+        "hands.press",
+        held == "/r/a,/r/a,/r/a" && up == "pressed/r/a" && told(h) == "/r/a,,/r/a",
+        "{held} {up} {told(h)}",
+    )
+    let _again = hands.press(mut h)
+    let _away = hands.move_to(mut h, 80, 20)
+    let elsewhere = did(hands.release(mut h))
+    check(
+        "hands.press.elsewhere",
+        elsewhere == "looks" && told(h) == "/r/b,,/r/a",
+        "{elsewhere} {told(h)}",
+    )
+    let _third = hands.press(mut h)
+    let escape = did(hands.key(mut h, hands.ESCAPE, 0, false)) + did(hands.release(mut h))
+    check("hands.press.escape", escape == "looksnothing", escape)
+    let _out = hands.move_to(mut h, 300, 50)
+    let nowhere = "{hands.press(mut h)} {did(hands.release(mut h))}"
+    check("hands.press.nowhere", nowhere == "false nothing", nowhere)
+    let _leave = hands.leave(mut h)
+
+    var k = hands.hands()
+    learn(mut k, "aBcd", f, t)
+    let round = tab(mut k) + " " + tab(mut k) + " " + tab(mut k) + " " + tab(mut k)
+    check("hands.tab", round == ",,/r/a* ,,/r/c* ,,/r/d* ,,/r/a*", round)
+    let _back_tab = hands.key(mut k, hands.TAB, hands.SHIFT, false)
+    check("hands.tab.back", told(k) == ",,/r/d*", told(k))
+    let ctrl = did(hands.key(mut k, hands.TAB, hands.CTRL, false))
+    check("hands.tab.ctrl", ctrl == "unused" && told(k) == ",,/r/d*", ctrl)
+    var none = hands.hands()
+    learn(mut none, "AB", f, t)
+    let stuck = did(hands.key(mut none, hands.TAB, 0, false))
+    check("hands.tab.none", stuck == "unused", stuck)
+    var last = hands.hands()
+    learn(mut last, "abc", f, t)
+    let _first_back = hands.key(mut last, hands.TAB, hands.SHIFT, false)
+    check("hands.tab.back.first", told(last) == ",,/r/c*", told(last))
+
+    let keys = "{did(hands.key(mut k, hands.ENTER, 0, false))} {did(hands.key(mut k, 32, 0, false))} {did(hands.key(mut k, 32, 0, true))} {did(hands.key(mut k, 97, 0, false))}"
+    check("hands.keys", keys == "pressed/r/d pressed/r/d nothing unused", keys)
+    let super = did(hands.key(mut k, hands.ENTER, hands.SUPER, false)) +
+        did(hands.key(mut k, 32, hands.CTRL, false))
+    check("hands.keys.held", super == "unusedunused", super)
+    // Num Lock and Caps Lock are no modifiers here.
+    let locks = did(hands.key(mut k, hands.ENTER, 96, false))
+    check("hands.keys.locks", locks == "pressed/r/d", locks)
+
+    var usual = hands.hands()
+    learn(mut usual, "a!bc", f, t)
+    let enter = did(hands.key(mut usual, hands.ENTER, 0, false)) +
+        did(hands.key(mut usual, 32, 0, false))
+    let _to_a = tab(mut usual)
+    let own = did(hands.key(mut usual, hands.ENTER, 0, false))
+    check("hands.usual", enter == "pressed/r/bunused" && own == "pressed/r/a", "{enter} {own}")
+    learn(mut usual, "", f, t)
+    check(
+        "hands.usual.none",
+        did(hands.key(mut usual, hands.ENTER, 0, false)) == "unused",
+        told(usual),
+    )
+
+    // Something else stands before it now: the same control keeps the keyboard.
+    learn(mut k, "xdaBc", f, t)
+    check("hands.keeps", told(k) == ",,/r/d*", told(k))
+    learn(mut k, "xaBc", f, t)
+    let after = told(k)
+    learn(mut k, "xA", f, t)
+    check("hands.gone", after == ",,/r/a*" && told(k) == ",,/r/x*", "{after} {told(k)}")
+    learn(mut k, "", f, t)
+    check("hands.gone.all", told(k) == ",,*", told(k))
+
+    var held_down = hands.hands()
+    learn(mut held_down, "ab", f, t)
+    let _over = hands.move_to(mut held_down, 20, 20)
+    let _pressed = hands.press(mut held_down)
+    learn(mut held_down, "Ab", f, t)
+    let disabled = did(hands.release(mut held_down))
+    check("hands.press.disabled", disabled == "nothing", disabled)
+
+    let asleep = "{hands.wake(mut last, false)} {told(last)} {hands.wake(mut last, true)} {told(last)} {hands.wake(mut held_down, false)}"
+    check("hands.asleep", asleep == "true ,,/r/c true ,,/r/c* false", asleep)
+    letters.end(take f)
+    print("DONE hands")
+    0
+}

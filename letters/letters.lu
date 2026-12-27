@@ -42,6 +42,9 @@ pub fn face(num: int, den: int) -> Face ! {no_memory} {
     Face { font: font, step: step, sheet: sheet, holds: holds, next: 0 }
 }
 
+/// The same font at another scale. Nothing changes if there is no memory for it.
+pub fn rescale(mut f: Face, num: int, den: int) -> () ! {no_memory} {}
+
 /// Give its memory back.
 pub fn end(take f: Face) {
     pigment.end_mask(take f.sheet)

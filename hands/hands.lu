@@ -1,0 +1,211 @@
+//! hands: what the pointer and the keyboard do to the controls of a window. It is told where the controls are after each
+//! description, and says what is pressed. It knows no display server and no clock.
+
+use pigment
+use timber.lay
+use timber.marks
+use timber.page
+
+/// Nothing came of it.
+pub const NOTHING: int = 0
+
+/// The window looks different now.
+pub const LOOKS: int = 1
+
+/// A control was pressed.
+pub const PRESSED: int = 2
+
+/// It is not for a control.
+pub const UNUSED: int = 3
+
+/// The key Enter, as the display protocol numbers what types nothing: 0x110000 and the key's own number.
+pub const ENTER: int = 1114152
+
+/// The key Escape.
+pub const ESCAPE: int = 1114153
+
+/// The key Tab.
+pub const TAB: int = 1114155
+
+/// Shift is held.
+pub const SHIFT: int = 1
+
+/// Control is held.
+pub const CTRL: int = 2
+
+/// Alt is held.
+pub const ALT: int = 4
+
+/// Super is held: the key is the desktop's.
+pub const SUPER: int = 8
+
+const SPACE: int = 32
+
+struct Spot {
+    // Where its path is in `bytes`.
+    from: int,
+    to: int,
+    at: pigment.Rect,
+    enabled: bool,
+    usual: bool,
+}
+
+/// Where the pointer is, what it holds down, and what has the keyboard. Paths are kept as bytes, since a turn's strings are
+/// gone when it ends.
+pub struct Hands {
+    x: int,
+    y: int,
+    inside: bool,
+    spots: List[Spot],
+    bytes: List[byte],
+    pressed: List[byte],
+    focused: List[byte],
+    // The focus came by a key and is shown.
+    ringed: bool,
+    // The window has the keyboard.
+    awake: bool,
+}
+
+/// What came of something, and on which control.
+pub struct Act {
+    pub kind: int,
+    pub path: str,
+}
+
+/// No control known, and the pointer elsewhere.
+pub fn hands() -> Hands {
+    Hands {
+        x: 0,
+        y: 0,
+        inside: false,
+        spots: List[Spot](),
+        bytes: List[byte](),
+        pressed: List[byte](),
+        focused: List[byte](),
+        ringed: false,
+        awake: true,
+    }
+}
+
+fn act(kind: int) -> Act {
+    Act { kind: kind, path: "" }
+}
+
+fn text(b: List[byte]) -> str {
+    str_from_utf8(b) else ""
+}
+
+fn path_at(h: Hands, i: int) -> str {
+    text(h.bytes[h.spots[i].from..h.spots[i].to])
+}
+
+fn keep(mut to: List[byte], s: str) {
+    (mut to).reset()
+    for b in s.bytes() { (mut to).push(b) }
+}
+
+// The number of the control with this path, or -1.
+fn find(h: Hands, path: List[byte]) -> int {
+    if path.len == 0 then return -1
+    let wanted = text(path)
+    for i in 0..h.spots.len { if path_at(h, i) == wanted then return i }
+    -1
+}
+
+fn is_control(kind: int) -> bool {
+    kind == page.BUTTON
+}
+
+// Whether a control of this path is there in `v` and can be used.
+fn stays(v: page.Page, path: str) -> bool {
+    for i in 0..v.nodes.len {
+        if is_control(v.nodes[i].kind) && v.nodes[i].enabled && v.paths[i] == path then return true
+    }
+    false
+}
+
+// If what has the keyboard is gone, the next control in the old order takes it, or else the one before.
+fn hand_on(mut h: Hands, v: page.Page) {
+    let was = find(h, h.focused)
+    if was < 0 || stays(v, path_at(h, was)) then return
+    for i in was + 1..h.spots.len {
+        let path = path_at(h, i)
+        if stays(v, path) {
+            keep(mut h.focused, path)
+            return
+        }
+    }
+    for back in 0..was {
+        let path = path_at(h, was - 1 - back)
+        if stays(v, path) {
+            keep(mut h.focused, path)
+            return
+        }
+    }
+    (mut h.focused).reset()
+}
+
+/// The controls are these from now on.
+pub fn learn(mut h: Hands, v: page.Page, places: List[lay.Place]) {}
+
+// The control under the pointer, or -1. The last one lies on top.
+fn hit(h: Hands) -> int {
+    if !h.inside then return -1
+    for back in 0..h.spots.len {
+        let i = h.spots.len - 1 - back
+        if pigment.contains(h.spots[i].at, h.x, h.y) then return if h.spots[i].enabled then i else -1
+    }
+    -1
+}
+
+/// What looks different because of the pointer and the keyboard.
+pub fn touch(h: Hands) -> marks.Touch {
+    marks.Touch { hovered: "?", pressed: "?", focused: "?", ringed: false }
+}
+
+/// The pointer is at this pixel. Answers whether the window looks different.
+pub fn move_to(mut h: Hands, x: int, y: int) -> bool {
+    false
+}
+
+/// The pointer has left the window.
+pub fn leave(mut h: Hands) -> bool {
+    false
+}
+
+/// The primary button went down.
+pub fn press(mut h: Hands) -> bool {
+    false
+}
+
+/// It went up. A control is pressed only if it went down and up on the same one.
+pub fn release(mut h: Hands) -> Act {
+    Act { kind: NOTHING, path: "?" }
+}
+
+/// The window has the keyboard, or no longer has it.
+pub fn wake(mut h: Hands, awake: bool) -> bool {
+    false
+}
+
+// Give the keyboard to the next control that can be used, or to the one before, around the end.
+fn step(mut h: Hands, on: int) -> Act {
+    let n = h.spots.len
+    let was = find(h, h.focused)
+    for i in 1..=n {
+        let from = if was < 0 then (if on > 0 then -1 else n) else was
+        let at = ((from + on * i) % n + n) % n
+        if h.spots[at].enabled {
+            let path = path_at(h, at)
+            keep(mut h.focused, path)
+            h.ringed = true
+            return act(LOOKS)
+        }
+    }
+    act(UNUSED)
+}
+
+/// A key went down, by what it means without modifiers. `again`: it is held and repeats.
+pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
+    Act { kind: NOTHING, path: "?" }
+}

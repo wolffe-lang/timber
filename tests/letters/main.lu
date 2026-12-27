@@ -91,6 +91,12 @@ fn main() -> int {
     let missing = "......../......../.######./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.#....#./.######./......../......../"
     let box = drawn(mut f, "\u{10ffff}", 8, 16)
     check("letters.draw.missing", box == missing, box)
+    var turned = letters.face(1, 1) else return 1
+    letters.rescale(mut turned, 2, 1) else |_| { return 1 }
+    let large = drawn(mut turned, "-", 16, 32)
+    letters.rescale(mut turned, 1, 1) else |_| { return 1 }
+    check("letters.rescale", large == twice && drawn(mut turned, "-", 8, 16) == dash, large)
+    letters.end(take turned)
     // More signs than there are places for: each is drawn again rightly after the others took its place.
     let before = drawn(mut f, "é", 8, 16)
     for cp in 0x2500..0x2540 { let _other = drawn(mut f, "{cp as char}", 8, 16) }

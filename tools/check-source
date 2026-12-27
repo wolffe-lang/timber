@@ -4,7 +4,7 @@
     python3 -I tools/check-source
 
     - LICENSE and LICENSE-TRAINING-DATA are the organization's, byte for byte, and the notices of others are theirs.
-    - The files in unicode/ are the ones the PIN there names, unchanged.
+    - The files in unicode/ and horizon/ are the ones the PIN beside them names, unchanged.
     - Our own files contain no `unsafe`, `extern` or `import c`.
     - A module imports only what this file allows it, so that the parts stay apart: see USES.
     - Only draw/ and letters/ call pigment to draw, and only theme/ reads a colour from text or has one written in it.
@@ -33,7 +33,11 @@ USES = {
     "lay": {"pigment", "timber.letters", "timber.theme", "timber.page"},
     "marks": {"pigment", "timber.icons", "timber.lay", "timber.letters", "timber.theme", "timber.page"},
     "draw": {"pigment", "timber.letters", "timber.marks"},
+    "hands": {"pigment", "timber.lay", "timber.marks", "timber.page"},
+    "ui": {"pigment", "std.poll", "timber.draw", "timber.hands", "timber.horizon", "timber.icons", "timber.lay",
+           "timber.letters", "timber.marks", "timber.page", "timber.theme"},
 }
+COPIED = ("unicode", "horizon")
 DRAWS = r"\bpigment\.(fill|tint|outline|blit|over|stamp|shift|fill_round|outline_round|shade|cell|bold_cell|text)\("
 
 
@@ -68,13 +72,18 @@ def judge(where, lines, bad):
 
 def main():
     bad = [f"{name} is not the text it must be" for name, want in FIXED.items() if digest(ROOT / name) != want]
-    lines = (ROOT / "unicode/PIN").read_text().splitlines()
-    pins = dict(reversed(x.split()) for x in lines if x.endswith(".lu") and x[0] != "#")
-    for name in sorted({p.name for p in (ROOT / "unicode").glob("*.lu")} | set(pins)):
-        if pins.get(name) != digest(ROOT / "unicode" / name):
-            bad.append(f"unicode/{name} is not the file unicode/PIN names")
+    copied = 0
+    for where in COPIED:
+        if not (ROOT / where).exists():
+            continue
+        lines = (ROOT / where / "PIN").read_text().splitlines()
+        pins = dict(reversed(x.split()) for x in lines if x.endswith(".lu") and x[0] != "#")
+        for name in sorted({p.name for p in (ROOT / where).glob("*.lu")} | set(pins)):
+            if pins.get(name) != digest(ROOT / where / name):
+                bad.append(f"{where}/{name} is not the file {where}/PIN names")
+        copied += len(pins)
     own = [f for f in sorted(ROOT.rglob("*.lu"))
-           if not {".work", ".wolf-bin", ".deps", "unicode"} & set(f.relative_to(ROOT).parts)]
+           if not {".work", ".wolf-bin", ".deps", *COPIED} & set(f.relative_to(ROOT).parts)]
     for f in own:
         where = f.relative_to(ROOT)
         if where.parts[0] not in USES and where.parts[0] != "tests":
@@ -92,7 +101,7 @@ def main():
             bad.append("wolf fmt --check: " + (got.stdout + got.stderr).strip()[:2000])
     for line in bad:
         print("FAIL", line)
-    print("RED source" if bad else f"GREEN source: {len(own)} files of our own, {len(pins)} copied")
+    print("RED source" if bad else f"GREEN source: {len(own)} files of our own, {copied} copied")
     return 1 if bad else 0
 
 
