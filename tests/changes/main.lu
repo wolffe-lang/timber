@@ -1,0 +1,207 @@
+//! Random changes of random windows. After each one only what `marks.changes` names is drawn again, and yet the picture must
+//! be the one that drawing everything gives; nothing outside those parts may have changed; and each of two buffers that are
+//! given only what they owe must hold the picture too.
+//!
+//! With an argument it goes on for much longer.
+
+use pigment
+use timber.draw
+use timber.icons
+use timber.lay
+use timber.letters
+use timber.marks
+use timber.theme
+use timber.page
+
+const WIDE: int = 72
+
+const HIGH: int = 56
+
+struct Dice {
+    at: int,
+}
+
+fn roll(mut d: Dice, sides: int) -> int {
+    d.at = (d.at * 1103515245 + 12345) % 2147483648
+    d.at / 65536 % sides
+}
+
+// One of these numbers.
+fn pick(mut d: Dice, of: List[int]) -> int {
+    let n = roll(mut d, of.len)
+    of[n]
+}
+
+fn names() -> List[str] {
+    ["", "a", "folder", "日本", "one two", "\u{10ffff}", "x.jpg"]
+}
+
+// A box and what is in it, from a few numbers that make it: the same numbers make the same box.
+fn grow(mut d: Dice, mut v: page.Page, depth: int) {
+    let texts = names()
+    for i in 0..1 + roll(mut d, 3) {
+        // Few keys, so that from one window to the next the same thing is there, gone, or elsewhere.
+        let letter = (i + roll(mut d, 2)) % 3
+        let key = (if letter == 0 then "p" else if letter == 1 then "q" else "r") + "{i}"
+        var ink = page.look(pick(mut d, [theme.TEXT, theme.QUIET, theme.DANGER]))
+        ink.strength = pick(mut d, [255, 255, 128])
+        ink.wide = pick(mut d, [page.NATURAL, page.FILL, 20])
+        ink.along = roll(mut d, 3)
+        ink.cut = roll(mut d, 2)
+        let what = roll(mut d, if depth < 3 then 9 else 5)
+        if what == 0 {
+            page.text(mut v, key, texts[roll(mut d, texts.len)], ink)
+        } else if what == 1 {
+            page.icon(mut v, key, "folder", "", pick(mut d, [8, 16, 24]), ink)
+        } else if what == 2 {
+            page.button(
+                mut v,
+                key,
+                texts[1 + roll(mut d, texts.len - 1)],
+                roll(mut d, 4) > 0,
+                roll(mut d, 3) == 0,
+            )
+        } else if what == 3 {
+            page.line(mut v, theme.LINE)
+        } else if what == 4 {
+            page.paragraph(mut v, key, texts[roll(mut d, texts.len)], ink)
+        } else {
+            var b = page.box(
+                pick(mut d, [page.FILL, page.NATURAL, 30]),
+                pick(mut d, [page.FILL, page.NATURAL, 18]),
+            )
+            b.pad = roll(mut d, 4)
+            b.gap = roll(mut d, 3)
+            b.across = roll(mut d, 3)
+            b.round = pick(mut d, [0, 0, 6])
+            // The tile is seen through, so what is behind it matters.
+            b.ground = pick(mut d, [-1, theme.SHEET, theme.TILE, theme.CONTROL])
+            if roll(mut d, 2) == 0 { page.row(mut v, key, b) } else { page.column(mut v, key, b) }
+            grow(mut d, mut v, depth + 1)
+            page.end(mut v)
+        }
+    }
+}
+
+fn same(a: pigment.Bitmap, b: pigment.Bitmap) -> bool {
+    for y in 0..HIGH {
+        for x in 0..WIDE { if pigment.pixel(a, x, y) != pigment.pixel(b, x, y) then return false }
+    }
+    true
+}
+
+fn within(parts: List[pigment.Rect], x: int, y: int) -> bool {
+    for r in parts { if pigment.contains(r, x, y) then return true }
+    false
+}
+
+// What the rows found, each -1 or the turn in which it went wrong first.
+struct Found {
+    picture: int,
+    outside: int,
+    buffers: int,
+    quiet: int,
+}
+
+fn turns(mut found: Found, count: int, seed: int) -> !int {
+    var d = Dice { at: seed }
+    var canvas = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
+    var fresh = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
+    var before = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
+    var one = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
+    var two = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
+    var f = letters.face(1, 1)?
+    var k = draw.tools(16)?
+    var s = marks.Style {
+        theme: theme.usual(),
+        dark: true,
+        scale: lay.Scale { num: 1, den: 1 },
+    }
+    let all = [pigment.rect(0, 0, WIDE, HIGH)]
+    let area = pigment.area(canvas)
+    var pictures = [marks.picture(), marks.picture()]
+    var owed = draw.owed()
+    draw.note(mut owed, all)
+    var made: int = d.at
+    for turn in 0..count {
+        region work {
+            // Mostly the same window with another touch, sometimes another window, sometimes the other colours.
+            let what = roll(mut d, 6)
+            if what < 3 { made = roll(mut d, 30000) }
+            if what == 3 { s.dark = !s.dark }
+            let hovered = roll(mut d, 40)
+            let focused = roll(mut d, 40)
+            var touch = marks.untouched()
+            touch.ringed = roll(mut d, 3) > 0
+            var again = Dice { at: made }
+            var v = page.page(theme.STRIP)
+            grow(mut again, mut v, 0)
+            assert(page.finish(mut v) == "")
+            touch.hovered = if hovered < v.paths.len then copy v.paths[hovered] else ""
+            touch.focused = if focused < v.paths.len then copy v.paths[focused] else ""
+            touch.pressed = if hovered % 2 == 0 then copy touch.hovered else ""
+            var files = icons.none()
+            let places = lay.arrange(v, WIDE, HIGH, s.scale, s.theme, f)
+            let now = turn % 2
+            marks.build(mut pictures[now], v, places, s, touch, f, mut files)
+            let parts = marks.changes(pictures[1 - now], pictures[now])
+            pigment.blit(mut before, area, 0, 0, canvas, all[0])
+            draw.paint(mut canvas, pictures[now], parts, mut k, mut f)
+            draw.paint(mut fresh, pictures[now], all, mut k, mut f)
+            if !same(canvas, fresh) && found.picture < 0 { found.picture = turn }
+            for y in 0..HIGH {
+                for x in 0..WIDE {
+                    let changed = pigment.pixel(before, x, y) != pigment.pixel(canvas, x, y)
+                    if changed && !within(parts, x, y) && found.outside < 0 { found.outside = turn }
+                }
+            }
+            draw.note(mut owed, parts)
+            // Sometimes the same buffer comes back twice, as when the server is slow with the other.
+            let which = if roll(mut d, 4) == 0 then 0 else turn % 2
+            for r in draw.settle(mut owed, which) {
+                if which == 0 {
+                    pigment.blit(mut one, area, r.x, r.y, canvas, r)
+                } else {
+                    pigment.blit(mut two, area, r.x, r.y, canvas, r)
+                }
+            }
+            let good = if which == 0 then same(one, canvas) else same(two, canvas)
+            if !good && found.buffers < 0 { found.buffers = turn }
+            // The same again is nothing at all.
+            var repeat = marks.picture()
+            marks.build(mut repeat, v, places, s, touch, f, mut files)
+            if marks.changes(pictures[now], repeat).len > 0 && found.quiet < 0 {
+                found.quiet = turn
+            }
+        }
+    }
+    pigment.end_bitmap(take canvas)
+    pigment.end_bitmap(take fresh)
+    pigment.end_bitmap(take before)
+    pigment.end_bitmap(take one)
+    pigment.end_bitmap(take two)
+    draw.end(take k)
+    letters.end(take f)
+    0
+}
+
+fn check(name: str, first: int) {
+    if first < 0 { print("PASS {name}") } else { print("FAIL {name} (got turn {first})") }
+}
+
+fn main() -> int {
+    let long = env_args().len > 0
+    var found = Found { picture: -1, outside: -1, buffers: -1, quiet: -1 }
+    for seed in 0..if long then 40 else 1 {
+        let _fine = turns(mut found, if long then 100 else 5, 7 + seed * 1000) else {
+            print("FAIL changes.memory (got none)")
+            return 1
+        }
+    }
+    check("changes.picture", found.picture)
+    check("changes.outside", found.outside)
+    check("changes.buffers", found.buffers)
+    check("changes.quiet", found.quiet)
+    print("DONE changes")
+    0
+}

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Draw the pictures that timber must draw, without timber.
+
+    python3 -I tools/draw-goldens [--check]
+    python3 -I tools/draw-goldens --look DIR    as PNG files four times as large, for a person to look at
+
+Reads tests/scenes/scenes.toml, theme/default.theme and pigment's font file. How a corner covers a pixel and how a colour
+is laid over another is worked out from pigment's docs/PIXELS.md, the corner by pigment's own tools/coverage.py, which uses
+no part of either library. Writes tests/scenes/goldens/, or with --check says whether those files are what would be written.
+"""
+import struct
+import sys
+import tomllib
+import zlib
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+DEPS = ROOT / ".deps/pigment"
+OUT = ROOT / "tests/scenes/goldens"
+sys.path.insert(0, str(DEPS / "tools"))
+from coverage import covered  # noqa: E402
+
+
+def font():
+    glyphs, code, rows = {}, None, None
+    for line in (DEPS / "font/spleen-8x16.bdf").read_text().splitlines():
+        words = line.split()
+        if words[:1] == ["ENCODING"]:
+            code = int(words[1])
+        elif words == ["BITMAP"]:
+            rows = []
+        elif words == ["ENDCHAR"]:
+            glyphs[code], rows = rows, None
+        elif rows is not None:
+            rows.append(int(line, 16))
+    return glyphs
+
+
+def roles(mode):
+    out, section = {}, ""
+    for line in (ROOT / "theme/default.theme").read_text().splitlines():
+        if line.startswith("["):
+            section = line[1:-1]
+        elif section == mode and "=" in line and line[0] != "#":
+            name, value = (x.strip() for x in line.split("="))
+            digits = value[1:] + ("ff" if len(value) == 7 else "")
+            out[name] = tuple(int(digits[i:i + 2], 16) for i in (0, 2, 4, 6))
+    return out
+
+
+def q(x):
+    return (2 * x + 255) // 510
+
+
+def picture(scene, colours, scale, glyphs):
+    wide, high = (n * scale for n in scene["size"])
+    px = [[(0, 0, 0)] * wide for _ in range(high)]
+
+    def lay(x, y, role, strength, cover):
+        """A colour at a strength, through coverage, over what is there."""
+        if not (0 <= x < wide and 0 <= y < high) or cover == 0:
+            return
+        r, g, b, a = colours[role]
+        a = q(a * strength)
+        source = [q(q(c * a) * cover) for c in (r, g, b)]
+        rest = 255 - q(a * cover)
+        px[y][x] = tuple(s + q(d * rest) for s, d in zip(source, px[y][x]))
+
+    def shape(x, y, w, h, radius, role, strength=255, inner=None):
+        for j in range(y, y + h):
+            for i in range(x, x + w):
+                m = covered((x, y, w, h, radius), (i, j))
+                lay(i, j, role, strength, m - (covered(inner, (i, j)) if inner else 0))
+
+    def frame(x, y, w, h, radius, thick, role, strength=255):
+        inner = (x + thick, y + thick, w - 2 * thick, h - 2 * thick, max(0, radius - thick))
+        shape(x, y, w, h, radius, role, strength, inner)
+
+    for step in scene["draw"]:
+        what, rest = step.split(" ", 1)
+        if what == "text":
+            x, y, role, strength, text = rest.split(" ", 4)
+            x, y, strength = int(x) * scale, int(y) * scale, int(strength)
+            for c in text:
+                if c == "~":
+                    # Two cells: a pixel of room at the sides, two above and below.
+                    s = scale
+                    frame(x + s, y + 2 * s, 14 * s, 12 * s, 0, s, role, strength)
+                    x += 16 * scale
+                    continue
+                for j in range(16 * scale):
+                    for i in range(8 * scale):
+                        if glyphs[ord(c)][j // scale] >> (7 - i // scale) & 1:
+                            lay(x + i, y + j, role, strength, 255)
+                x += 8 * scale
+        elif what == "icon":
+            x, y, side, role, strength = rest.split(" ")
+            x, y, side = int(x) * scale, int(y) * scale, int(side) * scale
+            t = max(1, side // 16)
+            frame(x + t, y + t, side - 2 * t, side - 2 * t, side // 8, t, role, int(strength))
+        else:
+            *n, role = rest.split(" ")
+            n = [int(v) * scale for v in n]
+            if what == "flat":
+                shape(*n, 0, role)
+            elif what == "round":
+                shape(*n, role)
+            elif what == "frame":
+                frame(*n, role)
+            else:
+                raise SystemExit(f"FAIL {scene['name']}: no such step: {step}")
+    return px
+
+
+def text_of(px):
+    out = [f"size {len(px[0])} {len(px)}"]
+    for line in px:
+        runs = []
+        for p in line:
+            if runs and runs[-1][1] == p:
+                runs[-1][0] += 1
+            else:
+                runs.append([1, p])
+        out.append(" ".join(("" if n == 1 else f"{n}*") + "%02x%02x%02x" % p for n, p in runs))
+    return "\n".join(out) + "\n"
+
+
+def png(px, times):
+    rows = b"".join((b"\0" + b"".join(bytes(p) * times for p in line)) * times for line in px)
+    chunk = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+    head = struct.pack(">IIBBBBB", len(px[0]) * times, len(px) * times, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def main():
+    glyphs, made = font(), {}
+    for scene in tomllib.loads((ROOT / "tests/scenes/scenes.toml").read_text())["scene"]:
+        for mode in ("dark", "light"):
+            for scale in (1, 2):
+                made[f"{scene['name']}-{mode}-{scale}"] = picture(scene, roles(mode), scale, glyphs)
+    if sys.argv[1:2] == ["--look"]:
+        Path(sys.argv[2]).mkdir(parents=True, exist_ok=True)
+        for name, px in made.items():
+            (Path(sys.argv[2]) / f"{name}.png").write_bytes(png(px, 4 if name.endswith("1") else 2))
+        return 0
+    if sys.argv[1:] == ["--check"]:
+        there = {p.stem: p.read_text() for p in OUT.glob("*.px")}
+        same = there == {name: text_of(px) for name, px in made.items()}
+        print("PASS goldens" if same else "FAIL tests/scenes/goldens/ is not what tools/draw-goldens draws")
+        return 0 if same else 1
+    OUT.mkdir(exist_ok=True)
+    for old in OUT.glob("*.px"):
+        old.unlink()
+    for name, px in made.items():
+        (OUT / f"{name}.px").write_text(text_of(px))
+    print(f"{len(made)} pictures in {OUT.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

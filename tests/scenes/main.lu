@@ -1,0 +1,196 @@
+//! Whole small windows, printed pixel by pixel, for tools/check-rows to compare with the pictures tools/draw-goldens drew.
+//! The same windows are described there by hand. Each is shown in dark and in light, at scale 1 and 2.
+
+use pigment
+use timber.draw
+use timber.icons
+use timber.lay
+use timber.letters
+use timber.marks
+use timber.theme
+use timber.page
+
+struct Scene {
+    v: page.Page,
+    wide: int,
+    high: int,
+    touch: marks.Touch,
+}
+
+fn inner(pad: int, gap: int) -> page.Box {
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = pad
+    b.gap = gap
+    b
+}
+
+fn panel() -> Scene {
+    var v = page.page(theme.STRIP)
+    page.column(mut v, "in", inner(6, 4))
+    var head = page.box(page.FILL, 16)
+    head.gap = 8
+    head.across = page.CENTRE
+    page.row(mut v, "head", head)
+    page.icon(mut v, "", "folder", "", 16, page.look(theme.TEXT))
+    page.text(mut v, "", "Home", page.look(theme.TEXT))
+    page.space(mut v, page.FILL)
+    var small = page.look(theme.QUIET)
+    small.style = page.SMALL
+    page.text(mut v, "", "3 items", small)
+    page.end(mut v)
+    var sheet = inner(8, 4)
+    sheet.ground = theme.SHEET
+    sheet.round = 6
+    page.column(mut v, "sheet", sheet)
+    page.text(mut v, "", "notes.txt", page.look(theme.TEXT))
+    page.line(mut v, theme.LINE)
+    var cut = page.look(theme.TEXT)
+    cut.strength = 128
+    page.text(mut v, "", "cut.txt", cut)
+    page.end(mut v)
+    page.end(mut v)
+    Scene { v: v, wide: 160, high: 100, touch: marks.untouched() }
+}
+
+fn buttons() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 8))
+    var b = page.box(page.FILL, page.NATURAL)
+    b.gap = 8
+    page.row(mut v, "one", b)
+    page.button(mut v, "cancel", "Cancel", true, false)
+    page.button(mut v, "save", "Save", true, true)
+    page.end(mut v)
+    page.row(mut v, "two", b)
+    page.button(mut v, "paste", "Paste", false, false)
+    page.button(mut v, "skip", "Skip", true, false)
+    page.end(mut v)
+    page.end(mut v)
+    var t = marks.untouched()
+    t.hovered = "/in/one/cancel"
+    t.focused = "/in/two/skip"
+    t.ringed = true
+    Scene { v: v, wide: 152, high: 80, touch: t }
+}
+
+fn pressed() -> Scene {
+    var v = page.page(theme.MENU)
+    page.row(mut v, "in", inner(8, 8))
+    page.button(mut v, "open", "Open", true, false)
+    page.button(mut v, "stop", "Stop", true, false)
+    page.end(mut v)
+    var t = marks.untouched()
+    t.hovered = "/in/stop"
+    t.pressed = "/in/stop"
+    Scene { v: v, wide: 136, high: 44, touch: t }
+}
+
+fn texts() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(4, 0))
+    var l = page.look(theme.TEXT)
+    l.wide = page.FILL
+    page.text(mut v, "", "holiday photo.jpg", l)
+    l.cut = page.CUT_MIDDLE
+    page.text(mut v, "", "holiday photo.jpg", l)
+    l.ink = theme.QUIET
+    l.along = page.END
+    page.text(mut v, "", "right", l)
+    l.ink = theme.DANGER
+    l.along = page.CENTRE
+    page.text(mut v, "", "mid", l)
+    page.text(mut v, "", "日x", page.look(theme.TEXT))
+    page.end(mut v)
+    Scene { v: v, wide: 120, high: 88, touch: marks.untouched() }
+}
+
+fn paragraph() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(6, 0))
+    var l = page.look(theme.TEXT)
+    l.wide = page.FILL
+    page.paragraph(mut v, "", "one two three four", l)
+    page.end(mut v)
+    Scene { v: v, wide: 100, high: 44, touch: marks.untouched() }
+}
+
+fn pictures() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.row(mut v, "in", inner(8, 8))
+    page.icon(mut v, "", "folder", "", 64, page.look(theme.TEXT))
+    var faint = page.look(theme.TEXT)
+    faint.strength = 128
+    page.icon(mut v, "", "whale", "", 24, faint)
+    page.end(mut v)
+    Scene { v: v, wide: 112, high: 80, touch: marks.untouched() }
+}
+
+fn hex(word: int) -> str {
+    let digits = "0123456789abcdef"
+    var s = ""
+    for i in 0..6 {
+        let d = word >> (5 - i) * 4 & 15
+        s = s + digits[d..d + 1]
+    }
+    s
+}
+
+fn show(name: str, scene: Scene, dark: bool, scale: int) -> !int {
+    var c = copy scene
+    let bad = page.finish(mut c.v)
+    let mode = if dark then "dark" else "light"
+    print("scene {name}-{mode}-{scale}{if bad == "" then "" else " " + bad}")
+    var f = letters.face(scale, 1)?
+    var k = draw.tools(16)?
+    var files = icons.none()
+    let s = marks.Style {
+        theme: theme.usual(),
+        dark: dark,
+        scale: lay.Scale { num: scale, den: 1 },
+    }
+    let wide = c.wide * scale
+    let high = c.high * scale
+    let places = lay.arrange(c.v, wide, high, s.scale, s.theme, f)
+    var p = marks.picture()
+    marks.build(mut p, c.v, places, s, c.touch, f, mut files)
+    var b = pigment.bitmap(wide, high, pigment.BGRX)?
+    draw.paint(mut b, p, marks.changes(marks.picture(), p), mut k, mut f)
+    print("size {wide} {high}")
+    for y in 0..high {
+        region row {
+            var line = ""
+            var x: int = 0
+            while x < wide {
+                let here = pigment.pixel(b, x, y) & 0xffffff
+                var n: int = 1
+                while x + n < wide && pigment.pixel(b, x + n, y) & 0xffffff == here { n += 1 }
+                line = line +
+                    (if x == 0 then "" else " ") +
+                    (if n == 1 then "" else "{n}*") +
+                    hex(here)
+                x += n
+            }
+            print(line)
+        }
+    }
+    print("end")
+    pigment.end_bitmap(take b)
+    draw.end(take k)
+    letters.end(take f)
+    0
+}
+
+fn main() -> !int {
+    for scale in 1..3 {
+        for dark in [true, false] {
+            let _a = show("panel", panel(), dark, scale)?
+            let _b = show("buttons", buttons(), dark, scale)?
+            let _c = show("pressed", pressed(), dark, scale)?
+            let _d = show("texts", texts(), dark, scale)?
+            let _e = show("paragraph", paragraph(), dark, scale)?
+            let _f = show("icons", pictures(), dark, scale)?
+        }
+    }
+    print("DONE scenes")
+    0
+}

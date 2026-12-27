@@ -1,0 +1,195 @@
+//! Which marks a window has, and what is drawn again after one change. The rectangles were worked out by hand.
+
+use pigment
+use timber.icons
+use timber.lay
+use timber.letters
+use timber.marks
+use timber.theme
+use timber.page
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+fn told(parts: List[pigment.Rect]) -> str {
+    var out = ""
+    for r in parts { out = out + "{r.x},{r.y} {r.w}x{r.h}; " }
+    out
+}
+
+// What can be different about the window of these rows.
+struct Now {
+    label: str,
+    strength: int,
+    extra: bool,
+    enabled: bool,
+    dark: bool,
+    touch: marks.Touch,
+}
+
+fn usual() -> Now {
+    Now {
+        label: "one",
+        strength: page.FULL,
+        extra: false,
+        enabled: true,
+        dark: true,
+        touch: marks.untouched(),
+    }
+}
+
+// 200 by 100: a button of 48 by 28 at 10, 10; a text of 24 by 16 at 10, 38; an icon of 16 at 10, 54; then a box of 20 by 10.
+fn window(n: Now) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 10
+    page.column(mut v, "in", b)
+    page.button(mut v, "go", "abc", n.enabled, false)
+    var ink = page.look(theme.TEXT)
+    ink.strength = n.strength
+    page.text(mut v, "name", n.label, ink)
+    page.icon(mut v, "icon", "folder", "", 16, ink)
+    if n.extra {
+        var x = page.box(20, 10)
+        x.ground = theme.SHEET
+        page.row(mut v, "extra", x)
+        page.end(mut v)
+    }
+    page.end(mut v)
+    v
+}
+
+fn fill(mut p: marks.Picture, n: Now, f: letters.Face) -> str {
+    var v = window(n)
+    let bad = page.finish(mut v)
+    let s = marks.Style { theme: theme.usual(), dark: n.dark, scale: lay.Scale { num: 1, den: 1 } }
+    let places = lay.arrange(v, 200, 100, s.scale, s.theme, f)
+    var k = icons.none()
+    marks.build(mut p, v, places, s, n.touch, f, mut k)
+    bad
+}
+
+fn after(name: str, was: Now, now: Now, f: letters.Face, want: str) {
+    var old = marks.picture()
+    var new = marks.picture()
+    let bad = fill(mut old, was, f) + fill(mut new, now, f)
+    let got = bad + told(marks.changes(old, new))
+    check(name, got == want, got)
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    var p = marks.picture()
+    let bad = fill(mut p, usual(), f)
+    var kinds = ""
+    for m in p.marks { kinds = kinds + "{m.kind}" }
+    // The ground, the button and its label, the text, the icon.
+    check("marks.kinds", bad == "" && kinds == "01334", kinds)
+
+    after("marks.same", usual(), usual(), f, "")
+    let nothing = marks.picture()
+    check(
+        "marks.first",
+        told(marks.changes(nothing, p)) == "0,0 200x100; ",
+        told(marks.changes(nothing, p)),
+    )
+
+    var now = usual()
+    now.label = "two"
+    after("marks.small.label", usual(), now, f, "10,38 24x16; ")
+    now.label = "longer"
+    after("marks.small.longer", usual(), now, f, "10,38 48x16; ")
+    after("marks.small.shorter", now, usual(), f, "10,38 48x16; ")
+    now.label = ""
+    after("marks.small.gone", usual(), now, f, "10,38 24x16; ")
+
+    var over = usual()
+    over.touch.hovered = "/in/go"
+    after("marks.small.hover", usual(), over, f, "10,10 48x28; ")
+    var ring = usual()
+    ring.touch.focused = "/in/go"
+    after("marks.small.focus.unseen", usual(), ring, f, "")
+    ring.touch.ringed = true
+    after("marks.small.ring", usual(), ring, f, "8,8 52x32; ")
+    after("marks.small.ring.gone", ring, usual(), f, "8,8 52x32; ")
+    var off = usual()
+    off.enabled = false
+    after("marks.small.disabled", usual(), off, f, "22,16 24x16; ")
+    off.touch.hovered = "/in/go"
+    off.touch.focused = "/in/go"
+    off.touch.ringed = true
+    var same = usual()
+    same.enabled = false
+    after("marks.disabled.untouched", same, off, f, "")
+
+    var cut = usual()
+    cut.strength = 128
+    after("marks.small.strength", usual(), cut, f, "10,38 24x16; 10,54 16x16; ")
+    var more = usual()
+    more.extra = true
+    after("marks.small.new", usual(), more, f, "10,70 20x10; ")
+    after("marks.small.left", more, usual(), f, "10,70 20x10; ")
+    var light = usual()
+    light.dark = false
+    after("marks.light", usual(), light, f, "0,0 200x100; ")
+
+    // State follows the path, so the same button elsewhere in the order is the same button.
+    var moved = usual()
+    moved.touch.hovered = "/in/name"
+    after("marks.hover.nothing", usual(), moved, f, "")
+
+    // Two that lie on each other and change places: the pixels of one must be drawn again, though neither moved.
+    var one = marks.picture()
+    var two = marks.picture()
+    let s = marks.Style { theme: theme.usual(), dark: true, scale: lay.Scale { num: 1, den: 1 } }
+    var k = icons.none()
+    for turned in [false, true] {
+        var v = page.page(theme.STRIP)
+        for i in 0..2 {
+            let first = (i == 0) != turned
+            var y = page.box(20, 20)
+            y.ground = if first then theme.FILL else theme.DANGER
+            page.row(mut v, if first then "a" else "b", y)
+            page.end(mut v)
+        }
+        let _fine = page.finish(mut v)
+        var places = lay.arrange(v, 100, 100, s.scale, s.theme, f)
+        let same_place = copy places[1]
+        places[2] = same_place
+        places[1] = copy places[2]
+        if turned {
+            marks.build(mut two, v, places, s, marks.untouched(), f, mut k)
+        } else {
+            marks.build(mut one, v, places, s, marks.untouched(), f, mut k)
+        }
+    }
+    let swapped = told(marks.changes(one, two))
+    check("marks.order", swapped == "0,0 20x20; ", swapped)
+
+    var parts = List[pigment.Rect]()
+    marks.join(mut parts, pigment.rect(0, 0, 10, 10))
+    marks.join(mut parts, pigment.rect(50, 0, 10, 10))
+    marks.join(mut parts, pigment.rect(5, 5, 0, 4))
+    let apart = told(parts)
+    marks.join(mut parts, pigment.rect(0, 10, 10, 10))
+    let one_side = told(parts)
+    marks.join(mut parts, pigment.rect(10, 0, 40, 20))
+    let joined = apart == "0,0 10x10; 50,0 10x10; " &&
+        one_side == "50,0 10x10; 0,0 10x20; " &&
+        told(parts).count(";") <= 2
+    check("marks.join", joined, "{apart}/ {one_side}/ {told(parts)}")
+
+    var v = window(ring)
+    let _none = page.finish(mut v)
+    let places = lay.arrange(v, 200, 100, s.scale, s.theme, f)
+    let lines = marks.listed(v, places, ring.touch)
+    let wanted = lines[0] == "/ column 0,0 200x100" &&
+        lines[2] == "/in/go button 10,10 48x28 focused \"abc\"" &&
+        lines[3] == "/in/name text 10,38 24x16 \"one\"" &&
+        lines[4] == "/in/icon icon 10,54 16x16 <folder>"
+    check("marks.listed", wanted, lines[2])
+    letters.end(take f)
+    print("DONE marks")
+    0
+}

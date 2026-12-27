@@ -1,0 +1,311 @@
+//! marks: everything that is to be seen in a window, as a flat list of plain values, from the back to the front. The
+//! painter is given nothing else. So two pictures are the same exactly when their marks are, and what must be drawn again is
+//! where the marks differ.
+
+use timber.icons
+use timber.lay
+use timber.letters
+use pigment
+use timber.theme
+use timber.page
+
+/// A rectangle.
+pub const FLAT: int = 0
+
+/// A shape with round corners.
+pub const SHAPE: int = 1
+
+/// A frame with round corners.
+pub const FRAME: int = 2
+
+/// A line of text.
+pub const LETTERS: int = 3
+
+/// An icon.
+pub const ICON: int = 4
+
+/// One thing to draw. Colours are 0xAARRGGBB, not multiplied by alpha.
+pub struct Mark {
+    pub kind: int,
+    pub at: pigment.Rect,
+    /// Nothing outside of this is drawn.
+    pub clip: pigment.Rect,
+    pub ink: int,
+    /// An icon's second tone.
+    pub second: int,
+    /// The radius of corners, or an icon's number.
+    pub size: int,
+    /// The thickness of a frame, or the strength of an icon.
+    pub thick: int,
+    /// Where the letters are in the picture's bytes.
+    pub from: int,
+    pub to: int,
+}
+
+// The marks of one thing that was said, and where its path is in the picture's bytes.
+struct Owner {
+    from: int,
+    to: int,
+    first: int,
+    end: int,
+}
+
+/// All marks of a window. It is made once and filled again for each picture, so it keeps nothing but its room.
+pub struct Picture {
+    pub marks: List[Mark],
+    pub bytes: List[byte],
+    owners: List[Owner],
+}
+
+/// Which things look different because of the pointer and the keyboard, by path; "" for none.
+pub struct Touch {
+    pub hovered: str,
+    pub pressed: str,
+    pub focused: str,
+    /// The keyboard is seen to be there: it came by a key.
+    pub ringed: bool,
+}
+
+/// Nothing is touched.
+pub fn untouched() -> Touch {
+    Touch { hovered: "", pressed: "", focused: "", ringed: false }
+}
+
+/// What a picture is made with.
+pub struct Style {
+    pub theme: theme.Theme,
+    pub dark: bool,
+    pub scale: lay.Scale,
+}
+
+/// A picture of nothing.
+pub fn picture() -> Picture {
+    Picture { marks: List[Mark](), bytes: List[byte](), owners: List[Owner]() }
+}
+
+fn keep(mut p: Picture, s: str) -> int {
+    for b in s.bytes() { (mut p.bytes).push(b) }
+    p.bytes.len
+}
+
+fn colour(s: Style, role: int) -> int {
+    theme.colour(s.theme, s.dark, role)
+}
+
+// A colour at a strength of 0 to 255.
+fn faded(c: int, strength: int) -> int {
+    ((c >> 24) * strength * 2 + 255) / 510 << 24 | c & 0xffffff
+}
+
+fn mark(kind: int, at: pigment.Rect, clip: pigment.Rect, ink: int) -> Mark {
+    Mark {
+        kind: kind,
+        at: copy at,
+        clip: copy clip,
+        ink: ink,
+        second: 0,
+        size: 0,
+        thick: 0,
+        from: 0,
+        to: 0,
+    }
+}
+
+fn add(mut p: Picture, take m: Mark) {
+    (mut p.marks).push(m)
+}
+
+fn shape(mut p: Picture, at: pigment.Rect, clip: pigment.Rect, radius: int, ink: int) {
+    var m = mark(if radius == 0 then FLAT else SHAPE, at, clip, ink)
+    m.size = radius
+    add(mut p, take m)
+}
+
+// A line of text with its corner at x, y.
+fn write(
+    mut p: Picture,
+    f: letters.Face,
+    s: str,
+    size: int,
+    x: int,
+    y: int,
+    clip: pigment.Rect,
+    ink: int,
+) {
+    if s == "" then return
+    let at = pigment.rect(x, y, letters.width(f, s, size), letters.height(f, size))
+    var m = mark(LETTERS, at, clip, ink)
+    m.from = p.bytes.len
+    m.to = keep(mut p, s)
+    add(mut p, take m)
+}
+
+fn spare(room: int, length: int, how: int) -> int {
+    if room <= length || how == page.START then return 0
+    if how == page.CENTRE then (room - length) / 2 else room - length
+}
+
+fn of_text(mut p: Picture, n: page.Node, o: lay.Place, s: Style, f: letters.Face) {
+    let size = lay.style_px(s.theme, s.scale, n.style)
+    let ink = faded(colour(s, n.ink), n.strength)
+    let high = letters.height(f, size)
+    if n.kind == page.TEXT {
+        let text = letters.fit(f, n.text, size, o.at.w, n.cut == page.CUT_MIDDLE)
+        let x = o.at.x + spare(o.at.w, letters.width(f, text, size), n.along)
+        write(mut p, f, text, size, x, o.at.y + spare(o.at.h, high, page.CENTRE), o.clip, ink)
+        return
+    }
+    var y = o.at.y
+    for text in letters.lines(f, n.text, size, o.at.w) {
+        let x = o.at.x + spare(o.at.w, letters.width(f, text, size), n.along)
+        write(mut p, f, text, size, x, y, o.clip, ink)
+        y += high
+    }
+}
+
+fn of_icon(mut p: Picture, n: page.Node, o: lay.Place, s: Style, mut k: icons.Icons) {
+    let side = lay.px(s.scale, n.points)
+    let small = theme.measure(s.theme, theme.ICON_SMALL)
+    let found = icons.find(mut k, n.icon, n.other, n.points, small)
+    let at = pigment.rect(
+        o.at.x + spare(o.at.w, side, n.along),
+        o.at.y + spare(o.at.h, side, page.CENTRE),
+        side,
+        side,
+    )
+    var m = mark(ICON, at, o.clip, colour(s, theme.QUIET))
+    m.size = found
+    m.thick = n.strength
+    if n.points <= small {
+        // An outline has the colour of the text beside it.
+        m.ink = colour(s, n.ink)
+        m.second = m.ink
+    } else if icons.is_folder(n.icon) {
+        m.ink = colour(s, theme.FOLDER_1)
+        m.second = colour(s, theme.FOLDER_2)
+    } else if found != icons.STAND_IN {
+        m.ink = colour(s, theme.TONE_1)
+        m.second = colour(s, theme.TONE_2)
+    }
+    add(mut p, take m)
+}
+
+fn of_button(
+    mut p: Picture,
+    n: page.Node,
+    path: str,
+    o: lay.Place,
+    around: pigment.Rect,
+    s: Style,
+    touch: Touch,
+    f: letters.Face,
+) {
+    let pressed = n.enabled && touch.pressed == path && touch.hovered == path
+    let strong = n.enabled && (n.usual || pressed)
+    let over = n.enabled && touch.hovered == path
+    let ground = if strong then theme.FILL else if over then theme.HOVER else theme.CONTROL
+    let ink = if !n.enabled then theme.OFF else if strong then theme.ON_FILL else theme.TEXT
+    let radius = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
+    shape(mut p, o.at, o.clip, radius, colour(s, ground))
+    let size = lay.style_px(s.theme, s.scale, page.BODY)
+    let text = letters.fit(f, n.text, size, o.at.w, false)
+    let x = o.at.x + spare(o.at.w, letters.width(f, text, size), page.CENTRE)
+    let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
+    write(mut p, f, text, size, x, y, o.clip, colour(s, ink))
+    if touch.ringed && n.enabled && touch.focused == path {
+        // Outside the button, and so also outside its place and often outside its row.
+        let thick = lay.px(s.scale, theme.measure(s.theme, theme.RING_THICK))
+        let r = pigment.rect(o.at.x - thick, o.at.y - thick, o.at.w + 2 * thick, o.at.h + 2 * thick)
+        var m = mark(FRAME, r, around, colour(s, theme.RING))
+        m.size = radius + thick
+        m.thick = thick
+        add(mut p, take m)
+    }
+}
+
+// The number of the nearest box around a thing that has a ground, or of the window. A ring is cut there and not at the
+// boxes between, which only say where things stand.
+fn ground_of(v: page.Page, i: int) -> int {
+    var at = v.nodes[i].up
+    while at > 0 && v.nodes[at].ground < 0 { at = v.nodes[at].up }
+    at
+}
+
+/// Fill `p` with the marks of a window.
+pub fn build(
+    mut p: Picture,
+    v: page.Page,
+    places: List[lay.Place],
+    s: Style,
+    touch: Touch,
+    f: letters.Face,
+    mut k: icons.Icons,
+) {}
+
+fn same_rect(a: pigment.Rect, b: pigment.Rect) -> bool {
+    a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h
+}
+
+fn same_bytes(a: Picture, from: int, to: int, b: Picture, at: int, end: int) -> bool {
+    if to - from != end - at then return false
+    for i in 0..to - from { if a.bytes[from + i] != b.bytes[at + i] then return false }
+    true
+}
+
+fn same(a: Picture, i: int, b: Picture, j: int) -> bool {
+    a.marks[i].kind == b.marks[j].kind &&
+        same_rect(a.marks[i].at, b.marks[j].at) &&
+        same_rect(a.marks[i].clip, b.marks[j].clip) &&
+        a.marks[i].ink == b.marks[j].ink &&
+        a.marks[i].second == b.marks[j].second &&
+        a.marks[i].size == b.marks[j].size &&
+        a.marks[i].thick == b.marks[j].thick &&
+        same_bytes(a, a.marks[i].from, a.marks[i].to, b, b.marks[j].from, b.marks[j].to)
+}
+
+fn pixels(r: pigment.Rect) -> int {
+    r.w * r.h
+}
+
+fn around(a: pigment.Rect, b: pigment.Rect) -> pigment.Rect {
+    let x = if a.x < b.x then a.x else b.x
+    let y = if a.y < b.y then a.y else b.y
+    let right = if a.x + a.w > b.x + b.w then a.x + a.w else b.x + b.w
+    let foot = if a.y + a.h > b.y + b.h then a.y + a.h else b.y + b.h
+    pigment.rect(x, y, right - x, foot - y)
+}
+
+/// Add a rectangle to a list. Two become one where that is no more to draw than both.
+pub fn join(mut parts: List[pigment.Rect], r: pigment.Rect) {}
+
+fn seen(p: Picture, i: int) -> pigment.Rect {
+    pigment.meet(p.marks[i].at, p.marks[i].clip)
+}
+
+fn all_of(mut parts: List[pigment.Rect], p: Picture, first: int, end: int) {
+    for i in first..end { join(mut parts, seen(p, i)) }
+}
+
+fn path_of(p: Picture, i: int) -> str {
+    var b = List[byte]()
+    for at in p.owners[i].from..p.owners[i].to { (mut b).push(p.bytes[at]) }
+    str_from_utf8(b) else ""
+}
+
+/// Where the picture `new` differs from `old`. Things are compared with what stood at the same path.
+pub fn changes(old: Picture, new: Picture) -> List[pigment.Rect] {
+    [pigment.rect(1, 1, 1, 1)]
+}
+
+fn kind_name(kind: int) -> str {
+    // In the order of the numbers in `page`.
+    let names = ["row", "column", "text", "paragraph", "icon", "line", "space", "button"]
+    copy names[kind]
+}
+
+/// What is in the window, one line for each thing: its path, what it is, where it is, its state and its text. For rows.
+pub fn listed(v: page.Page, places: List[lay.Place], touch: Touch) -> List[str] {
+    var out = List[str]()
+    for i in 0..v.nodes.len { (mut out).push("") }
+    out
+}

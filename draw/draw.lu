@@ -1,0 +1,94 @@
+//! draw: from marks to pixels. Only this module and `letters` call pigment to draw. It draws the parts of a window that
+//! changed, and remembers for each of two shared buffers what it has not got yet.
+
+use timber.letters
+use timber.marks
+use pigment
+
+/// What drawing needs besides the letters. End it when done.
+pub struct Tools {
+    shapes: pigment.Shapes,
+}
+
+/// Room for corners of up to `largest` pixels, 1 to 128. A larger one is drawn as `largest`.
+pub fn tools(largest: int) -> Tools ! {no_memory} {
+    Tools { shapes: pigment.shapes(largest)? }
+}
+
+/// Give it back.
+pub fn end(take k: Tools) {
+    pigment.end_shapes(take k.shapes)
+}
+
+fn ink_of(c: int) -> pigment.Color {
+    pigment.rgba(c >> 16 & 255, c >> 8 & 255, c & 255, c >> 24)
+}
+
+fn faded(c: int, strength: int) -> int {
+    ((c >> 24) * strength * 2 + 255) / 510 << 24 | c & 0xffffff
+}
+
+fn one(
+    mut b: pigment.Bitmap,
+    a: pigment.Area,
+    p: marks.Picture,
+    i: int,
+    mut k: Tools,
+    mut f: letters.Face,
+) {
+    let m = copy p.marks[i]
+    let ink = ink_of(m.ink)
+    if m.kind == marks.FLAT {
+        pigment.tint(mut b, a, m.at, ink)
+    } else if m.kind == marks.SHAPE {
+        pigment.fill_round(mut b, a, mut k.shapes, pigment.round(m.at, m.size), ink)
+    } else if m.kind == marks.FRAME {
+        pigment.outline_round(mut b, a, mut k.shapes, pigment.round(m.at, m.size), m.thick, ink)
+    } else if m.kind == marks.LETTERS {
+        letters.draw(mut b, a, m.at.x, m.at.y, p.bytes, m.from, m.to, mut f, ink)
+    } else {
+        // Until icons can be drawn, every one of them is the plain shape for one that is missing.
+        let side = m.at.w
+        let thick = if side < 16 then 1 else side / 16
+        let shape = pigment.rect(m.at.x + thick, m.at.y + thick, side - 2 * thick, side - 2 * thick)
+        let round = pigment.round(shape, side / 8)
+        pigment.outline_round(mut b, a, mut k.shapes, round, thick, ink_of(faded(m.ink, m.thick)))
+    }
+}
+
+/// Draw everything of `p` that is to be seen in `parts` of the bitmap. The marks must cover those parts, as a window's
+/// ground does.
+pub fn paint(
+    mut b: pigment.Bitmap,
+    p: marks.Picture,
+    parts: List[pigment.Rect],
+    mut k: Tools,
+    mut f: letters.Face,
+) {
+    let tone = parts[0].w % 256
+    pigment.fill(
+        mut b,
+        pigment.area(b),
+        pigment.rect(0, 0, pigment.width(b), pigment.height(b)),
+        pigment.rgb(tone, 0, 0),
+    )
+}
+
+/// What each of two buffers has missed since it was last brought up to date.
+pub struct Owed {
+    first: List[pigment.Rect],
+    second: List[pigment.Rect],
+}
+
+/// Nothing is owed.
+pub fn owed() -> Owed {
+    Owed { first: List[pigment.Rect](), second: List[pigment.Rect]() }
+}
+
+/// These parts of the picture changed: neither buffer has them.
+pub fn note(mut o: Owed, parts: List[pigment.Rect]) {}
+
+/// What buffer 0 or 1 must get. From then on it owes nothing.
+pub fn settle(mut o: Owed, which: int) -> List[pigment.Rect] {
+    List[pigment.Rect]()
+}

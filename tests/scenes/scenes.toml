@@ -1,0 +1,81 @@
+# What the windows of tests/scenes/main.lu must look like, worked out by hand. tools/draw-goldens draws them from this, the
+# theme file, the font file and pigment's written rules, with no part of timber. Lengths are in points; at scale 2 each is
+# twice as many pixels. The first word of a step is what is drawn, the last are a role of the theme and a strength.
+#
+#   flat X Y W H ROLE              a rectangle
+#   round X Y W H R ROLE           with corners of this radius
+#   frame X Y W H R THICK ROLE     only its edge, inside
+#   text X Y ROLE STRENGTH TEXT    letters of 8 by 16; a `~` is the frame for a missing letter that is two cells wide
+#   icon X Y SIDE ROLE STRENGTH    the plain shape for a picture that is not there: a frame a sixteenth of the side thick,
+#                                  as far from the edge, and corners of an eighth, in whole pixels
+
+[[scene]]
+name = "panel"
+size = [160, 100]
+draw = [
+    "flat 0 0 160 100 strip",
+    "icon 6 6 16 text 255",
+    "text 30 6 text 255 Home",
+    "text 98 6 quiet 255 3 items",
+    "round 6 26 148 68 6 sheet",
+    "text 14 34 text 255 notes.txt",
+    "flat 14 54 132 1 line",
+    "text 14 59 text 128 cut.txt",
+]
+
+[[scene]]
+name = "buttons"
+size = [152, 80]
+draw = [
+    "flat 0 0 152 80 sheet",
+    "round 8 8 72 28 6 hover",
+    "text 20 14 text 255 Cancel",
+    "round 88 8 56 28 6 fill",
+    "text 100 14 on_fill 255 Save",
+    "round 8 44 64 28 6 control",
+    "text 20 50 off 255 Paste",
+    "round 80 44 56 28 6 control",
+    "text 92 50 text 255 Skip",
+    "frame 78 42 60 32 8 2 ring",
+]
+
+[[scene]]
+name = "pressed"
+size = [136, 44]
+draw = [
+    "flat 0 0 136 44 menu",
+    "round 8 8 56 28 6 control",
+    "text 20 14 text 255 Open",
+    "round 72 8 56 28 6 fill",
+    "text 84 14 on_fill 255 Stop",
+]
+
+[[scene]]
+name = "texts"
+size = [120, 88]
+draw = [
+    "flat 0 0 120 88 sheet",
+    "text 4 4 text 255 holiday photo…",
+    "text 4 20 text 255 holiday…to.jpg",
+    "text 76 36 quiet 255 right",
+    "text 48 52 danger 255 mid",
+    "text 4 68 text 255 ~x",
+]
+
+[[scene]]
+name = "paragraph"
+size = [100, 44]
+draw = [
+    "flat 0 0 100 44 sheet",
+    "text 6 6 text 255 one two",
+    "text 6 22 text 255 three four",
+]
+
+[[scene]]
+name = "icons"
+size = [112, 80]
+draw = [
+    "flat 0 0 112 80 sheet",
+    "icon 8 8 64 folder1 255",
+    "icon 80 8 24 quiet 128",
+]
