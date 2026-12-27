@@ -1,5 +1,6 @@
 //! From the name of an icon to its file.
 
+use std.fs
 use timber.icons
 
 fn check(name: str, ok: bool, got: str) {
@@ -9,6 +10,52 @@ fn check(name: str, ok: bool, got: str) {
 fn put(mut k: icons.Icons, from: int, file: str) -> int {
     let empty = List[byte]()
     icons.add(mut k, from, file, empty)
+}
+
+// The pictures that come with timber, which the runner puts in `ours`. Each line of names.txt is a name and `both`, or a name
+// and `outline` if it is only ever shown small.
+fn check_ours() {
+    var k = icons.none()
+    icons.gather(mut k, icons.OURS, "ours")
+    let bytes = fs.read_bytes("ours/names.txt") else |_| List[byte]()
+    let list = str_from_utf8(bytes) else ""
+    var names: int = 0
+    var files: int = 0
+    var wrong = ""
+    var lost = ""
+    for line in list.lines() {
+        if line == "" { continue }
+        names += 1
+        let both = line.ends_with(" both")
+        if !both && !line.ends_with(" outline") {
+            wrong = wrong + "line {names}; "
+            continue
+        }
+        let name = line[0..line.len - (if both then 5 else 8)]
+        files += if both then 2 else 1
+        for size in [16, 64] {
+            let n = icons.find(mut k, name, "", size, 16)
+            if n < 0 {
+                lost = lost + "{name} at {size}; "
+            } else if icons.bytes_of(k, n).len == 0 {
+                wrong = wrong + "{name} is empty; "
+            }
+        }
+        // A small size must have its outline and a large one its filled picture, if the list says that there is one.
+        let small = icons.find(mut k, name, "", 16, 16)
+        let large = icons.find(mut k, name, "", 64, 16)
+        if (small != large) != both { wrong = wrong + "{name}; " }
+    }
+    for n in icons.take_said(mut k) {
+        if !n.starts_with("there is no icon") { wrong = wrong + n + "; " }
+    }
+    let there = icons.count(k)
+    check(
+        "icons.set.files",
+        names > 0 && there == files && wrong == "",
+        "{names} names, {files} files listed, {there} there; {wrong}",
+    )
+    check("icons.set.find", names > 0 && lost == "", "{names} names; {lost}")
 }
 
 fn main() {
@@ -89,5 +136,6 @@ fn main() {
         icons.count(g) == 2 && held == 5 && all == want,
         "{icons.count(g)} {held} {all}",
     )
+    check_ours()
     print("DONE icons")
 }

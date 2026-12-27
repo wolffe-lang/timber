@@ -67,6 +67,8 @@ def stage(family):
         if path.is_dir() and any(path.glob("*.lu")):
             (home / "timber" / path.name).symlink_to(path)
     (home / "pigment").symlink_to(ROOT / ".deps" / "pigment")
+    if family == "icons" and (ROOT / "icons/set").is_dir():
+        shutil.copytree(ROOT / "icons/set", home / "ours")
     return home
 
 

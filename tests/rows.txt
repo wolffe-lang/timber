@@ -46,6 +46,8 @@ icons.add.no.name
 icons.dots
 icons.folder
 icons.gather
+icons.set.files
+icons.set.find
 page.paths
 page.up
 page.share
