@@ -63,8 +63,17 @@ pub const DANGER: int = 19
 /// The first of the seven colours for labels; the others follow it.
 pub const LABEL_1: int = 20
 
+/// The edge of the button that closes a window; the button is LABEL_1. The display server draws the three buttons.
+pub const CLOSE_EDGE: int = 27
+
+/// The edge of the one that puts it away; the button is the third label's colour.
+pub const AWAY_EDGE: int = 28
+
+/// The edge of the one that lets it grow; the button is the fourth label's colour.
+pub const GROW_EDGE: int = 29
+
 /// How many roles there are.
-pub const ROLES: int = 27
+pub const ROLES: int = 30
 
 /// The height of a row.
 pub const ROW: int = 0
@@ -185,6 +194,9 @@ fn role_names() -> List[str] {
         "label5",
         "label6",
         "label7",
+        "close_edge",
+        "away_edge",
+        "grow_edge",
     ]
 }
 
