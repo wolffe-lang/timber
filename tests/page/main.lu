@@ -1,0 +1,62 @@
+//! What can be said about a window, and what is wrong to say.
+
+use timber.page
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+fn wrong(name: str, mut v: page.Page, want: str) {
+    let got = page.finish(mut v)
+    check(name, got == want, got)
+}
+
+fn main() {
+    let plain = page.box(page.FILL, page.NATURAL)
+    let ink = page.look(3)
+    var v = page.page(0)
+    page.row(mut v, "bar", plain)
+    page.button(mut v, "back", "Back", true, false)
+    page.text(mut v, "", "title", ink)
+    page.space(mut v, page.FILL)
+    page.end(mut v)
+    page.column(mut v, "", plain)
+    page.text(mut v, "back", "the same key elsewhere", ink)
+    page.end(mut v)
+    let none = page.finish(mut v)
+    var paths = ""
+    for p in v.paths { paths = paths + p + " " }
+    check(
+        "page.paths",
+        none == "" && paths == " /bar /bar/back /bar/#1 /bar/#2 /#1 /#1/back ",
+        none + paths,
+    )
+    let ups = "{v.nodes[1].up} {v.nodes[2].up} {v.nodes[4].up} {v.nodes[5].up} {v.nodes[6].up}"
+    check("page.up", ups == "0 1 1 0 5", ups)
+    check("page.share", page.share(1) == page.FILL && page.share(3) == -4, "{page.share(3)}")
+
+    var a = page.page(0)
+    page.row(mut a, "bar", plain)
+    wrong("page.wrong.not.ended", mut a, "/bar: it was not ended")
+    var b = page.page(0)
+    page.row(mut b, "bar", plain)
+    page.end(mut b)
+    page.end(mut b)
+    wrong("page.wrong.ended.twice", mut b, "an end with nothing to end")
+    var c = page.page(0)
+    page.row(mut c, "bar", plain)
+    page.text(mut c, "x", "one", ink)
+    page.text(mut c, "x", "two", ink)
+    page.end(mut c)
+    wrong("page.wrong.twice", mut c, "/bar/x: this key stands twice")
+    var d = page.page(0)
+    page.button(mut d, "go", "", true, false)
+    wrong("page.wrong.no.name", mut d, "/go: a control without a name")
+    var e = page.page(0)
+    page.button(mut e, "", "Go", true, false)
+    wrong("page.wrong.no.key", mut e, "/#0: a control without a key")
+    var f = page.page(0)
+    page.text(mut f, "a/b", "one", ink)
+    wrong("page.wrong.key", mut f, "/a/b: a key has no / and does not begin with #")
+    print("DONE page")
+}

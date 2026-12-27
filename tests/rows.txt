@@ -38,6 +38,15 @@ icons.find.no.name
 icons.add.no.name
 icons.folder
 icons.gather
+page.paths
+page.up
+page.share
+page.wrong.not.ended
+page.wrong.ended.twice
+page.wrong.twice
+page.wrong.no.name
+page.wrong.no.key
+page.wrong.key
 contrast.dark.text
 contrast.dark.quiet
 contrast.dark.on_fill

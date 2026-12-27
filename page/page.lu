@@ -1,0 +1,289 @@
+//! page: what a program says about its window, as plain values: boxes, texts, icons, buttons, one after the other, with a
+//! beginning and an end for whatever holds others. It is made again each time the program's data changed, and given back
+//! after that turn. Nothing here knows a pixel.
+
+/// A length that is as large as what is inside.
+pub const NATURAL: int = -1
+
+/// A length that takes what is left over.
+pub const FILL: int = -2
+
+/// Puts what it holds side by side.
+pub const ROW: int = 0
+
+/// Puts it one under the other.
+pub const COLUMN: int = 1
+
+/// One line of text.
+pub const TEXT: int = 2
+
+/// Text of several lines, broken between words.
+pub const PARAGRAPH: int = 3
+
+/// An icon.
+pub const ICON: int = 4
+
+/// A line between two things.
+pub const LINE: int = 5
+
+/// Room.
+pub const SPACE: int = 6
+
+/// A button.
+pub const BUTTON: int = 7
+
+/// At the beginning: left or top.
+pub const START: int = 0
+
+/// In the middle.
+pub const CENTRE: int = 1
+
+/// At the end.
+pub const END: int = 2
+
+/// A text that does not fit is cut at its end.
+pub const CUT_END: int = 0
+
+/// It is cut in the middle, so that the ending of a file's name stays.
+pub const CUT_MIDDLE: int = 1
+
+/// Ordinary text.
+pub const BODY: int = 0
+
+/// Small text.
+pub const SMALL: int = 1
+
+/// Drawn at full strength.
+pub const FULL: int = 255
+
+/// Takes `weight` parts of what is left over.
+pub fn share(weight: int) -> int {
+    0
+}
+
+/// How a row or a column lies and looks. Lengths are in points.
+pub struct Box {
+    pub wide: int,
+    pub high: int,
+    /// The least length along the row or column it is in, for one that fills.
+    pub least: int,
+    pub pad: int,
+    pub gap: int,
+    /// Where things stand across the direction in which they follow each other.
+    pub across: int,
+    /// The role of its ground, or -1.
+    pub ground: int,
+    pub round: int,
+}
+
+/// A box of this size with no ground and no room around what it holds.
+pub fn box(wide: int, high: int) -> Box {
+    Box { wide: wide, high: high, least: 0, pad: 0, gap: 0, across: START, ground: -1, round: 0 }
+}
+
+/// How a text or an icon looks.
+pub struct Look {
+    pub wide: int,
+    pub least: int,
+    /// The role of its colour.
+    pub ink: int,
+    pub style: int,
+    pub cut: int,
+    /// Where it stands in room that is wider.
+    pub along: int,
+    /// How strongly it is drawn, 0 to 255.
+    pub strength: int,
+}
+
+/// Text or an icon in the colour of a role.
+pub fn look(ink: int) -> Look {
+    Look {
+        wide: NATURAL,
+        least: 0,
+        ink: ink,
+        style: BODY,
+        cut: CUT_END,
+        along: START,
+        strength: FULL,
+    }
+}
+
+/// One thing that was said.
+pub struct Node {
+    pub kind: int,
+    /// The number of what holds it; -1 for the window.
+    pub up: int,
+    pub key: str,
+    pub wide: int,
+    pub high: int,
+    pub least: int,
+    pub pad: int,
+    pub gap: int,
+    pub across: int,
+    pub ground: int,
+    pub round: int,
+    pub ink: int,
+    pub style: int,
+    pub cut: int,
+    pub along: int,
+    pub strength: int,
+    pub text: str,
+    /// An icon's name, and the one to take when there is none of that name.
+    pub icon: str,
+    pub other: str,
+    pub points: int,
+    pub enabled: bool,
+    /// The button that Enter presses.
+    pub usual: bool,
+}
+
+/// All that was said.
+pub struct Page {
+    pub nodes: List[Node],
+    /// The place of each node, as the keys of all that hold it, with a / before each. Made by `finish`.
+    pub paths: List[str],
+    // The numbers of the boxes that have not ended.
+    open: List[int],
+    // An `end` too many.
+    extra: bool,
+}
+
+/// Nothing said yet about a window whose ground has this role. What is said stands one under the other.
+pub fn page(ground: int) -> Page {
+    var v = Page { nodes: List[Node](), paths: List[str](), open: List[int](), extra: false }
+    var b = box(FILL, FILL)
+    b.ground = ground
+    begin(mut v, COLUMN, "", b)
+    v
+}
+
+fn plain(kind: int, key: str) -> Node {
+    Node {
+        kind: kind,
+        up: -1,
+        key: key,
+        wide: NATURAL,
+        high: NATURAL,
+        least: 0,
+        pad: 0,
+        gap: 0,
+        across: START,
+        ground: -1,
+        round: 0,
+        ink: 0,
+        style: BODY,
+        cut: CUT_END,
+        along: START,
+        strength: FULL,
+        text: "",
+        icon: "",
+        other: "",
+        points: 0,
+        enabled: true,
+        usual: false,
+    }
+}
+
+fn put(mut v: Page, take n: Node) {
+    (mut v.nodes).push(n)
+}
+
+fn begin(mut v: Page, kind: int, key: str, b: Box) {
+    var n = plain(kind, key)
+    n.wide = b.wide
+    n.high = b.high
+    n.least = b.least
+    n.pad = b.pad
+    n.gap = b.gap
+    n.across = b.across
+    n.ground = b.ground
+    n.round = b.round
+    let at = v.nodes.len
+    put(mut v, take n)
+    (mut v.open).push(at)
+}
+
+/// Begin a box whose things stand side by side. The key may be left empty where nothing needs to find the box again.
+pub fn row(mut v: Page, key: str, b: Box) {
+    begin(mut v, ROW, key, b)
+}
+
+/// Begin a box whose things stand one under the other.
+pub fn column(mut v: Page, key: str, b: Box) {
+    begin(mut v, COLUMN, key, b)
+}
+
+/// End the box begun last.
+pub fn end(mut v: Page) {
+    // The window itself is ended by `finish`.
+    if v.open.len <= 1 {
+        v.extra = true
+        return
+    }
+    let _last = (mut v.open).pop() else return
+}
+
+fn dress(mut n: Node, l: Look) {
+    n.wide = l.wide
+    n.least = l.least
+    n.ink = l.ink
+    n.style = l.style
+    n.cut = l.cut
+    n.along = l.along
+    n.strength = l.strength
+}
+
+/// One line of text.
+pub fn text(mut v: Page, key: str, s: str, l: Look) {
+    var n = plain(TEXT, key)
+    dress(mut n, l)
+    n.text = s
+    put(mut v, take n)
+}
+
+/// Text of as many lines as it needs.
+pub fn paragraph(mut v: Page, key: str, s: str, l: Look) {
+    var n = plain(PARAGRAPH, key)
+    dress(mut n, l)
+    n.text = s
+    put(mut v, take n)
+}
+
+/// An icon by its name, or by the name `other` if there is none of that name.
+pub fn icon(mut v: Page, key: str, name: str, other: str, points: int, l: Look) {
+    var n = plain(ICON, key)
+    dress(mut n, l)
+    n.icon = name
+    n.other = other
+    n.points = points
+    put(mut v, take n)
+}
+
+/// A line across the box it is in, in the colour of a role.
+pub fn line(mut v: Page, ink: int) {
+    var n = plain(LINE, "")
+    n.ink = ink
+    put(mut v, take n)
+}
+
+/// Room along the box it is in: a length, or a share of what is left.
+pub fn space(mut v: Page, length: int) {
+    var n = plain(SPACE, "")
+    n.wide = length
+    n.high = length
+    put(mut v, take n)
+}
+
+/// A button. It must have a key and a label; `usual` marks the one that Enter presses.
+pub fn button(mut v: Page, key: str, label: str, enabled: bool, usual: bool) {
+    var n = plain(BUTTON, key)
+    n.text = label
+    n.enabled = enabled
+    n.usual = usual
+    put(mut v, take n)
+}
+
+/// Nothing more will be said. Answers what is wrong with it, beginning with the place, or "".
+pub fn finish(mut v: Page) -> str {
+    "not looked at"
+}
