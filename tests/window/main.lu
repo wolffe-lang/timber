@@ -5,6 +5,7 @@
 //! l  the other colours            a  count pictures from here
 //! e  show the same a thousand times
 //! i  say how many pictures went out since `a`
+//! f  say whether the first picture that went out had rows in its list
 //! c  change with every turn for a second, and say whether that made a picture for each frame and no more
 //! w  how often it woke            m  show a thousand different windows in one turn
 //! x  describe a wrong window      g  show ten thousand different windows
@@ -12,11 +13,13 @@
 //!
 //! With the argument `poll` it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
 //! shows a thousand different windows in the turn that sent the first picture, when the other buffer is still free.
+//! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened.
 
 use std.fs
 use std.poll
 use std.time
 use timber.page
+use timber.pick
 use timber.theme
 use timber.ui
 
@@ -35,6 +38,21 @@ fn describe(n: int) -> page.Page {
     page.button(mut v, "two", "Two", true, false)
     page.button(mut v, "off", "Off", false, false)
     page.end(mut v)
+    page.end(mut v)
+    v
+}
+
+// A thousand rows, of which only those in sight are said.
+fn describe_list(u: ui.Ui, chosen: pick.Pick) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.list(mut v, "files", "Files", 1000, chosen.lead, 28, page.box(page.FILL, page.FILL))
+    let sight = ui.visible(u, "/files", 1000)
+    for i in sight.first..sight.end {
+        page.item(mut v, i, pick.has(chosen, i), 0)
+        page.space(mut v, 8)
+        page.text(mut v, "name", "row {i}", page.look(theme.TEXT))
+        page.end(mut v)
+    }
     page.end(mut v)
     v
 }
@@ -71,6 +89,11 @@ fn main() -> int {
     print("pid {os_pid()}")
     let words = env_args()
     let own = words.len > 0 && words[0] == "poll"
+    let listed = words.len > 0 && words[0] == "list"
+    var chosen = pick.none()
+    // How many rows the last description had, and the one that went out first.
+    var rows: int = 0
+    var first: int = -1
     var burst = words.len > 0 && words[0] == "burst"
     var w = poll.open() else return 1
     let key = if own then (ui.watch(u, mut w) else return 1) else -1
@@ -109,6 +132,11 @@ fn main() -> int {
                 } else if e.kind == ui.PRESSED {
                     n += 1
                     ui.title(mut u, "pressed {e.path}")
+                } else if e.kind == ui.PICKED {
+                    pick.apply(mut chosen, e.how, e.index, 1000)
+                    ui.title(mut u, "picked {chosen.lead} of {pick.count(chosen)}")
+                } else if e.kind == ui.OPENED {
+                    ui.title(mut u, "opened {e.index}")
                 } else if e.kind == ui.TYPED {
                     match copy e.text {
                         "l" => ui.set_dark(mut u, !ui.is_dark(u)),
@@ -116,6 +144,7 @@ fn main() -> int {
                         "x" => wrong(mut u),
                         "a" => { counted = u.sent },
                         "e" => many(mut u, "alike", n, 1000, true),
+                        "f" => ui.title(mut u, if first > 0 then "first some" else "first none"),
                         "i" => ui.title(mut u, "sent {u.sent - counted}"),
                         "c" => {
                             until = time.monotonic_ns() + 1000000000
@@ -134,6 +163,7 @@ fn main() -> int {
                     }
                 }
             }
+            if first < 0 && u.sent > 0 { first = rows }
             if until > 0 {
                 n += 1
                 if time.monotonic_ns() > until {
@@ -144,7 +174,9 @@ fn main() -> int {
                 }
             }
             if going {
-                var v = describe(n)
+                let sight = ui.visible(u, "/files", 1000)
+                rows = sight.end - sight.first
+                var v = if listed then describe_list(u, chosen) else describe(n)
                 assert(ui.show(mut u, mut v) == "")
                 if burst && u.sent == 1 {
                     burst = false

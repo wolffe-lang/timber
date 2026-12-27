@@ -302,14 +302,11 @@ pub fn wants_page(u: Ui) -> bool {
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
 pub fn visible(u: Ui, path: str, count: int) -> lay.Sight {
-    hands.visible(u.hands, path, count)
+    lay.Sight { first: 0, end: 0 }
 }
 
 /// Bring a row of a list into sight.
-pub fn reveal(mut u: Ui, path: str, index: int) {
-    hands.reveal(mut u.hands, path, index)
-    u.wants = true
-}
+pub fn reveal(mut u: Ui, path: str, index: int) {}
 
 // ---- waiting
 

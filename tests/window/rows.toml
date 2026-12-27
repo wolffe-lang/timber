@@ -206,3 +206,50 @@ close
 wait exit 0
 wait windows 0
 '''
+
+[[row]]
+name = "window.list"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 50
+# Towards the user, so three rows down: the pointer is on the fifth.
+wheel -1
+click
+wait title picked 4 of 1
+key down
+wait title picked 5 of 1
+key shift+down
+wait title picked 6 of 2
+key end
+wait title picked 999 of 1
+key enter
+wait title opened 999
+screen 1279 799
+pause 200
+save window-list
+'''
+
+[[row]]
+name = "window.list.twice"
+run = ["list"]
+steps = '''
+wait windows 1
+point 50 50
+click
+wait title picked 1 of 1
+click
+wait title opened 1
+'''
+
+[[row]]
+name = "window.list.first"
+run = ["list"]
+steps = '''
+wait windows 1
+type f
+wait title first some
+'''

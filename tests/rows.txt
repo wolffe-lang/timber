@@ -231,7 +231,11 @@ window.burst
 window.newest
 window.wrong
 window.close
+window.list
+window.list.twice
+window.list.first
 window.idle
+window.list.idle
 window.steady
 window.server.gone
 window.no.server

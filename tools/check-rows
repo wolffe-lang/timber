@@ -273,19 +273,20 @@ def window(server, wanted, quiet, failures):
 
     # Nobody wakes. The program says how often its wait ended: ten quiet seconds may add no more than typing the question
     # itself does, give or take how many messages came together. On Linux, no thread of it may have run at all for as long.
-    at = place()
-    host = play(at, "wait windows 1\npoint 20 45\npause 500\ntype w\npause 500\ntype w\npause 10000\ntype w\npause 300\n")
-    until(lambda: len(re.findall(r"^woke ", (at / "said").read_text(), re.M)) == 2, seconds=20)
-    time.sleep(1)
-    pid = int(re.search(r"pid (\d+)", (at / "said").read_text() + "pid 0")[1])
-    before = switches(pid)
-    time.sleep(7)
-    ran = switches(pid) - before
-    host.wait(timeout=60)
-    woke = [int(x) for x in re.findall(r"^woke (\d+)$", (at / "said").read_text(), re.M)]
-    fine = host.returncode == 0 and len(woke) == 3 and woke[2] - woke[1] <= woke[1] - woke[0] + 1 and ran == 0
-    say("window.idle", "" if fine else f"woke {woke}, ran {ran} times in 7 s, exit {host.returncode}")
-    shutil.rmtree(at, ignore_errors=True)
+    for name, more in (("window.idle", []), ("window.list.idle", ["list"])):
+        at = place()
+        host = play(at, "wait windows 1\npoint 20 45\npause 500\ntype w\npause 500\ntype w\npause 10000\ntype w\npause 300\n", *more)
+        until(lambda: len(re.findall(r"^woke ", (at / "said").read_text(), re.M)) == 2, seconds=20)
+        time.sleep(1)
+        pid = int(re.search(r"pid (\d+)", (at / "said").read_text() + "pid 0")[1])
+        before = switches(pid)
+        time.sleep(7)
+        ran = switches(pid) - before
+        host.wait(timeout=60)
+        woke = [int(x) for x in re.findall(r"^woke (\d+)$", (at / "said").read_text(), re.M)]
+        fine = host.returncode == 0 and len(woke) == 3 and woke[2] - woke[1] <= woke[1] - woke[0] + 1 and ran == 0
+        say(name, "" if fine else f"woke {woke}, ran {ran} times in 7 s, exit {host.returncode}")
+        shutil.rmtree(at, ignore_errors=True)
 
     # Ten thousand windows leave no more memory in use than ten thousand before them.
     at = place()
