@@ -55,7 +55,7 @@ def follow(args):
     try:
         out, err = p.communicate()
     except BaseException:
-        p.kill()
+        p.terminate()
         p.communicate(timeout=30)
         raise
     return p.returncode, out + err

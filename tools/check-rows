@@ -193,7 +193,7 @@ def finish(p):
     """Ends the program and whatever it started, also when it is gone itself and has left them behind. Answers its processor
     time, if it had not ended before."""
     try:
-        p.kill()
+        os.killpg(p.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         # Nothing is left of them. A Mac says it is not permitted when only the ended one is there.
         pass
@@ -206,7 +206,7 @@ def mind_the_end():
     """Whatever ends this program but SIGKILL, what it started ends too."""
     atexit.register(lambda: [finish(p) for p in list(STARTED)])
     for number in (signal.SIGTERM, signal.SIGHUP):
-        pass
+        signal.signal(number, lambda n, _: sys.exit(128 + n))
 
 
 def resident(pid):
