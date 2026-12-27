@@ -3,8 +3,9 @@ pkg {
     version: "0.0.0",
     edition: "1",
 
-    // ffi and fs come with pigment. timber's own files read the theme and the icons, and call nothing foreign.
-    capabilities: [ffi, fs],
+    // ffi comes with pigment, and timber's own files call nothing foreign. fs is for the theme and the icons, net for the
+    // display server's socket on this machine, and env says where that is.
+    capabilities: [env, ffi, fs, net],
 
     // The library that draws. tools/fetch-pigment puts it there, at the commit in pins/pigment.
     deps: { pigment: { path: ".deps/pigment" } },
