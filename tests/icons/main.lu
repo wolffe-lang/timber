@@ -1,0 +1,89 @@
+//! From the name of an icon to its file.
+
+use timber.icons
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+fn put(mut k: icons.Icons, from: int, file: str) -> int {
+    let empty = List[byte]()
+    icons.add(mut k, from, file, empty)
+}
+
+fn main() {
+    var k = icons.none()
+    let folder = put(mut k, icons.OURS, "folder.svg")
+    let small = put(mut k, icons.OURS, "folder-16.svg")
+    let file = put(mut k, icons.OURS, "file.svg")
+    let image = put(mut k, icons.OURS, "image.svg")
+    let back = put(mut k, icons.OURS, "back-16.svg")
+    check(
+        "icons.numbers",
+        "{folder} {small} {file} {image} {back} {icons.count(k)}" == "0 1 2 3 4 5",
+        "{icons.count(k)}",
+    )
+
+    // 16 points are the small size, whatever the scale: a size in pixels is never given.
+    let sizes = "{icons.find(mut k, "folder", "", 15, 16)} {icons.find(mut k, "folder", "", 16, 16)} {icons.find(mut k, "folder", "", 17, 16)}"
+    check("icons.find.style", sizes == "1 1 0", sizes)
+    let one = "{icons.find(mut k, "image", "", 16, 16)} {icons.find(mut k, "back", "", 64, 16)}"
+    check("icons.find.other.style", one == "3 4", one)
+    let second = "{icons.find(mut k, "sound", "file", 64, 16)} {icons.find(mut k, "image", "file", 64, 16)}"
+    check("icons.find.second.name", second == "2 3", second)
+
+    let theirs = put(mut k, icons.THEME, "file.svg")
+    let mixed = "{icons.find(mut k, "file", "", 64, 16)} {icons.find(mut k, "image", "file", 64, 16)} {icons.find(mut k, "sound", "file", 64, 16)}"
+    check("icons.find.theme", mixed == "{theirs} 3 {theirs}", mixed)
+    // The theme's filled folder does not take the place of our outline.
+    let filled = put(mut k, icons.THEME, "folder.svg")
+    let kept = "{icons.find(mut k, "folder", "", 16, 16)} {icons.find(mut k, "folder", "", 64, 16)}"
+    check("icons.find.theme.style", kept == "1 {filled}", kept)
+
+    let before = icons.take_said(mut k).len
+    icons.refuse(mut k, filled, "folder.svg: an arc")
+    icons.refuse(mut k, filled, "folder.svg: an arc")
+    let after = "{icons.find(mut k, "folder", "", 64, 16)} {before} {icons.take_said(mut k).len}"
+    check("icons.find.refused", after == "0 0 1", after)
+
+    let none = "{icons.find(mut k, "whale", "squid", 64, 16)} {icons.find(mut k, "whale", "", 16, 16)}"
+    let said = icons.take_said(mut k)
+    let once = said.len == 1 && said[0] == "there is no icon whale"
+    check("icons.find.nothing", none == "-1 -1" && once, "{none} {said.len}")
+
+    var names = ""
+    for bad in [
+        "",
+        "../folder",
+        "/folder",
+        "folder-16",
+        "Folder",
+        "folder.svg",
+        "-x",
+        "x-",
+        "fold er",
+    ] {
+        names = names + "{icons.find(mut k, bad, "", 16, 16)} "
+    }
+    check("icons.find.no.name", names == "-1 -1 -1 -1 -1 -1 -1 -1 -1 ", names)
+    let files = "{put(mut k, icons.OURS, "../x.svg")} {put(mut k, icons.OURS, "x.png")} {put(mut k, icons.OURS, "X.svg")} {put(mut k, icons.OURS, ".svg")}"
+    check("icons.add.no.name", files == "-1 -1 -1 -1", files)
+    let tones = "{icons.is_folder("folder")} {icons.is_folder("folder-open")} {icons.is_folder("folders")} {icons.is_folder("file")}"
+    check("icons.folder", tones == "true true false false", tones)
+
+    var g = icons.none()
+    icons.gather(mut g, icons.OURS, "set")
+    icons.gather(mut g, icons.THEME, "nowhere")
+    let there = icons.find(mut g, "disk", "", 64, 16)
+    let held = if there >= 0 then icons.bytes_of(g, there).len else 0
+    let notes = icons.take_said(mut g)
+    var all = ""
+    for n in notes { all = all + n + ";" }
+    let want = "set/Bad.svg is not a name for an icon;no icons can be read in nowhere;"
+    check(
+        "icons.gather",
+        icons.count(g) == 2 && held == 5 && all == want,
+        "{icons.count(g)} {held} {all}",
+    )
+    print("DONE icons")
+}
