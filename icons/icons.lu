@@ -38,28 +38,31 @@ pub fn none() -> Icons {
     }
 }
 
-// Lower-case words with hyphens. So a name cannot lead out of its directory.
+// Lower-case words with a dot or a hyphen between them, never two together. So a name cannot lead out of its directory.
 fn is_name(name: str) -> bool {
-    if name == "" || name.starts_with("-") || name.ends_with("-") then return false
+    var joined = true
     for b in name.bytes() {
         let c = b as int
-        let plain = c >= 97 && c <= 122 || c >= 48 && c <= 57 || c == 45
-        if !plain then return false
+        let joins = c == 45 || c == 46
+        if joins && joined then return false
+        if !joins && !(c >= 97 && c <= 122 || c >= 48 && c <= 57) then return false
+        joined = joins
     }
-    true
+    !joined
 }
 
 fn key(from: int, file: str) -> str {
     if from == THEME then "/" + file else copy file
 }
 
-/// Add a file by its name, such as `folder-16.svg`. Answers its number, or -1 if that is no name for an icon.
+/// Add a file by its name, such as `folder.home-16.svg`. Answers its number, or -1 if that is no name for an icon.
 pub fn add(mut k: Icons, from: int, file: str, bytes: List[byte]) -> int {
     if !file.ends_with(".svg") then return -1
     let name = file[0..file.len - 4]
     if !is_name(name) then return -1
     let n = k.bytes.len
-    k.at[key(from, name)] = n
+    // A string built here belongs to whoever called, whose memory may end with a turn. What is kept is a copy.
+    k.at[copy key(from, name)] = n
     (mut k.bytes).push(copy bytes)
     (mut k.refused).push(false)
     n
@@ -68,18 +71,18 @@ pub fn add(mut k: Icons, from: int, file: str, bytes: List[byte]) -> int {
 /// Read every icon of a directory. A directory that cannot be read has none, and that is said.
 pub fn gather(mut k: Icons, from: int, dir: str) {
     let names = fs.read_dir(dir) else |_| {
-        (mut k.said).push("no icons can be read in {dir}")
+        (mut k.said).push(copy "no icons can be read in {dir}")
         return
     }
     for name in names.sorted() {
         if !name.ends_with(".svg") { continue }
         let path = fs.join(dir, name)
         let bytes = fs.read_bytes(path) else |_| {
-            (mut k.said).push("{path} cannot be read")
+            (mut k.said).push(copy "{path} cannot be read")
             continue
         }
         if add(mut k, from, name, bytes) < 0 {
-            (mut k.said).push("{path} is not a name for an icon")
+            (mut k.said).push(copy "{path} is not a name for an icon")
         }
     }
 }
@@ -122,14 +125,14 @@ pub fn find(mut k: Icons, name: str, other: str, points: int, small: int) -> int
     }
     if !(k.missed.get(name) else false) {
         k.missed[copy name] = true
-        (mut k.said).push("there is no icon {name}")
+        (mut k.said).push(copy "there is no icon {name}")
     }
     STAND_IN
 }
 
 /// Whether an icon has the tones of a folder.
 pub fn is_folder(name: str) -> bool {
-    name == "folder" || name.starts_with("folder-")
+    name == "folder" || name.starts_with("folder.")
 }
 
 /// What was wrong since this was last asked.

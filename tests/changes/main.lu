@@ -120,6 +120,8 @@ fn turns(mut found: Found, count: int, seed: int) -> !int {
     let all = [pigment.rect(0, 0, WIDE, HIGH)]
     let area = pigment.area(canvas)
     var pictures = [marks.picture(), marks.picture()]
+    // As in a program: it is made once and outlives every turn.
+    var files = icons.none()
     var owed = draw.owed()
     draw.note(mut owed, all)
     var made: int = d.at
@@ -140,7 +142,6 @@ fn turns(mut found: Found, count: int, seed: int) -> !int {
             touch.hovered = if hovered < v.paths.len then copy v.paths[hovered] else ""
             touch.focused = if focused < v.paths.len then copy v.paths[focused] else ""
             touch.pressed = if hovered % 2 == 0 then copy touch.hovered else ""
-            var files = icons.none()
             let places = lay.arrange(v, WIDE, HIGH, s.scale, s.theme, f)
             let now = turn % 2
             marks.build(mut pictures[now], v, places, s, touch, f, mut files)
