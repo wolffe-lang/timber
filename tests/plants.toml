@@ -648,3 +648,24 @@ within = "pub fn key("
 edits = [["if symbol == TAB && held", "if symbol == TAB && (find(h, h.focused) < 0 || h.spots[find(h, h.focused)].kind != page.HEADS) && held"]]
 families = ["heads"]
 red = ["heads.keys.next"]
+
+[[plant]]
+name = "leave an icon out of the list"
+file = "icons/set/names.txt"
+edits = [["chevron.down outline\n", ""]]
+families = ["icons"]
+red = ["icons.set.files"]
+
+[[plant]]
+name = "list an icon that is not there"
+file = "icons/set/names.txt"
+edits = [["close outline\n", "close outline\ncloset outline\n"]]
+families = ["icons"]
+red = ["icons.set.files", "icons.set.find"]
+
+[[plant]]
+name = "say that an outline has a filled picture too"
+file = "icons/set/names.txt"
+edits = [["gear outline\n", "gear both\n"]]
+families = ["icons"]
+red = ["icons.set.files"]
