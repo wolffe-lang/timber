@@ -470,11 +470,20 @@ fn takes_keys(v: page.Page, path: str) -> bool {
 /// Give the keyboard to the control of this path: at once if it is there and can be used, or else with the next
 /// description, if it is there then.
 pub fn give(mut h: Hands, path: str) {
+    (mut h.wanted).reset()
+    for i in 0..h.spots.len {
+        if path_at(h, i) != path { continue }
+        if !is_stop(h.spots[i].kind) || !h.spots[i].enabled { continue }
+        keep(mut h.focused, path)
+        h.ringed = h.by_key
+        return
+    }
+    keep(mut h.wanted, path)
 }
 
 /// The path of the control that has the keyboard, or "".
 pub fn focused(h: Hands) -> str {
-    "?"
+    text(h.focused)
 }
 
 /// What looks different because of the pointer and the keyboard.

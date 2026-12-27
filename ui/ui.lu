@@ -330,6 +330,8 @@ pub fn reveal(mut u: Ui, path: str, index: int) {
 /// used, so that the next key and `focused` already mean it; otherwise with the next `show`, if it is there then. If not,
 /// nothing changes.
 pub fn focus(mut u: Ui, path: str) {
+    hands.give(mut u.hands, path)
+    u.wants = true
 }
 
 /// The path of the control that has the keyboard, or "" if none has. It is the same while another window has the keyboard.
@@ -337,7 +339,7 @@ pub fn focus(mut u: Ui, path: str) {
 /// was not told yet. So if Tab and Delete come in one turn, it names what Tab went to when the Delete is told. A `show` may
 /// move the keyboard, if what had it is gone.
 pub fn focused(u: Ui) -> str {
-    "?"
+    hands.focused(u.hands)
 }
 
 // ---- waiting
