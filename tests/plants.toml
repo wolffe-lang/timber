@@ -47,7 +47,7 @@ file = "icons/icons.lu"
 within = "pub fn find("
 edits = [["points <= small", "points < small"]]
 families = ["icons"]
-red = ["icons.find.style", "icons.find.theme.style"]
+red = ["icons.find.style", "icons.find.theme.style", "icons.set.files"]
 
 [[plant]]
 name = "accept a key that stands twice"
@@ -157,7 +157,7 @@ red = ["changes.picture", "changes.outside", "changes.buffers"]
 name = "let the ring be cut at the button"
 file = "marks/marks.lu"
 within = "pub fn build("
-edits = [["let sheet = ground_of(v, i)", "let sheet = i"]]
+edits = [["} else if kind == page.BUTTON {\n            let sheet = ground_of(v, i)", "} else if kind == page.BUTTON {\n            let sheet = i"]]
 families = ["marks", "scenes"]
 red = ["marks.small.ring", "marks.small.ring.gone", "scenes.buttons-dark-1", "scenes.buttons-dark-2",
        "scenes.buttons-light-1", "scenes.buttons-light-2"]
@@ -198,8 +198,8 @@ name = "lose the keyboard when its control goes away"
 file = "hands/hands.lu"
 within = "pub fn learn("
 edits = [["    hand_on(mut h, v)\n", ""]]
-families = ["hands"]
-red = ["hands.gone", "hands.gone.all"]
+families = ["hands", "field"]
+red = ["hands.gone", "hands.gone.all", "field.gone"]
 
 [[plant]]
 name = "send a picture without waiting for the server's word"
@@ -399,7 +399,8 @@ families = ["list", "scenes"]
 red = ["list.edge.short", "scenes.list-fits-dark-1", "scenes.list-fits-dark-2", "scenes.list-fits-light-1",
        "scenes.list-fits-light-2", "scenes.heads-dark-1", "scenes.heads-dark-2", "scenes.heads-light-1",
        "scenes.heads-light-2", "scenes.heads-end-dark-1", "scenes.heads-end-dark-2", "scenes.heads-end-light-1",
-       "scenes.heads-end-light-2"]
+       "scenes.heads-end-light-2", "scenes.field-row-dark-1", "scenes.field-row-dark-2", "scenes.field-row-light-1",
+       "scenes.field-row-light-2"]
 
 [[plant]]
 name = "draw the ring of a list around its scroll bar"
@@ -583,7 +584,7 @@ edits = [["        u.hurries = true\n", ""]]
 families = ["window"]
 red = ["window.hold.delete", "window.hold.sort", "window.hold.quiet", "window.focus.keys", "window.focus.press",
        "window.alike", "window.different", "window.light", "window.list.turn", "window.newest", "window.paced",
-       "window.wrong", "window.keys", "window.focus", "window.list.first"]
+       "window.wrong", "window.keys", "window.focus", "window.list.first", "window.field", "window.field.turn"]
 
 [[plant]]
 name = "do not say that something was kept back"
@@ -757,3 +758,59 @@ within = "fn change("
 edits = [["while e.log.len > keep { let _b = (mut e.log).pop() }\n", ""]]
 families = ["edit"]
 red = ["edit.undo.then.type", "edit.model"]
+
+[[plant]]
+name = "let the window have the letters of a field too"
+file = "hands/hands.lu"
+within = "fn field_key("
+edits = [["if !word && symbol < NO_LETTER {", "if false {"]]
+families = ["field"]
+red = ["field.letters"]
+
+[[plant]]
+name = "hand typed text to the program and not to the field"
+file = "ui/ui.lu"
+within = "fn felt("
+edits = [["a = hands.types(u.hands)", "a.kind = hands.UNUSED"]]
+families = ["window"]
+red = ["window.field", "window.field.turn"]
+
+[[plant]]
+name = "do not scroll a field to its caret"
+file = "lay/lay.lu"
+within = "fn field_shift("
+edits = [["if caret + hair(s) - shift > room {", "if false {"]]
+families = ["field", "scenes"]
+red = ["field.scroll", "scenes.field-row-dark-1", "scenes.field-row-dark-2", "scenes.field-row-light-1", "scenes.field-row-light-2"]
+
+[[plant]]
+name = "leave room at the end of a field that is scrolled"
+file = "lay/lay.lu"
+within = "fn field_shift("
+edits = [["smaller(n.shift, most)", "n.shift"]]
+families = ["field"]
+red = ["field.scroll"]
+
+[[plant]]
+name = "put the caret before a letter until the pointer is past it"
+file = "letters/letters.lu"
+within = "pub fn nearest("
+edits = [["left + (wide + 1) / 2", "left + wide"]]
+families = ["field"]
+red = ["field.nearest"]
+
+[[plant]]
+name = "show the selection of a field as if it had the keyboard"
+file = "marks/marks.lu"
+within = "fn of_field("
+edits = [["let live = touch.awake && touch.focused == path", "let live = true"]]
+families = ["scenes"]
+red = ["scenes.field-dark-1", "scenes.field-dark-2", "scenes.field-light-1", "scenes.field-light-2"]
+
+[[plant]]
+name = "forget where a drag in a field began"
+file = "hands/hands.lu"
+within = "pub fn drag("
+edits = [["return placed(h, field, true)", "return placed(h, field, false)"]]
+families = ["field", "window"]
+red = ["field.pointer", "window.field"]
