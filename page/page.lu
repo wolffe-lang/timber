@@ -352,9 +352,15 @@ pub fn finish(mut v: Page) -> str {
             "/" +
             (if kind == BAR then "#bar" else if key == "" then "#{nth}" else key)
         if key.contains("/") || key.starts_with("#") then return "{path}: a key has no / and does not begin with #"
-        if kind != ITEM && (there.get(path) else false) then return "{path}: this key stands twice"
+        if there.get(path) else false then return "{path}: this key stands twice"
         there[path] = true
-        if kind == BUTTON {
+        if kind == ITEM && v.nodes[up].kind != LIST then return "{path}: a row outside of a list"
+        if v.nodes[up].kind == LIST && kind != ITEM && kind != BAR then return "{path}: a list holds only rows"
+        if kind == ITEM && (v.nodes[i].index < 0 || v.nodes[i].index >= v.nodes[up].count) {
+            return "{path}: the list has no such row"
+        }
+        if kind == LIST && v.nodes[i].points < 1 then return "{path}: its rows have no height"
+        if kind == BUTTON || kind == LIST {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }

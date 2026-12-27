@@ -239,7 +239,11 @@ fn is_live(v: page.Page, list: int, touch: Touch) -> bool {
 
 // The role of a text or icon: on a selected row it is what can be read there.
 fn ink_on(v: page.Page, i: int, touch: Touch) -> int {
-    v.nodes[i].ink
+    let ink = v.nodes[i].ink
+    let row = row_of(v, i)
+    if row < 0 || !v.nodes[row].chosen then return ink
+    if is_live(v, v.nodes[row].up, touch) then return theme.ON_FILL
+    if ink == theme.QUIET then theme.TEXT else ink
 }
 
 // Whether this row of the list was said and is selected.
@@ -259,9 +263,56 @@ fn ring_in(mut p: Picture, o: lay.Place, s: Style) {
     add(mut p, take m)
 }
 
-fn of_item(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {}
+fn of_item(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {
+    let list = v.nodes[i].up
+    let live = is_live(v, list, touch)
+    let at = copy o.at
+    if v.nodes[i].chosen {
+        let ink = colour(s, if live then theme.FILL else theme.FILL_IDLE)
+        let round = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
+        shape(mut p, at, o.clip, round, ink)
+        // Selected neighbours are one shape: the corners between them are filled.
+        if is_chosen(v, list, v.nodes[i].index - 1) {
+            add(mut p, take mark(FLAT, pigment.rect(at.x, at.y, at.w, round), o.clip, ink))
+        }
+        if is_chosen(v, list, v.nodes[i].index + 1) {
+            add(
+                mut p,
+                take mark(FLAT, pigment.rect(at.x, at.y + at.h - round, at.w, round), o.clip, ink),
+            )
+        }
+    } else if live && touch.ringed && v.nodes[i].index == v.nodes[list].lead {
+        ring_in(mut p, o, s)
+    }
+}
 
-fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {}
+fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {
+    if o.at.h == 0 then return
+    let list = v.nodes[i].up
+    let total = v.nodes[list].count * lay.row_px(s.scale, v.nodes[list].points)
+    let shift = lay.held(
+        v.nodes[list].shift,
+        v.nodes[list].count,
+        lay.row_px(s.scale, v.nodes[list].points),
+        o.at.h,
+    )
+    let t = lay.thumb(
+        o.at.h,
+        total,
+        shift,
+        lay.px(s.scale, theme.measure(s.theme, theme.BAR_LEAST)),
+    )
+    let edge = lay.hair(s.scale)
+    let r = pigment.rect(
+        o.at.x + edge,
+        o.at.y + t.at + edge,
+        o.at.w - 2 * edge,
+        t.length - 2 * edge,
+    )
+    if pigment.is_empty(r) then return
+    let near = touch.hovered == v.paths[i] || touch.pressed == v.paths[i]
+    shape(mut p, r, o.clip, r.w / 2, colour(s, if near then theme.QUIET else theme.OFF))
+}
 
 // The number of the nearest box around a thing that has a ground, or of the window. A ring is cut there and not at the
 // boxes between, which only say where things stand.

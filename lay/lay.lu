@@ -98,17 +98,19 @@ pub struct Sight {
 
 /// The furthest that so many rows can be scrolled in a list this high. Lengths are in pixels.
 pub fn furthest(count: int, row: int, high: int) -> int {
-    -1
+    larger(count * row - high, 0)
 }
 
 /// A scroll position, or the nearest one there is.
 pub fn held(shift: int, count: int, row: int, high: int) -> int {
-    0
+    larger(smaller(shift, furthest(count, row, high)), 0)
 }
 
 /// The rows of which something is to be seen.
 pub fn sight(shift: int, count: int, row: int, high: int) -> Sight {
-    Sight { first: 0, end: 0 }
+    if high <= 0 || count == 0 then return Sight { first: 0, end: 0 }
+    let from = held(shift, count, row, high)
+    Sight { first: from / row, end: smaller((from + high + row - 1) / row, count) }
 }
 
 /// How high the rows of a list are, in pixels.
@@ -125,16 +127,38 @@ pub struct Thumb {
 /// The thumb of a bar that is `track` long beside a list of `total` pixels, all but the last `most` of them passed at
 /// `shift`. It is never shorter than `least`, but for a bar that is.
 pub fn thumb(track: int, total: int, shift: int, least: int) -> Thumb {
-    Thumb { at: 1, length: 1 }
+    let most = larger(total - track, 0)
+    if most == 0 then return Thumb { at: 0, length: track }
+    let length = smaller(larger(track * track / total, least), track)
+    Thumb { at: (track - length) * shift / most, length: length }
 }
 
 /// The scroll position at which the thumb begins `at` pixels from the bar's beginning.
 pub fn shift_at(track: int, total: int, length: int, at: int) -> int {
-    0
+    let room = track - length
+    if room <= 0 then return 0
+    let to = larger(smaller(at, room), 0)
+    (to * larger(total - track, 0) * 2 + room) / (2 * room)
 }
 
 /// Whether every row in sight of every list was said.
 pub fn covers(v: page.Page, places: List[Place], s: Scale) -> bool {
+    var said = List[int]()
+    for i in 0..v.nodes.len { (mut said).push(0) }
+    for i in 0..v.nodes.len {
+        if v.nodes[i].kind != page.ITEM { continue }
+        let up = v.nodes[i].up
+        let row = row_px(s, v.nodes[up].points)
+        let there = sight(v.nodes[up].shift, v.nodes[up].count, row, places[up].at.h)
+        // A row cannot be said twice, so counting is enough.
+        if v.nodes[i].index >= there.first && v.nodes[i].index < there.end { said[up] += 1 }
+    }
+    for i in 0..v.nodes.len {
+        if v.nodes[i].kind != page.LIST { continue }
+        let row = row_px(s, v.nodes[i].points)
+        let there = sight(v.nodes[i].shift, v.nodes[i].count, row, places[i].at.h)
+        if said[i] < there.end - there.first then return false
+    }
     true
 }
 
