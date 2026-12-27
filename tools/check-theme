@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every text of the default theme can be read on every ground it stands on.
+"""Every text of the default theme can be read on every ground it stands on, and nothing has the colour of what it lies on.
 
     python3 -I tools/check-theme [FILE]
 
@@ -17,6 +17,16 @@ TEXT = {
     "danger": ["sheet", "menu"],
 }
 RING = {"ring": ["strip", "sheet", "menu"]}
+# What is drawn on what. A menu and the sheet under it are not here: a menu is a window of its own, with a shadow.
+ON = {
+    "sheet": ["strip"],
+    "control": ["strip", "sheet", "menu"],
+    "hover": ["strip", "sheet", "menu", "control"],
+    "line": ["strip", "sheet", "menu"],
+    "fill": ["strip", "sheet", "menu", "control", "hover"],
+    "fill_idle": ["strip", "sheet", "menu"],
+    "accent": ["strip", "sheet", "control"],
+}
 
 
 def light(c):
@@ -48,6 +58,9 @@ def main():
                 ok = worst >= least
                 bad += not ok
                 print(f"{'PASS' if ok else 'FAIL'} contrast.{mode}.{ink}" + ("" if ok else f" (got {worst:.2f} on {on})"))
+        same = [f"{on} on {under}" for on, grounds in ON.items() for under in grounds if c[on].lower() == c[under].lower()]
+        bad += bool(same)
+        print(f"{'FAIL' if same else 'PASS'} contrast.{mode}.apart" + (f" (got {', '.join(same)})" if same else ""))
     print("DONE contrast")
     return 1 if bad else 0
 
