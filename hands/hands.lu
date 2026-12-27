@@ -146,7 +146,26 @@ fn hand_on(mut h: Hands, v: page.Page) {
 }
 
 /// The controls are these from now on.
-pub fn learn(mut h: Hands, v: page.Page, places: List[lay.Place]) {}
+pub fn learn(mut h: Hands, v: page.Page, places: List[lay.Place]) {
+    hand_on(mut h, v)
+    if h.pressed.len > 0 && !stays(v, text(h.pressed)) { (mut h.pressed).reset() }
+    (mut h.spots).reset()
+    (mut h.bytes).reset()
+    for i in 0..v.nodes.len {
+        if !is_control(v.nodes[i].kind) { continue }
+        let from = h.bytes.len
+        for b in v.paths[i].bytes() { (mut h.bytes).push(b) }
+        let to = h.bytes.len
+        let seen = pigment.meet(places[i].at, places[i].clip)
+        (mut h.spots).push(Spot {
+            from: from,
+            to: to,
+            at: seen,
+            enabled: v.nodes[i].enabled,
+            usual: v.nodes[i].usual,
+        })
+    }
+}
 
 // The control under the pointer, or -1. The last one lies on top.
 fn hit(h: Hands) -> int {
@@ -160,32 +179,58 @@ fn hit(h: Hands) -> int {
 
 /// What looks different because of the pointer and the keyboard.
 pub fn touch(h: Hands) -> marks.Touch {
-    marks.Touch { hovered: "?", pressed: "?", focused: "?", ringed: false }
+    let over = hit(h)
+    marks.Touch {
+        hovered: if over < 0 then "" else path_at(h, over),
+        pressed: text(h.pressed),
+        focused: text(h.focused),
+        ringed: h.ringed && h.awake,
+    }
 }
 
 /// The pointer is at this pixel. Answers whether the window looks different.
 pub fn move_to(mut h: Hands, x: int, y: int) -> bool {
-    false
+    let before = hit(h)
+    h.inside = true
+    h.x = x
+    h.y = y
+    hit(h) != before
 }
 
 /// The pointer has left the window.
 pub fn leave(mut h: Hands) -> bool {
-    false
+    let before = hit(h)
+    h.inside = false
+    before >= 0
 }
 
 /// The primary button went down.
 pub fn press(mut h: Hands) -> bool {
-    false
+    let over = hit(h)
+    if over < 0 then return false
+    let path = path_at(h, over)
+    keep(mut h.pressed, path)
+    keep(mut h.focused, path)
+    // It has the keyboard, but a ring would only say what the pointer already shows.
+    h.ringed = false
+    true
 }
 
 /// It went up. A control is pressed only if it went down and up on the same one.
 pub fn release(mut h: Hands) -> Act {
-    Act { kind: NOTHING, path: "?" }
+    if h.pressed.len == 0 then return act(NOTHING)
+    let held = text(h.pressed)
+    (mut h.pressed).reset()
+    let over = hit(h)
+    if over < 0 || path_at(h, over) != held then return act(LOOKS)
+    Act { kind: PRESSED, path: held }
 }
 
 /// The window has the keyboard, or no longer has it.
 pub fn wake(mut h: Hands, awake: bool) -> bool {
-    false
+    let changes = h.awake != awake && h.ringed
+    h.awake = awake
+    changes
 }
 
 // Give the keyboard to the next control that can be used, or to the one before, around the end.
@@ -207,5 +252,21 @@ fn step(mut h: Hands, on: int) -> Act {
 
 /// A key went down, by what it means without modifiers. `again`: it is held and repeats.
 pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
-    Act { kind: NOTHING, path: "?" }
+    let held = modifiers & (SHIFT | CTRL | ALT | SUPER)
+    if symbol == TAB && held & (CTRL | ALT | SUPER) == 0 {
+        return step(mut h, if held & SHIFT != 0 then -1 else 1)
+    }
+    if held != 0 then return act(UNUSED)
+    if symbol == ESCAPE && h.pressed.len > 0 {
+        (mut h.pressed).reset()
+        return act(LOOKS)
+    }
+    if symbol != ENTER && symbol != SPACE then return act(UNUSED)
+    var at = find(h, h.focused)
+    if at < 0 && symbol == ENTER {
+        for i in 0..h.spots.len { if h.spots[i].usual && h.spots[i].enabled { at = i } }
+    }
+    if at < 0 then return act(UNUSED)
+    if again then return act(NOTHING)
+    Act { kind: PRESSED, path: path_at(h, at) }
 }

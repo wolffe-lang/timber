@@ -43,7 +43,17 @@ pub fn face(num: int, den: int) -> Face ! {no_memory} {
 }
 
 /// The same font at another scale. Nothing changes if there is no memory for it.
-pub fn rescale(mut f: Face, num: int, den: int) -> () ! {no_memory} {}
+pub fn rescale(mut f: Face, num: int, den: int) -> () ! {no_memory} {
+    let nearest = (2 * num + den) / (2 * den)
+    let step = if nearest < 1 then 1 else nearest
+    if step == f.step then return
+    let wide = (PLAIN + OTHERS) * pigment.CELL_W * step
+    let sheet = pigment.mask(wide, pigment.CELL_H * step) else |_| { return no_memory }
+    pigment.end_mask(take f.sheet)
+    f.sheet = sheet
+    f.step = step
+    for i in 0..f.holds.len { f.holds[i] = -1 }
+}
 
 /// Give its memory back.
 pub fn end(take f: Face) {
