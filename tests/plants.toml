@@ -400,7 +400,8 @@ red = ["list.edge.short", "scenes.list-fits-dark-1", "scenes.list-fits-dark-2", 
        "scenes.list-fits-light-2", "scenes.heads-dark-1", "scenes.heads-dark-2", "scenes.heads-light-1",
        "scenes.heads-light-2", "scenes.heads-end-dark-1", "scenes.heads-end-dark-2", "scenes.heads-end-light-1",
        "scenes.heads-end-light-2", "scenes.field-row-dark-1", "scenes.field-row-dark-2", "scenes.field-row-light-1",
-       "scenes.field-row-light-2"]
+       "scenes.field-row-light-2", "scenes.dots-dark-1", "scenes.dots-dark-2", "scenes.dots-light-1", "scenes.dots-light-2",
+       "scenes.frame-dark-1", "scenes.frame-dark-2", "scenes.frame-light-1", "scenes.frame-light-2"]
 
 [[plant]]
 name = "draw the ring of a list around its scroll bar"
@@ -853,3 +854,115 @@ within = "pub fn drag("
 edits = [["return placed(h, field, true)", "return placed(h, field, false)"]]
 families = ["field", "window"]
 red = ["field.pointer", "window.field"]
+
+[[plant]]
+name = "leave no room for the scroll bar of a grid until there is one"
+file = "lay/lay.lu"
+within = "fn cells("
+edits = [["wide - px(s, theme.measure(t, theme.BAR))", "wide"]]
+families = ["grid"]
+red = ["grid.cells", "grid.places"]
+
+[[plant]]
+name = "count the last line of a grid only when it is full"
+file = "lay/lay.lu"
+within = "pub fn lines("
+edits = [["(count + across - 1) / across", "count / across"]]
+families = ["grid"]
+red = ["grid.last"]
+
+[[plant]]
+name = "press a thing in a grid beside its icon and its name"
+file = "hands/hands.lu"
+within = "fn row_under("
+edits = [["if h.spots[i].cell > 0 {", "if false {"]]
+families = ["grid"]
+red = ["grid.press", "grid.last"]
+
+[[plant]]
+name = "go to the next line of a grid with every arrow"
+file = "hands/hands.lu"
+within = "fn list_key("
+edits = [["    } else if grid && symbol == RIGHT {\n        lead + 1\n", "    } else if grid && symbol == RIGHT {\n        lead + across\n"]]
+families = ["grid"]
+red = ["grid.keys"]
+
+[[plant]]
+name = "cut a name at its end"
+file = "letters/letters.lu"
+within = "pub fn few_lines("
+edits = [["fit(f, rest, size, room, true)", "fit(f, rest, size, room, false)"]]
+families = ["grid"]
+red = ["grid.names"]
+
+[[plant]]
+name = "select with Ctrl+End too"
+file = "pick/pick.lu"
+within = "pub fn apply("
+edits = [["    if how == LEAD {\n        p.lead = row\n        return\n    }\n", ""]]
+families = ["grid"]
+red = ["grid.keys.far"]
+
+[[plant]]
+name = "forget what was selected before a frame"
+file = "pick/pick.lu"
+within = "pub fn frame("
+edits = [["if f.adds then copy p.before else List[int]()", "List[int]()"]]
+families = ["frame"]
+red = ["frame.pick", "frame.model", "frame.adds"]
+
+[[plant]]
+name = "draw a frame from a name"
+file = "hands/hands.lu"
+within = "fn press_list("
+edits = [["h.may_frame = !on_content(h, i) &&", "h.may_frame ="]]
+families = ["frame"]
+red = ["frame.list", "frame.adds", "frame.escape"]
+
+[[plant]]
+name = "begin a frame with the first pixel"
+file = "hands/hands.lu"
+within = "fn draw_frame("
+edits = [["if !far then return act(NOTHING)", "if far && false then return act(NOTHING)"]]
+families = ["frame"]
+red = ["frame.list"]
+
+[[plant]]
+name = "let a frame take the gap between things too"
+file = "hands/hands.lu"
+within = "fn draw_frame("
+edits = [["if grid then lay.px(h.scale, 10) else 0", "if grid then 0 else 0"]]
+families = ["frame"]
+red = ["frame.grid"]
+
+[[plant]]
+name = "end a frame at the edge of the list"
+file = "hands/hands.lu"
+within = "fn draw_frame("
+edits = [["let _down = roll_to(mut h, i, now + step)", "let _down = false"]]
+families = ["frame"]
+red = ["frame.scroll"]
+
+[[plant]]
+name = "keep a frame after Escape"
+file = "hands/hands.lu"
+within = "pub fn key("
+edits = [["if framed && heads >= 0 {", "if false {"]]
+families = ["frame", "window"]
+red = ["frame.escape", "window.frame", "frame.adds"]
+
+[[plant]]
+name = "draw a frame without its colour"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["faded(ink, 48)", "faded(ink, 0)"]]
+families = ["scenes"]
+red = ["scenes.frame-dark-1", "scenes.frame-dark-2", "scenes.frame-light-1", "scenes.frame-light-2"]
+
+[[plant]]
+name = "leave the dot of a label bare on a selected row"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["v.nodes[i].ink < 0 && on_fill", "v.nodes[i].ink < 0 && false"]]
+families = ["scenes"]
+red = ["scenes.dots-dark-1", "scenes.dots-dark-2", "scenes.dots-light-1", "scenes.dots-light-2"]
