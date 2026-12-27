@@ -3,6 +3,8 @@
 //!
 //! A picture has two files: `NAME.svg` is filled, `NAME-16.svg` an outline for the small size.
 
+use std.fs
+
 /// The theme's own pictures. They go first.
 pub const THEME: int = 0
 
@@ -53,24 +55,51 @@ fn key(from: int, file: str) -> str {
 
 /// Add a file by its name, such as `folder-16.svg`. Answers its number, or -1 if that is no name for an icon.
 pub fn add(mut k: Icons, from: int, file: str, bytes: List[byte]) -> int {
-    0
+    if !file.ends_with(".svg") then return -1
+    let name = file[0..file.len - 4]
+    if !is_name(name) then return -1
+    let n = k.bytes.len
+    k.at[key(from, name)] = n
+    (mut k.bytes).push(copy bytes)
+    (mut k.refused).push(false)
+    n
 }
 
 /// Read every icon of a directory. A directory that cannot be read has none, and that is said.
-pub fn gather(mut k: Icons, from: int, dir: str) {}
+pub fn gather(mut k: Icons, from: int, dir: str) {
+    let names = fs.read_dir(dir) else |_| {
+        (mut k.said).push("no icons can be read in {dir}")
+        return
+    }
+    for name in names.sorted() {
+        if !name.ends_with(".svg") { continue }
+        let path = fs.join(dir, name)
+        let bytes = fs.read_bytes(path) else |_| {
+            (mut k.said).push("{path} cannot be read")
+            continue
+        }
+        if add(mut k, from, name, bytes) < 0 {
+            (mut k.said).push("{path} is not a name for an icon")
+        }
+    }
+}
 
 /// How many files there are. Their numbers go from 0.
 pub fn count(k: Icons) -> int {
-    0
+    k.bytes.len
 }
 
 /// What a file holds.
 pub fn bytes_of(k: Icons, icon: int) -> List[byte] {
-    List[byte]()
+    copy k.bytes[icon]
 }
 
 /// The file cannot be drawn. From now on it is as if it were not there.
-pub fn refuse(mut k: Icons, icon: int, why: str) {}
+pub fn refuse(mut k: Icons, icon: int, why: str) {
+    if k.refused[icon] then return
+    k.refused[icon] = true
+    (mut k.said).push(copy why)
+}
 
 fn good(k: Icons, name: str, from: int) -> int {
     let n = k.at.get(key(from, name)) else return -1
@@ -80,15 +109,32 @@ fn good(k: Icons, name: str, from: int) -> int {
 /// The file for an icon at a size in points, or STAND_IN. `other` is a second name, for when there is none of the first,
 /// or nothing. `small` is the largest size that is drawn as an outline.
 pub fn find(mut k: Icons, name: str, other: str, points: int, small: int) -> int {
-    0
+    for wanted in [name, other] {
+        // The end of an outline's file is no part of a name.
+        if !is_name(wanted) || wanted.ends_with(SMALL_END) { continue }
+        let outline = wanted + SMALL_END
+        for file in if points <= small then [outline, wanted] else [wanted, outline] {
+            for from in [THEME, OURS] {
+                let n = good(k, file, from)
+                if n >= 0 then return n
+            }
+        }
+    }
+    if !(k.missed.get(name) else false) {
+        k.missed[copy name] = true
+        (mut k.said).push("there is no icon {name}")
+    }
+    STAND_IN
 }
 
 /// Whether an icon has the tones of a folder.
 pub fn is_folder(name: str) -> bool {
-    false
+    name == "folder" || name.starts_with("folder-")
 }
 
 /// What was wrong since this was last asked.
 pub fn take_said(mut k: Icons) -> List[str] {
-    List[str]()
+    let out = copy k.said
+    (mut k.said).reset()
+    out
 }
