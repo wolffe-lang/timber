@@ -155,6 +155,66 @@ fn main() -> int {
 
     let asleep = "{hands.wake(mut last, false)} {told(last)} {hands.wake(mut last, true)} {told(last)} {hands.wake(mut held_down, false)}"
     check("hands.asleep", asleep == "true ,,/r/c true ,,/r/c* false", asleep)
+    // The program gives the keyboard to a control.
+    var g = hands.hands()
+    learn(mut g, "abC", f, t)
+    hands.give(mut g, "/r/b")
+    let given = "{hands.focused(g)} {did(hands.key(mut g, hands.ENTER, 0, false))}"
+    check("hands.give", given == "/r/b pressed/r/b", given)
+    // One that is disabled does not get it, neither at once nor later, and nor does a box.
+    hands.give(mut g, "/r/C")
+    let off = hands.focused(g)
+    learn(mut g, "abC", f, t)
+    let still = hands.focused(g)
+    hands.give(mut g, "/r")
+    learn(mut g, "abC", f, t)
+    let disabled = "{off} {still} {hands.focused(g)}"
+    check("hands.give.disabled", disabled == "/r/b /r/b /r/b", disabled)
+    // One that is not in the next description either changes nothing.
+    hands.give(mut g, "/r/x")
+    let at_once = hands.focused(g)
+    learn(mut g, "abC", f, t)
+    let absent = "{at_once} {hands.focused(g)}"
+    check("hands.give.absent", absent == "/r/b /r/b", absent)
+    hands.give(mut g, "/r/d")
+    let before = hands.focused(g)
+    learn(mut g, "abd", f, t)
+    let later = "{before} {hands.focused(g)}"
+    check("hands.give.later", later == "/r/b /r/d", later)
+    // Only the next description counts: one that comes long after is no longer meant.
+    hands.give(mut g, "/r/e")
+    learn(mut g, "abd", f, t)
+    learn(mut g, "abde", f, t)
+    check("hands.give.once", hands.focused(g) == "/r/d", hands.focused(g))
+    // It is shown after a key, and not after a press.
+    var s = hands.hands()
+    learn(mut s, "ab", f, t)
+    hands.give(mut s, "/r/a")
+    let first = told(s)
+    let _key = hands.key(mut s, hands.ESCAPE, 0, false)
+    hands.give(mut s, "/r/b")
+    let keyed = told(s)
+    let _over = hands.move_to(mut s, 20, 20)
+    let _press = hands.press(mut s, 0, 0)
+    let _up = hands.release(mut s)
+    hands.give(mut s, "/r/b")
+    let ring = "{first}; {keyed}; {told(s)}"
+    check("hands.give.ring", ring == ",,/r/a; ,,/r/b*; /r/a,,/r/b", ring)
+    // Who has the keyboard is known after each thing the user does, and not only after the last.
+    var e = hands.hands()
+    learn(mut e, "ab", f, t)
+    hands.give(mut e, "/r/a")
+    var each = hands.focused(e)
+    let _to = hands.key(mut e, hands.TAB, 0, false)
+    each = each + " " + hands.focused(e)
+    let delete = did(hands.key(mut e, 1114188, 0, false))
+    each = each + " " + delete + " " + hands.focused(e)
+    let _back = hands.key(mut e, hands.TAB, 0, false)
+    each = each + " " + hands.focused(e)
+    let _at_b = hands.move_to(mut e, 80, 20)
+    let _down_b = hands.press(mut e, 0, 0)
+    each = each + " " + hands.focused(e)
+    check("hands.focused.each", each == "/r/a /r/b unused /r/b /r/a /r/b", each)
     letters.end(take f)
     print("DONE hands")
     0

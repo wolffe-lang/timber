@@ -7,16 +7,20 @@
 //! i  say how many pictures went out since `a`
 //! f  say whether the first picture that went out had rows in its list
 //! c  change with every turn for a second, and say whether that made a picture for each frame and no more
+//! o  give the keyboard to the second button, and say what has it
 //! w  how often it woke            m  show a thousand different windows in one turn
 //! x  describe a wrong window      g  show ten thousand different windows
 //! ```
 //!
 //! With the argument `poll` it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
 //! shows a thousand different windows in the turn that sent the first picture, when the other buffer is still free.
+//! With `panes` its window has two empty lists side by side, and `s` makes it sleep, so that what comes meanwhile is one turn.
+//! At the end of a turn it says in its title which list had the keyboard when the turn began, at each key and each
+//! selection that it was told, and in the end.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
 //! is over.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
-//! it sleep, so that what comes meanwhile is one turn.
+//! it sleep as well.
 
 use std.fs
 use std.poll
@@ -43,6 +47,32 @@ fn describe(n: int) -> page.Page {
     page.end(mut v)
     page.end(mut v)
     v
+}
+
+// Two lists without rows.
+fn describe_panes() -> page.Page {
+    var v = page.page(theme.STRIP)
+    page.row(mut v, "panes", page.box(page.FILL, page.FILL))
+    for side in ["left", "right"] {
+        page.column(mut v, side, page.box(page.FILL, page.FILL))
+        page.list(mut v, "files", side, 0, -1, 28, page.box(page.FILL, page.FILL))
+        page.end(mut v)
+        page.end(mut v)
+    }
+    page.end(mut v)
+    v
+}
+
+// The side of the list that has the keyboard.
+fn side_of(u: ui.Ui) -> str {
+    let path = ui.focused(u)
+    if path == "/panes/left/files" {
+        "left"
+    } else if path == "/panes/right/files" {
+        "right"
+    } else {
+        "none"
+    }
 }
 
 // A thousand rows, of which only those in sight are said.
@@ -97,6 +127,7 @@ fn main() -> int {
     let deaf = words.len > 0 && words[0] == "deaf"
     // Whether a lazy program has described its window since it has a size.
     var was_lazy = false
+    let paned = words.len > 0 && words[0] == "panes"
     var chosen = pick.none()
     // How many rows the last description had, and the one that went out first.
     var rows: int = 0
@@ -124,6 +155,8 @@ fn main() -> int {
                 let came = poll.wait(mut w, 0, -1) else return 1
                 if came.ready.len > 0 { ui.ready(mut u) }
             }
+            let began = side_of(u)
+            var told = ""
             loop {
                 let e = ui.next(mut u)
                 if e.kind == ui.NOTHING { break }
@@ -135,8 +168,11 @@ fn main() -> int {
                     status = 1
                     break
                 }
-                if listed && e.kind == ui.TYPED && e.text == "s" {
+                if (listed || paned) && e.kind == ui.TYPED && e.text == "s" {
                     time.sleep(time.millis(400))
+                } else if paned && (e.kind == ui.KEY || e.kind == ui.PICKED) {
+                    let what = if e.kind == ui.PICKED then "press" else "{e.symbol}"
+                    told = told + "{what} {side_of(u)}, "
                 } else if e.kind == ui.CLOSE {
                     going = false
                 } else if e.kind == ui.PRESSED {
@@ -150,6 +186,10 @@ fn main() -> int {
                 } else if e.kind == ui.TYPED {
                     match copy e.text {
                         "l" => ui.set_dark(mut u, !ui.is_dark(u)),
+                        "o" => {
+                            ui.focus(mut u, "/in/row/two")
+                            ui.title(mut u, "{ui.focused(u)} has it")
+                        },
                         "w" => print("woke {u.woken}"),
                         "x" => wrong(mut u),
                         "a" => { counted = u.sent },
@@ -173,6 +213,7 @@ fn main() -> int {
                     }
                 }
             }
+            if told != "" { ui.title(mut u, "{began}, {told}{side_of(u)}") }
             if first < 0 && u.sent > 0 { first = rows }
             if until > 0 {
                 n += 1
@@ -190,7 +231,13 @@ fn main() -> int {
             if going {
                 let sight = ui.visible(u, "/files", 1000)
                 rows = sight.end - sight.first
-                var v = if listed then describe_list(u, chosen) else describe(n)
+                var v = if paned {
+                    describe_panes()
+                } else if listed {
+                    describe_list(u, chosen)
+                } else {
+                    describe(n)
+                }
                 assert(ui.show(mut u, mut v) == "")
                 if burst && u.sent == 1 {
                     burst = false

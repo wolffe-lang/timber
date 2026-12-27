@@ -387,6 +387,19 @@ fn main() -> int {
     let said = quick(mut o, hands.DOWN, 0)
     check("list.turn.said", said == "picked 8", said)
 
+    // An empty folder is a place like others: it can have the keyboard, however it gets it.
+    var by_key = desk(0)
+    let _n0 = show(mut by_key, f, t)
+    let _n1 = hands.key(mut by_key.hands, hands.TAB, 0, false)
+    var by_press = desk(0)
+    let _n2 = show(mut by_press, f, t)
+    let pressed = click(mut by_press, 50, 0, 0, f, t)
+    var by_program = desk(0)
+    let _n3 = show(mut by_program, f, t)
+    hands.give(mut by_program.hands, "/in/files")
+    let had = "{hands.focused(by_key.hands)} {pressed} {hands.focused(by_press.hands)} {hands.focused(by_program.hands)}"
+    check("list.empty.focus", had == "/in/files picked, looks /in/files /in/files", had)
+
     // The scroll bar: from the thumb it goes with the pointer, beside it a page.
     var b = desk(1000)
     let _b0 = show(mut b, f, t)

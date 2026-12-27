@@ -326,6 +326,20 @@ pub fn reveal(mut u: Ui, path: str, index: int) {
     u.wants = true
 }
 
+/// Give the keyboard to the control at this path: a button or a list. At once if the last description had it and it can be
+/// used, so that the next key and `focused` already mean it; otherwise with the next `show`, if it is there then. If not,
+/// nothing changes.
+pub fn focus(mut u: Ui, path: str) {
+}
+
+/// The path of the control that has the keyboard, or "" if none has. It is the same while another window has the keyboard.
+/// It is right at every event: when `next` has answered one, this counts it and all before it, and nothing that the program
+/// was not told yet. So if Tab and Delete come in one turn, it names what Tab went to when the Delete is told. A `show` may
+/// move the keyboard, if what had it is gone.
+pub fn focused(u: Ui) -> str {
+    "?"
+}
+
 // ---- waiting
 
 /// Sleep until something has happened. For a program that waits for nothing else. Not for the region of a turn.
@@ -391,7 +405,8 @@ fn ending(mut u: Ui) -> Event {
     e
 }
 
-/// The next thing that happened, or NOTHING. Call it until then: what is left would wake nobody.
+/// The next thing that happened, or NOTHING. Call it until then: what is left would wake nobody. Things are taken in one at
+/// a time, so that `focused` speaks for the moment of the one that is told.
 pub fn next(mut u: Ui) -> Event {
     while !u.is_over {
         let e = horizon.next(mut u.k.client)

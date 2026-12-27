@@ -151,6 +151,13 @@ hands.gone
 hands.gone.all
 hands.press.disabled
 hands.asleep
+hands.give
+hands.give.disabled
+hands.give.absent
+hands.give.later
+hands.give.once
+hands.give.ring
+hands.focused.each
 list.wrong.alone
 list.wrong.index
 list.wrong.other
@@ -180,6 +187,7 @@ list.turn.keys
 list.turn.range
 list.turn.click
 list.turn.said
+list.empty.focus
 list.bar
 list.bar.focus
 list.reveal
@@ -245,6 +253,9 @@ window.list
 window.list.twice
 window.list.first
 window.list.turn
+window.focus
+window.focus.keys
+window.focus.press
 window.idle
 window.list.idle
 window.steady

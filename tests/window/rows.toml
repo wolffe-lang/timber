@@ -269,3 +269,47 @@ key down
 key enter
 wait title opened 2
 '''
+
+[[row]]
+name = "window.focus"
+steps = '''
+wait windows 1
+type o
+wait title /in/row/two has it
+key enter
+wait title pressed /in/row/two
+'''
+
+# The left list has the keyboard, and `s`, which is 115, sends the program to sleep. All that comes meanwhile is one turn: to the
+# right list, Delete, which is 0x110000 + 76, and back to the left one. Only at the Delete did the right list have the keyboard.
+[[row]]
+name = "window.focus.keys"
+run = ["panes"]
+steps = '''
+wait windows 1
+key tab
+pause 100
+type s
+key tab
+key delete
+key tab
+wait title left, 115 left, 1114188 right, left
+'''
+
+# The same with a press on the right list, a key, and then back to the left one.
+[[row]]
+name = "window.focus.press"
+run = ["panes"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+key tab
+pause 100
+type s
+point 200 60
+click
+key delete
+key tab
+wait title left, 115 left, press right, 1114188 right, left
+'''

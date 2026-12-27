@@ -125,6 +125,10 @@ pub struct Hands {
     // What was pressed last, though it is no longer held.
     pressed_last: List[byte],
     focused: List[byte],
+    // What the program wants to have the keyboard, until the next description.
+    wanted: List[byte],
+    // The last thing the user did was a key.
+    by_key: bool,
     // The focus came by a key and is shown.
     ringed: bool,
     // The window has the keyboard.
@@ -165,6 +169,8 @@ pub fn hands() -> Hands {
         pressed: List[byte](),
         pressed_last: List[byte](),
         focused: List[byte](),
+        wanted: List[byte](),
+        by_key: false,
         ringed: false,
         awake: true,
         rolls: List[Roll](),
@@ -354,6 +360,12 @@ pub fn learn(
     t: theme.Theme,
 ) -> bool {
     hand_on(mut h, v)
+    let wanted = text(h.wanted)
+    (mut h.wanted).reset()
+    if wanted != "" && takes_keys(v, wanted) {
+        keep(mut h.focused, wanted)
+        h.ringed = h.by_key
+    }
     if h.pressed.len > 0 && !stays(v, text(h.pressed)) { (mut h.pressed).reset() }
     (mut h.spots).reset()
     (mut h.bytes).reset()
@@ -447,6 +459,24 @@ fn hit(h: Hands) -> int {
     -1
 }
 
+// Whether the control of this path in `v` can have the keyboard.
+fn takes_keys(v: page.Page, path: str) -> bool {
+    for i in 0..v.nodes.len {
+        if is_stop(v.nodes[i].kind) && v.nodes[i].enabled && v.paths[i] == path then return true
+    }
+    false
+}
+
+/// Give the keyboard to the control of this path: at once if it is there and can be used, or else with the next
+/// description, if it is there then.
+pub fn give(mut h: Hands, path: str) {
+}
+
+/// The path of the control that has the keyboard, or "".
+pub fn focused(h: Hands) -> str {
+    "?"
+}
+
 /// What looks different because of the pointer and the keyboard.
 pub fn touch(h: Hands) -> marks.Touch {
     let over = hit(h)
@@ -538,6 +568,7 @@ fn press_list(mut h: Hands, i: int, path: str, held: int, time: int) -> Act {
 
 /// The primary button went down, with these modifiers held, at this time in nanoseconds.
 pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
+    h.by_key = false
     h.waits = false
     h.grip = -1
     let over = hit(h)
@@ -647,6 +678,7 @@ fn list_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
 
 /// A key went down, by what it means without modifiers. `again`: it is held and repeats.
 pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
+    h.by_key = true
     let held = modifiers & (SHIFT | CTRL | ALT | SUPER)
     if symbol == TAB && held & (CTRL | ALT | SUPER) == 0 {
         return step(mut h, if held & SHIFT != 0 then -1 else 1)
