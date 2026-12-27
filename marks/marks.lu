@@ -397,7 +397,21 @@ fn of_item(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: 
 }
 
 // A plate behind the icon of a selected thing in a grid, or the ring around the one that the keyboard is at.
-fn of_tile(mut p: Picture, v: page.Page, i: int, places: List[lay.Place], s: Style, touch: Touch) {}
+fn of_tile(mut p: Picture, v: page.Page, i: int, places: List[lay.Place], s: Style, touch: Touch) {
+    let list = v.nodes[i].up
+    if v.nodes[i].chosen {
+        let more = lay.px(s.scale, 6)
+        for one in i + 1..v.nodes.len {
+            if v.nodes[one].up != i || v.nodes[one].kind != page.ICON { continue }
+            let at = copy places[one].at
+            let r = pigment.rect(at.x - more, at.y - more, at.w + 2 * more, at.h + 2 * more)
+            let round = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
+            shape(mut p, r, places[i].clip, round, colour(s, theme.TILE))
+        }
+    } else if is_live(v, list, touch) && touch.ringed && v.nodes[i].index == v.nodes[list].lead {
+        ring_in(mut p, places[i], s)
+    }
+}
 
 // A name under a picture, on the colour of the selection if it is selected: as wide as its widest line.
 fn of_name(
@@ -408,7 +422,36 @@ fn of_name(
     s: Style,
     touch: Touch,
     f: letters.Face,
-) {}
+) {
+    let size = lay.style_px(s.theme, s.scale, v.nodes[i].style)
+    let high = letters.height(f, size)
+    let parts = lay.name_lines(v.nodes[i], o.at.w, s.scale, s.theme, f)
+    let up = v.nodes[i].up
+    if v.nodes[up].kind == page.TILE && v.nodes[up].chosen {
+        var wide: int = 0
+        for part in parts {
+            let n = letters.width(f, part, size)
+            if n > wide { wide = n }
+        }
+        wide += 2 * lay.px(s.scale, lay.NAME_ROOM)
+        let live = is_live(v, v.nodes[up].up, touch)
+        let r = pigment.rect(
+            o.at.x + spare(o.at.w, wide, page.CENTRE),
+            o.at.y,
+            wide,
+            parts.len * high,
+        )
+        let round = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
+        shape(mut p, r, o.clip, round, colour(s, if live then theme.FILL else theme.FILL_IDLE))
+    }
+    let ink = colour(s, ink_on(v, i, touch))
+    var y = o.at.y
+    for part in parts {
+        let x = o.at.x + spare(o.at.w, letters.width(f, part, size), page.CENTRE)
+        write(mut p, f, part, size, x, y, o.clip, ink)
+        y += high
+    }
+}
 
 fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {
     if o.at.h == 0 then return
@@ -552,6 +595,17 @@ pub fn build(
         } else if kind == page.HEAD {
             of_head(mut p, v, i, places[i], s, touch, f)
         } else if kind == page.BAR {
+            let list = v.nodes[i].up
+            // The bar comes last in its list, so the frame lies over all the rows.
+            if touch.framed_in == v.paths[list] {
+                let clip = copy places[list].clip
+                let ink = colour(s, theme.ACCENT)
+                let wash = mark(FLAT, touch.framed, clip, faded(ink, 48))
+                add(mut p, take wash)
+                var edge = mark(FRAME, touch.framed, clip, ink)
+                edge.thick = lay.hair(s.scale)
+                add(mut p, take edge)
+            }
             of_bar(mut p, v, i, places[i], s, touch)
         } else if kind == page.TEXT || kind == page.PARAGRAPH {
             var n = copy v.nodes[i]
@@ -562,6 +616,26 @@ pub fn build(
             // In a grid it stands on a plate and not on the colour of the selection.
             if v.nodes[v.nodes[i].up].kind != page.TILE { n.ink = ink_on(v, i, touch) }
             of_icon(mut p, n, places[i], s, mut k)
+        } else if kind == page.DOT {
+            let row = row_of(v, i)
+            let on_fill = row >= 0 &&
+                v.nodes[row].kind == page.ITEM &&
+                v.nodes[row].chosen &&
+                is_live(v, v.nodes[row].up, touch)
+            let ring = if v.nodes[i].ink < 0 && on_fill then theme.ON_FILL else v.nodes[i].ink
+            var r = copy places[i].at
+            if ring >= 0 {
+                shape(mut p, r, places[i].clip, r.w / 2, colour(s, ring))
+                let thick = lay.hair(s.scale)
+                r = pigment.rect(r.x + thick, r.y + thick, r.w - 2 * thick, r.h - 2 * thick)
+            }
+            shape(
+                mut p,
+                r,
+                places[i].clip,
+                r.w / 2,
+                colour(s, theme.LABEL_1 + v.nodes[i].index - 1),
+            )
         } else if kind == page.LINE {
             let m = mark(FLAT, places[i].at, places[i].clip, colour(s, v.nodes[i].ink))
             add(mut p, take m)
