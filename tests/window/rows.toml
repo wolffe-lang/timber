@@ -18,7 +18,7 @@ wait windows 1
 screen 1279 799
 resize 240 120
 wait size 240 120
-pause 100
+pause 500
 save window
 '''
 
@@ -30,7 +30,7 @@ wait windows 1
 resize 240 120
 wait size 240 120
 point 20 45
-pause 100
+pause 500
 save window-hover
 '''
 
@@ -43,7 +43,7 @@ resize 240 120
 wait size 240 120
 key tab
 key tab
-pause 100
+pause 500
 save window-ring
 '''
 
@@ -55,10 +55,10 @@ screen 1279 799
 resize 240 120
 wait size 240 120
 type l
-pause 100
+pause 500
 save window-light
 type l
-pause 100
+pause 500
 save window
 '''
 
@@ -131,7 +131,7 @@ resize 901 701
 wait size 901 701
 resize 240 120
 wait size 240 120
-pause 100
+pause 500
 save window
 '''
 
@@ -185,7 +185,7 @@ wait size 240 120
 pause 200
 type m
 wait title different 1
-pause 200
+pause 500
 save window-newest
 '''
 
@@ -229,7 +229,7 @@ wait title picked 999 of 1
 key enter
 wait title opened 999
 screen 1279 799
-pause 200
+pause 500
 save window-list
 '''
 
