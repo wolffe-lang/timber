@@ -1,0 +1,559 @@
+//! ui: a program's window at the display server. The program describes what is in it, and this module lays it out, compares it
+//! with what is on the screen, draws what changed into one of two shared pictures, and sends that. It turns what the user
+//! does into events that name the program's own controls.
+//!
+//! A program's loop. What a turn makes is given back at its end, so it has a region of its own; the wait is outside of it,
+//! since a new size makes the window a new canvas there, which must outlive the turn:
+//!
+//! ```text
+//! ui.wait(mut u)
+//! region turn {
+//! loop { let e = ui.next(mut u); if e.kind == ui.NOTHING then break; ... change the program's data ... }
+//! var v = ... describe the window ...
+//! ui.show(mut u, mut v)
+//! }
+//! ```
+//!
+//! There is no timer here, and the wait has no time limit: with nothing to do, nothing wakes.
+
+use pigment
+use std.poll
+use timber.draw
+use timber.hands
+use timber.horizon
+use timber.icons
+use timber.lay
+use timber.letters
+use timber.marks
+use timber.page
+use timber.theme
+
+/// Nothing more has happened.
+pub const NOTHING: int = 0
+
+/// A control was pressed: `path` says which.
+pub const PRESSED: int = 1
+
+/// A key that no control used: `symbol`, `shifted` and `modifiers` are the display protocol's.
+pub const KEY: int = 2
+
+/// Text was typed that no control used.
+pub const TYPED: int = 3
+
+/// The user wants the window closed. The program decides.
+pub const CLOSE: int = 4
+
+/// The window is over, and `text` says why. Nothing can be shown any more.
+pub const OVER: int = 5
+
+// Corners of up to so many pixels are drawn as they are.
+const CORNERS: int = 48
+
+// The most rectangles that one message may name.
+const PIECES: int = 64
+
+// A pool is a whole number of these.
+const PAGE: int = 65536
+
+// Positions of the pointer come in parts of a pixel.
+const PARTS: int = 256
+
+const NOBODY: int = -1
+
+/// Why there is no window.
+pub error OpenErrors = {
+    /// Nobody listens at the display server's socket.
+    no_server,
+    /// The socket is another user's.
+    denied,
+    /// The server closed the connection.
+    closed,
+    /// The server takes no more programs.
+    turned_away,
+    /// The server and this program do not understand each other.
+    broken,
+    /// The program was started with a connection, which cannot be taken over yet.
+    inherited,
+    /// This system has no display server.
+    unsupported,
+    /// There is no memory for a picture.
+    no_memory,
+}
+
+/// Something that happened.
+pub struct Event {
+    pub kind: int,
+    pub path: str,
+    pub text: str,
+    pub symbol: int,
+    pub shifted: int,
+    pub modifiers: int,
+}
+
+/// What a window begins with.
+pub struct Wish {
+    /// The program's name, for the desktop: it groups windows and finds the icon by it.
+    pub name: str,
+    pub title: str,
+    /// The size to take where the desktop leaves it to the program, in points.
+    pub wide: int,
+    pub high: int,
+    pub dark: bool,
+}
+
+// A picture in the pool. `wide` is 0 before it has a buffer.
+struct Slot {
+    buffer: horizon.BufferId,
+    wide: int,
+    high: int,
+    held: bool,
+}
+
+// A size the server asked for.
+struct Size {
+    wide: int,
+    high: int,
+    num: int,
+    den: int,
+    serial: u64,
+}
+
+/// A program's window.
+pub struct Ui {
+    k: horizon.Connection,
+    surface: horizon.SurfaceId,
+    window: horizon.WindowId,
+    // The size to take where the server leaves it to us, in points.
+    usual_wide: int,
+    usual_high: int,
+    // The size asked for last; whether there is one, and whether it still waits for an answer.
+    asked: Size,
+    is_sized: bool,
+    is_owed_size: bool,
+    // The pool, and the two pictures in it.
+    pool: horizon.PoolId,
+    has_pool: bool,
+    waits_for_pool: bool,
+    bytes: int,
+    room: int,
+    slots: List[Slot],
+    memory: List[pigment.Shared],
+    owed: draw.Owed,
+    // What was drawn last, and its marks: pictures[shown]. The other one is the next, if `is_new`.
+    canvas: pigment.Bitmap,
+    // The canvas is a new one with nothing on it.
+    is_blank: bool,
+    pictures: List[marks.Picture],
+    shown: int,
+    is_new: bool,
+    // The server was asked to say when to draw again, and has not said it.
+    waits_for_frame: bool,
+    // The program must describe the window again before anything can be drawn.
+    wants: bool,
+    face: letters.Face,
+    tools: draw.Tools,
+    style: marks.Style,
+    icons: icons.Icons,
+    hands: hands.Hands,
+    // The key that a control used last: the text that comes of it is nobody's.
+    used: u64,
+    title: List[byte],
+    // The end, and why.
+    is_over: bool,
+    why: List[byte],
+    /// How often a wait ended, and how many pictures were sent. For rows.
+    pub woken: int,
+    pub sent: int,
+}
+
+fn empty_slot() -> Slot {
+    Slot { buffer: horizon.BufferId { id: 0 }, wide: 0, high: 0, held: false }
+}
+
+/// Open a window. It is shown once `show` has been called after the server gave it a size.
+pub fn open(wish: Wish) -> Ui ! OpenErrors {
+    return broken
+}
+
+/// Close the window and give everything back.
+pub fn end(take u: Ui) {
+    var own = u
+    let _window = horizon.window_end(mut own.k.client, own.window)
+    let _surface = horizon.surface_end(mut own.k.client, own.surface)
+    horizon.write_ready(mut own.k)
+    while own.memory.len > 0 {
+        let one = (mut own.memory).pop() else break
+        pigment.end_shared(take one)
+    }
+    horizon.close(take own.k)
+    pigment.end_bitmap(take own.canvas)
+    letters.end(take own.face)
+    draw.end(take own.tools)
+}
+
+fn fail(mut u: Ui, why: str) {
+    if u.is_over then return
+    u.is_over = true
+    for b in why.bytes() { (mut u.why).push(b) }
+}
+
+// Tell the server the colour for what the picture does not cover.
+fn behind(mut u: Ui) {
+    let c = theme.colour(u.style.theme, u.style.dark, theme.STRIP) & 0xffffff
+    let _told = horizon.window_background(mut u.k.client, u.window, c)
+}
+
+/// Give the window another title.
+pub fn title(mut u: Ui, s: str) {
+    let b = s.bytes()
+    var same = b.len == u.title.len
+    for i in 0..b.len { if same && b[i] != u.title[i] { same = false } }
+    if same then return
+    (mut u.title).reset()
+    for x in b { (mut u.title).push(x) }
+    let _told = horizon.window_title(mut u.k.client, u.window, s)
+}
+
+/// Take the dark colours or the light ones.
+pub fn set_dark(mut u: Ui, dark: bool) {
+    if u.style.dark == dark then return
+    u.style.dark = dark
+    u.wants = true
+    behind(mut u)
+}
+
+/// Whether the dark colours are used.
+pub fn is_dark(u: Ui) -> bool {
+    u.style.dark
+}
+
+/// Whether the window must be described again, though the program's data may be as before.
+pub fn wants_page(u: Ui) -> bool {
+    u.wants
+}
+
+// ---- waiting
+
+/// Sleep until something has happened. For a program that waits for nothing else. Not for the region of a turn.
+pub fn wait(mut u: Ui) {
+    make_canvas(mut u)
+    horizon.write_ready(mut u.k)
+    if u.is_over || !horizon.is_open(u.k) then return
+    var over = [horizon.socket(u.k)]
+    if horizon.wants_write(u.k) { (mut over).push(horizon.socket_to_write(u.k)) }
+    let _came = os_wait_ready(over, 0, -1) else {
+        fail(mut u, "the system refused to wait")
+        return
+    }
+    u.woken += 1
+    horizon.read_ready(mut u.k)
+}
+
+/// Add the window to a wait of the program's own, for `poll.READ`. Answers its key there.
+pub fn watch(u: Ui, mut w: poll.Waiter) -> int ! {refused} {
+    poll.add_socket(mut w, u.k.line, poll.READ) else |_| { return refused }
+}
+
+/// What that wait should ask for now: `poll.READ`, and `poll.WRITE` while something could not be sent. Ask
+/// before every wait, and not in the region of a turn.
+pub fn interest(mut u: Ui) -> int {
+    make_canvas(mut u)
+    horizon.write_ready(mut u.k)
+    poll.READ + (if horizon.wants_write(u.k) then poll.WRITE else 0)
+}
+
+/// That wait said the window's key is ready.
+pub fn ready(mut u: Ui) {
+    u.woken += 1
+    horizon.read_ready(mut u.k)
+}
+
+// ---- what happened
+
+fn plain(kind: int) -> Event {
+    Event { kind: kind, path: "", text: "", symbol: 0, shifted: 0, modifiers: 0 }
+}
+
+fn ending(u: Ui) -> Event {
+    var e = plain(OVER)
+    e.text = str_from_utf8(u.why) else ""
+    e
+}
+
+/// The next thing that happened, or NOTHING. Call it until then: what is left would wake nobody.
+pub fn next(mut u: Ui) -> Event {
+    while !u.is_over {
+        let e = horizon.next(mut u.k.client)
+        if e.kind == horizon.NOTHING {
+            if horizon.is_open(u.k) then return plain(NOTHING)
+            fail(mut u, "the display server is gone")
+            break
+        }
+        let said = heed(mut u, e)
+        if said.kind != NOTHING then return said
+    }
+    ending(u)
+}
+
+fn heed(mut u: Ui, e: horizon.Event) -> Event {
+    if e.kind == horizon.SURFACE_FRAME {
+        u.waits_for_frame = false
+        put(mut u)
+    } else if e.kind == horizon.SURFACE_CONFIGURE {
+        let m = horizon.as_surface_configure(e) else return plain(NOTHING)
+        size(mut u, m)
+    } else if e.kind == horizon.BUFFER_RELEASE {
+        for i in 0..2 { if u.slots[i].buffer.id == e.object { u.slots[i].held = false } }
+        put(mut u)
+    } else if e.kind == horizon.POOL_READY {
+        let m = horizon.as_pool_ready(e) else return plain(NOTHING)
+        pool_came(mut u, m.memory.path)
+        put(mut u)
+    } else if e.kind == horizon.POOL_REFUSED {
+        fail(mut u, "the display server has no memory for a picture of this size")
+    } else if e.kind == horizon.WINDOW_CLOSE_WANTED {
+        return plain(CLOSE)
+    } else if e.kind == horizon.LINK_GOODBYE {
+        fail(mut u, "the session ended")
+    } else if e.kind == horizon.LINK_FAULT {
+        let m = horizon.as_link_fault(e) else return plain(NOTHING)
+        fail(mut u, "the display server ended the connection: {m.text}")
+    } else if e.kind == horizon.BROKEN {
+        fail(mut u, "the display server said something that this program does not understand")
+    } else {
+        return felt(mut u, e)
+    }
+    plain(NOTHING)
+}
+
+fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
+    let s = lay.Scale { num: m.scale_num, den: m.scale_den }
+    if m.scale_num != u.style.scale.num || m.scale_den != u.style.scale.den {
+        letters.rescale(mut u.face, m.scale_num, m.scale_den) else |_| {
+            fail(mut u, "there is no memory for letters at this scale")
+            return
+        }
+        u.style.scale.num = m.scale_num
+        u.style.scale.den = m.scale_den
+    }
+    u.asked.wide = if m.width > 0 then m.width else lay.px(s, u.usual_wide)
+    u.asked.high = if m.height > 0 then m.height else lay.px(s, u.usual_high)
+    u.asked.serial = m.serial
+    u.is_sized = true
+    u.is_owed_size = true
+    // What was described for another size cannot be shown at this one.
+    u.is_new = false
+    u.wants = true
+}
+
+// What the user did with the pointer or the keyboard.
+fn felt(mut u: Ui, e: horizon.Event) -> Event {
+    var a = hands.Act { kind: hands.NOTHING, path: "" }
+    if e.kind == horizon.POINTER_ENTER {
+        let m = horizon.as_pointer_enter(e) else return plain(NOTHING)
+        if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
+    } else if e.kind == horizon.POINTER_MOTION {
+        let m = horizon.as_pointer_motion(e) else return plain(NOTHING)
+        if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
+    } else if e.kind == horizon.POINTER_LEAVE {
+        if hands.leave(mut u.hands) { u.wants = true }
+    } else if e.kind == horizon.POINTER_BUTTON {
+        let m = horizon.as_pointer_button(e) else return plain(NOTHING)
+        if m.button != horizon.BUTTON_LEFT then return plain(NOTHING)
+        if m.down {
+            if hands.press(mut u.hands) { u.wants = true }
+        } else {
+            a = hands.release(mut u.hands)
+        }
+    } else if e.kind == horizon.KEYBOARD_ENTER || e.kind == horizon.KEYBOARD_LEAVE {
+        if hands.wake(mut u.hands, e.kind == horizon.KEYBOARD_ENTER) { u.wants = true }
+    } else if e.kind == horizon.KEYBOARD_KEY {
+        let m = horizon.as_keyboard_key(e) else return plain(NOTHING)
+        if m.press == horizon.PRESS_RELEASED then return plain(NOTHING)
+        a = hands.key(mut u.hands, m.symbol, m.modifiers, m.press == horizon.PRESS_REPEATED)
+        if a.kind == hands.UNUSED {
+            var out = plain(KEY)
+            out.symbol = m.symbol
+            out.shifted = m.shifted
+            out.modifiers = m.modifiers
+            return out
+        }
+        u.used = m.serial
+    } else if e.kind == horizon.KEYBOARD_TEXT {
+        let m = horizon.as_keyboard_text(e) else return plain(NOTHING)
+        if m.cause != 0 && m.cause == u.used then return plain(NOTHING)
+        var out = plain(TYPED)
+        out.text = m.text
+        return out
+    }
+    if a.kind != hands.NOTHING && a.kind != hands.UNUSED { u.wants = true }
+    if a.kind != hands.PRESSED then return plain(NOTHING)
+    var out = plain(PRESSED)
+    out.path = a.path
+    out
+}
+
+// ---- pictures
+
+/// Show this. Answers what is wrong with the description, or "": then nothing changed. Nothing is drawn or sent if it looks
+/// like what is there. It never waits: if the server is not ready, the newest description is drawn when it is.
+pub fn show(mut u: Ui, mut v: page.Page) -> str {
+    let wrong = page.finish(mut v)
+    if wrong != "" then return wrong
+    if u.is_over || !u.is_sized then return ""
+    let places = lay.arrange(v, u.asked.wide, u.asked.high, u.style.scale, u.style.theme, u.face)
+    hands.learn(mut u.hands, v, places)
+    let touch = hands.touch(u.hands)
+    marks.build(mut u.pictures[1 - u.shown], v, places, u.style, touch, u.face, mut u.icons)
+    u.is_new = true
+    u.wants = false
+    put(mut u)
+    ""
+}
+
+fn whole(u: Ui) -> pigment.Rect {
+    pigment.rect(0, 0, pigment.width(u.canvas), pigment.height(u.canvas))
+}
+
+fn picture_bytes(u: Ui) -> int {
+    (u.asked.wide * u.asked.high * 4 + 63) / 64 * 64
+}
+
+fn forget_pool(mut u: Ui) {
+    for i in 0..2 {
+        if u.slots[i].wide != 0 {
+            let _gone = horizon.buffer_end(mut u.k.client, u.slots[i].buffer)
+        }
+        u.slots[i].wide = 0
+        u.slots[i].held = false
+    }
+    if u.memory.len > 0 {
+        let old = (mut u.memory).pop() else return
+        pigment.end_shared(take old)
+    }
+    let _ended = horizon.pool_end(mut u.k.client, u.pool)
+    u.has_pool = false
+    u.room = 0
+}
+
+// See that the pool holds two pictures of the size asked for, and a quarter more, so that a window that grows under the
+// pointer does not ask at every step.
+fn make_room(mut u: Ui) {
+    let need = picture_bytes(u)
+    if u.waits_for_pool || need <= u.room then return
+    if u.has_pool { forget_pool(mut u) }
+    u.bytes = (need * 5 / 2 + PAGE - 1) / PAGE * PAGE
+    u.pool = horizon.desk_make_pool(mut u.k.client, horizon.root_desk(u.k.client), u.bytes)
+    u.waits_for_pool = true
+}
+
+fn pool_came(mut u: Ui, path: str) {
+    u.waits_for_pool = false
+    u.has_pool = true
+    let there = pigment.map_pool(path, u.bytes) else |_| {
+        fail(mut u, "cannot open the memory for pictures")
+        return
+    }
+    (mut u.memory).push(there)
+    let _opened = horizon.pool_opened(mut u.k.client, u.pool)
+    u.room = u.bytes / 2 / 64 * 64
+}
+
+// Whether the canvas has the size that was asked for.
+fn fits(u: Ui) -> bool {
+    pigment.width(u.canvas) == u.asked.wide && pigment.height(u.canvas) == u.asked.high
+}
+
+// Make the canvas that a new size needs, and draw what waited for it. Whether C's memory taken in a region ends with it is
+// not settled, so this is only for between the turns.
+fn make_canvas(mut u: Ui) {
+    if u.is_over || !u.is_sized || fits(u) then return
+    let b = pigment.bitmap(u.asked.wide, u.asked.high, pigment.BGRX) else |_| {
+        fail(mut u, "there is no memory for a picture of this size")
+        return
+    }
+    pigment.end_bitmap(take u.canvas)
+    u.canvas = b
+    u.is_blank = true
+    put(mut u)
+}
+
+// Draw and send the newest description, if it is due. All of it goes in one commit.
+fn put(mut u: Ui) {
+    if u.is_over || !u.is_new || u.waits_for_frame then return
+    make_room(mut u)
+    if !fits(u) then return
+    if !u.has_pool || u.room == 0 then return
+    var which = NOBODY
+    for i in 0..2 { if !u.slots[i].held { which = i } }
+    if which < 0 then return
+    let now = 1 - u.shown
+    let parts = if u.is_blank {
+        [whole(u)]
+    } else {
+        marks.changes(u.pictures[u.shown], u.pictures[now])
+    }
+    u.is_new = false
+    if parts.len == 0 && !u.is_owed_size then return
+    draw.paint(mut u.canvas, u.pictures[now], parts, mut u.tools, mut u.face)
+    draw.note(mut u.owed, parts)
+    u.shown = now
+    u.is_blank = false
+    send(mut u, which, parts)
+}
+
+fn send(mut u: Ui, which: int, parts: List[pigment.Rect]) {
+    let wide = pigment.width(u.canvas)
+    let high = pigment.height(u.canvas)
+    // A buffer is only ever new after a change of size, when all of the picture is owed to both.
+    if u.slots[which].wide != wide || u.slots[which].high != high {
+        if u.slots[which].wide != 0 {
+            let _old = horizon.buffer_end(mut u.k.client, u.slots[which].buffer)
+        }
+        let at = which * u.room
+        u.slots[which].buffer = horizon.pool_make_buffer(
+            mut u.k.client,
+            u.pool,
+            at,
+            wide,
+            high,
+            wide * 4,
+            horizon.FORMAT_BGRX,
+        )
+        u.slots[which].wide = wide
+        u.slots[which].high = high
+    }
+    let into = pigment.Layout { at: which * u.room, stride: wide * 4, w: wide, h: high }
+    for r in draw.settle(mut u.owed, which) {
+        // What was owed for a larger window may lie outside of this one.
+        let part = pigment.meet(r, whole(u))
+        pigment.store(mut u.memory[0], into, pigment.BGRX, u.canvas, part) else |_| {
+            fail(mut u, "a picture does not fit in the memory for it")
+            return
+        }
+    }
+    if u.is_owed_size {
+        let _accepted = horizon.surface_accept(mut u.k.client, u.surface, u.asked.serial)
+    }
+    let _next = horizon.surface_attach(mut u.k.client, u.surface, u.slots[which].buffer)
+    var told = true
+    var some = List[horizon.Rect]()
+    for r in parts {
+        (mut some).push(horizon.Rect { x: r.x, y: r.y, width: r.w, height: r.h })
+        if some.len == PIECES {
+            told = horizon.surface_damage(mut u.k.client, u.surface, some) && told
+            (mut some).reset()
+        }
+    }
+    if some.len > 0 { told = horizon.surface_damage(mut u.k.client, u.surface, some) && told }
+    let _wanted = horizon.surface_want_frame(mut u.k.client, u.surface)
+    if !horizon.surface_commit(mut u.k.client, u.surface) || !told {
+        fail(mut u, "a picture could not be sent")
+        return
+    }
+    u.is_owed_size = false
+    u.slots[which].held = true
+    u.waits_for_frame = true
+    u.sent += 1
+    horizon.write_ready(mut u.k)
+}

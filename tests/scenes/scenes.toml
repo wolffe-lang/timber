@@ -79,3 +79,62 @@ draw = [
     "icon 8 8 64 folder1 255",
     "icon 80 8 24 quiet 128",
 ]
+
+# The window of tests/window/main.lu.
+
+[[scene]]
+name = "window"
+size = [240, 120]
+draw = [
+    "flat 0 0 240 120 strip",
+    "text 12 12 text 255 Pressed 0 times",
+    "round 12 36 48 28 6 control",
+    "text 24 42 text 255 One",
+    "round 68 36 48 28 6 control",
+    "text 80 42 text 255 Two",
+    "round 124 36 48 28 6 control",
+    "text 136 42 off 255 Off",
+]
+
+[[scene]]
+name = "window-hover"
+size = [240, 120]
+draw = [
+    "flat 0 0 240 120 strip",
+    "text 12 12 text 255 Pressed 0 times",
+    "round 12 36 48 28 6 hover",
+    "text 24 42 text 255 One",
+    "round 68 36 48 28 6 control",
+    "text 80 42 text 255 Two",
+    "round 124 36 48 28 6 control",
+    "text 136 42 off 255 Off",
+]
+
+[[scene]]
+name = "window-ring"
+size = [240, 120]
+draw = [
+    "flat 0 0 240 120 strip",
+    "text 12 12 text 255 Pressed 0 times",
+    "round 12 36 48 28 6 control",
+    "text 24 42 text 255 One",
+    "round 68 36 48 28 6 control",
+    "text 80 42 text 255 Two",
+    "round 124 36 48 28 6 control",
+    "text 136 42 off 255 Off",
+    "frame 66 34 52 32 8 2 ring",
+]
+
+[[scene]]
+name = "window-newest"
+size = [240, 120]
+draw = [
+    "flat 0 0 240 120 strip",
+    "text 12 12 text 255 Pressed 1000 times",
+    "round 12 36 48 28 6 control",
+    "text 24 42 text 255 One",
+    "round 68 36 48 28 6 control",
+    "text 80 42 text 255 Two",
+    "round 124 36 48 28 6 control",
+    "text 136 42 off 255 Off",
+]

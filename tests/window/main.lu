@@ -1,0 +1,159 @@
+//! A program with one window, for the rows of the family `window`. It says what it did in its title or on its standard
+//! output, and the keys below make it do what a row wants to see.
+//!
+//! ```text
+//! l  the other colours            a  count pictures from here
+//! e  show the same a thousand times
+//! i  say how many pictures went out since `a`
+//! c  change with every turn for a second, and say whether that made a picture for each frame and no more
+//! w  how often it woke            m  show a thousand different windows in one turn
+//! x  describe a wrong window      g  show ten thousand different windows
+//! ```
+//!
+//! With the argument `poll` it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
+//! shows a thousand different windows in the turn that sent the first picture, when the other buffer is still free.
+
+use std.fs
+use std.poll
+use std.time
+use timber.page
+use timber.theme
+use timber.ui
+
+// The window: 12 points in, a text, and under it three buttons.
+fn describe(n: int) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 12
+    b.gap = 8
+    page.column(mut v, "in", b)
+    page.text(mut v, "count", "Pressed {n} times", page.look(theme.TEXT))
+    var r = page.box(page.FILL, page.NATURAL)
+    r.gap = 8
+    page.row(mut v, "row", r)
+    page.button(mut v, "one", "One", true, false)
+    page.button(mut v, "two", "Two", true, false)
+    page.button(mut v, "off", "Off", false, false)
+    page.end(mut v)
+    page.end(mut v)
+    v
+}
+
+fn show(mut u: ui.Ui, n: int) {
+    region turn {
+        var v = describe(n)
+        assert(ui.show(mut u, mut v) == "")
+    }
+}
+
+fn wrong(mut u: ui.Ui) {
+    var v = page.page(theme.SHEET)
+    page.button(mut v, "nameless", "", true, false)
+    let before = u.sent
+    let said = ui.show(mut u, mut v)
+    ui.title(mut u, "{said}; {u.sent - before} sent")
+}
+
+// How many pictures went out while `times` windows were shown, all alike or all different.
+fn many(mut u: ui.Ui, name: str, n: int, times: int, alike: bool) {
+    let before = u.sent
+    for i in 1..=times { show(mut u, if alike then n else n + i) }
+    ui.title(mut u, "{name} {u.sent - before}")
+}
+
+fn main() -> int {
+    let wish = ui.Wish { name: "timber-rows", title: "ready", wide: 240, high: 120, dark: true }
+    var u = ui.open(wish) else |e| {
+        var err = fs.stderr()
+        fs.write(mut err, "no window: {e}\n") else |_| {}
+        return 1
+    }
+    print("pid {os_pid()}")
+    let words = env_args()
+    let own = words.len > 0 && words[0] == "poll"
+    var burst = words.len > 0 && words[0] == "burst"
+    var w = poll.open() else return 1
+    let key = if own then (ui.watch(u, mut w) else return 1) else -1
+    var asked = poll.READ
+    var n: int = 0
+    var grown: int = 0
+    var counted: int = 0
+    // Until when the window changes with every turn, and how many pictures had gone out before.
+    var until: int = 0
+    var before: int = 0
+    var going = true
+    var status: int = 0
+    while going {
+        // Outside of the turn's region, as ui says.
+        if !own { ui.wait(mut u) }
+        let interest = if own then ui.interest(mut u) else asked
+        region turn {
+            if own {
+                if interest != asked { poll.modify(mut w, key, interest) else |_| {} }
+                asked = interest
+                let came = poll.wait(mut w, 0, -1) else return 1
+                if came.ready.len > 0 { ui.ready(mut u) }
+            }
+            loop {
+                let e = ui.next(mut u)
+                if e.kind == ui.NOTHING { break }
+                if e.kind == ui.OVER {
+                    var err = fs.stderr()
+                    fs.write(mut err, "{e.text}\n") else |_| {}
+                    going = false
+                    status = 1
+                    break
+                }
+                if e.kind == ui.CLOSE {
+                    going = false
+                } else if e.kind == ui.PRESSED {
+                    n += 1
+                    ui.title(mut u, "pressed {e.path}")
+                } else if e.kind == ui.TYPED {
+                    match copy e.text {
+                        "l" => ui.set_dark(mut u, !ui.is_dark(u)),
+                        "w" => print("woke {u.woken}"),
+                        "x" => wrong(mut u),
+                        "a" => { counted = u.sent },
+                        "e" => many(mut u, "alike", n, 1000, true),
+                        "i" => ui.title(mut u, "sent {u.sent - counted}"),
+                        "c" => {
+                            until = time.monotonic_ns() + 1000000000
+                            before = u.sent
+                        },
+                        "m" => {
+                            many(mut u, "different", n, 1000, false)
+                            n += 1000
+                        },
+                        "g" => {
+                            many(mut u, "grown", n, 10000, false)
+                            grown += 1
+                            print("grown {grown}")
+                        },
+                        _ => ui.title(mut u, "typed {e.text}"),
+                    }
+                }
+            }
+            if until > 0 {
+                n += 1
+                if time.monotonic_ns() > until {
+                    until = 0
+                    let made = u.sent - before
+                    // The server without a screen asks every 20 ms: 50 in a second. A slow machine makes fewer.
+                    ui.title(mut u, if made > 2 && made <= 55 then "paced" else "made {made}")
+                }
+            }
+            if going {
+                var v = describe(n)
+                assert(ui.show(mut u, mut v) == "")
+                if burst && u.sent == 1 {
+                    burst = false
+                    many(mut u, "burst", n, 1000, false)
+                }
+            }
+        }
+    }
+    ui.end(take u)
+    poll.close(take w) else |_| {}
+    status
+}

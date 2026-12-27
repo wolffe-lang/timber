@@ -1,0 +1,208 @@
+# Rows for a whole window, played by the display server without a screen. `steps` is the user's hands, in the form the server
+# documents. After `save NAME` the window on the screen must be the picture tests/scenes/goldens/NAME-dark-1.px, or the one of
+# `light` where NAME ends in it; it lies on the screen wherever the server put it. `beside` is a rectangle of the window that
+# is not compared, since the pointer's arrow is on it.
+
+[[row]]
+name = "window.first"
+steps = '''
+wait windows 1
+wait app timber-rows
+wait title ready
+'''
+
+[[row]]
+name = "window.picture"
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+pause 100
+save window
+'''
+
+[[row]]
+name = "window.hover"
+beside = [20, 45, 40, 40]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+point 20 45
+pause 100
+save window-hover
+'''
+
+[[row]]
+name = "window.ring"
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+key tab
+key tab
+pause 100
+save window-ring
+'''
+
+[[row]]
+name = "window.light"
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+type l
+pause 100
+save window-light
+type l
+pause 100
+save window
+'''
+
+[[row]]
+name = "window.press"
+steps = '''
+wait windows 1
+point 20 45
+click
+wait title pressed /in/row/one
+point 80 45
+click
+wait title pressed /in/row/two
+'''
+
+[[row]]
+name = "window.press.taken.back"
+steps = '''
+wait windows 1
+point 20 45
+press left
+point 80 45
+release left
+point 130 45
+click
+pause 200
+wait title ready
+'''
+
+[[row]]
+name = "window.keys"
+steps = '''
+wait windows 1
+key tab
+key space
+wait title pressed /in/row/one
+key tab
+key enter
+wait title pressed /in/row/two
+# A space that pressed a button is not typed as well.
+type z
+wait title typed z
+'''
+
+[[row]]
+name = "window.own.wait"
+run = ["poll"]
+steps = '''
+wait windows 1
+point 20 45
+click
+wait title pressed /in/row/one
+close
+wait exit 0
+wait windows 0
+'''
+
+[[row]]
+name = "window.resize"
+steps = '''
+wait windows 1
+screen 1279 799
+resize 1 1
+wait size 1 1
+resize 900 700
+wait size 900 700
+resize 300 60
+wait size 300 60
+resize 901 701
+wait size 901 701
+resize 240 120
+wait size 240 120
+pause 100
+save window
+'''
+
+[[row]]
+name = "window.alike"
+steps = '''
+wait windows 1
+pause 200
+type a
+pause 200
+type e
+pause 200
+type i
+wait title sent 0
+'''
+
+[[row]]
+name = "window.different"
+steps = '''
+wait windows 1
+pause 200
+type m
+# The first goes out at once, and the newest when the server asks for the next picture.
+wait title different 1
+'''
+
+[[row]]
+name = "window.paced"
+steps = '''
+wait windows 1
+pause 200
+type c
+wait title paced
+'''
+
+[[row]]
+name = "window.burst"
+run = ["burst"]
+steps = '''
+wait windows 1
+wait title burst 0
+'''
+
+[[row]]
+name = "window.newest"
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+pause 200
+type m
+wait title different 1
+pause 200
+save window-newest
+'''
+
+[[row]]
+name = "window.wrong"
+steps = '''
+wait windows 1
+pause 200
+type x
+wait title /nameless: a control without a name; 0 sent
+'''
+
+[[row]]
+name = "window.close"
+steps = '''
+wait windows 1
+close
+wait exit 0
+wait windows 0
+'''
