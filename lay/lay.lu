@@ -14,12 +14,20 @@ pub struct Scale {
 
 /// A length in pixels: to the nearest, halves up, as the display protocol says.
 pub fn px(s: Scale, points: int) -> int {
-    0
+    let doubled = 2 * points * s.num + s.den
+    let whole = doubled / (2 * s.den)
+    // Division goes toward zero, and a length below zero is rounded up at a half like the others.
+    if doubled < 0 && whole * 2 * s.den != doubled {
+        whole - 1
+    } else {
+        whole
+    }
 }
 
 /// The thinnest line: a point, but at least a pixel.
 pub fn hair(s: Scale) -> int {
-    0
+    let one = px(s, 1)
+    if one < 1 then 1 else one
 }
 
 /// Where a thing is, and the part of the window in which it may be seen.
@@ -219,11 +227,83 @@ pub fn arrange(
     t: theme.Theme,
     f: letters.Face,
 ) -> List[Place] {
-    var out = List[Place]()
-    for i in 0..v.nodes.len {
-        (mut out).push(Place { at: pigment.rect(1, 1, 1, 1), clip: pigment.rect(1, 1, 1, 1) })
+    let n = v.nodes.len
+    let k = kin(v)
+    var w = side()
+    var h = side()
+    var least = List[int]()
+    for i in 0..n {
+        let kind = v.nodes[i].kind
+        let up = v.nodes[i].up
+        let beside = up >= 0 && v.nodes[up].kind == page.ROW
+        var said_w = in_pixels(s, v.nodes[i].wide)
+        var said_h = in_pixels(s, v.nodes[i].high)
+        // Room has a length only along its box, and a line is thin along it and as long as there is room across it.
+        if kind == page.SPACE { if beside { said_h = 0 } else { said_w = 0 } }
+        if kind == page.LINE {
+            said_w = if beside then hair(s) else page.FILL
+            said_h = if beside then page.FILL else hair(s)
+        }
+        (mut w.said).push(said_w)
+        (mut h.said).push(said_h)
+        (mut w.natural).push(0)
+        (mut h.natural).push(0)
+        (mut w.out).push(0)
+        (mut h.out).push(0)
+        (mut least).push(px(s, v.nodes[i].least))
     }
-    out
+    // How wide things would like to be, from the inside out.
+    for back in 0..n {
+        let i = n - 1 - back
+        let kind = v.nodes[i].kind
+        w.natural[i] = if holds(kind) {
+            gathered(w, k, i, kind == page.ROW, least, px(s, v.nodes[i].gap), px(s, v.nodes[i].pad))
+        } else {
+            own_width(v.nodes[i], s, t, f)
+        }
+    }
+    // How wide they are, from the outside in.
+    w.out[0] = wide
+    for i in 0..n {
+        let kind = v.nodes[i].kind
+        if !holds(kind) { continue }
+        let inner = w.out[i] - 2 * px(s, v.nodes[i].pad)
+        if kind == page.ROW {
+            along(mut w, k, i, least, px(s, v.nodes[i].gap), inner)
+        } else {
+            across(mut w, k, i, inner)
+        }
+    }
+    // The same for heights, now that it is known where lines break.
+    for back in 0..n {
+        let i = n - 1 - back
+        let kind = v.nodes[i].kind
+        h.natural[i] = if holds(kind) {
+            gathered(
+                h,
+                k,
+                i,
+                kind == page.COLUMN,
+                least,
+                px(s, v.nodes[i].gap),
+                px(s, v.nodes[i].pad),
+            )
+        } else {
+            own_height(v.nodes[i], w.out[i], s, t, f)
+        }
+    }
+    h.out[0] = high
+    for i in 0..n {
+        let kind = v.nodes[i].kind
+        if !holds(kind) { continue }
+        let inner = h.out[i] - 2 * px(s, v.nodes[i].pad)
+        if kind == page.COLUMN {
+            along(mut h, k, i, least, px(s, v.nodes[i].gap), inner)
+        } else {
+            across(mut h, k, i, inner)
+        }
+    }
+    places(v, k, w, h, s)
 }
 
 // How far from the beginning something of this length stands.
