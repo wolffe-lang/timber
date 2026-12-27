@@ -636,3 +636,56 @@ wait title wide 1 52
 key enter
 wait title sorted /heads 1
 '''
+
+# Typing replaces the text, which is selected at first; Ctrl+Z after Ctrl+A and a letter brings it back; a press puts the caret
+# behind the first letter, and dragging from there to the end selects the rest. The letters l and x, which mean something to
+# this program elsewhere, are the field's.
+[[row]]
+name = "window.field"
+run = ["field", "doze"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+key tab
+type newlx
+key backspace
+key backspace
+key enter
+wait title named new at /all/name
+key ctrl+a
+type x
+key ctrl+z
+key enter
+wait title named new at /all/name
+point 25 20
+click
+type o
+key enter
+wait title named noew at /all/name
+point 25 20
+press left
+point 90 20
+release left
+type y
+key enter
+wait title named ny at /all/name
+key escape
+wait title still name
+'''
+
+# Several letters and Enter in one turn, while the program sleeps: none is lost, and Enter comes after all of them.
+[[row]]
+name = "window.field.turn"
+run = ["field", "doze"]
+steps = '''
+wait windows 1
+key tab
+pause 100
+key delete
+type abcdefgh
+key ctrl+left
+type z
+key enter
+wait title named zabcdefgh at /all/name
+'''

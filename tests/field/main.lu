@@ -1,0 +1,225 @@
+//! A field: what its keys and the pointer say, and how its text moves to keep the caret in sight. The window is 200 wide. The
+//! field is at 10 and 96 wide, so its text begins at 18 and has room for 80 pixels: 9 letters of 8, and the caret.
+
+use timber.edit
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.marks
+use timber.page
+use timber.theme
+
+fn check(name: str, ok: bool, got: str) {
+    if ok { print("PASS {name}") } else { print("FAIL {name} (got {got})") }
+}
+
+struct Desk {
+    text: edit.Edit,
+    hands: hands.Hands,
+    there: bool,
+    in_row: bool,
+}
+
+fn desk(s: str) -> Desk {
+    var d = Desk { text: edit.edit(s), hands: hands.hands(), there: true, in_row: false }
+    let _e = edit.apply(mut d.text, edit.END, false, "", 0)
+    d
+}
+
+fn put(mut v: page.Page, d: Desk, wide: int) {
+    page.field(
+        mut v,
+        "name",
+        "New name",
+        edit.text(d.text),
+        d.text.caret,
+        d.text.anchor,
+        "Name",
+        wide,
+    )
+}
+
+fn describe(d: Desk) -> page.Page {
+    var v = page.page(theme.SHEET)
+    if d.in_row {
+        page.list(mut v, "files", "Files", 3, 1, 28, page.box(page.FILL, page.FILL))
+        for i in 0..3 {
+            page.item(mut v, i, i == 1, 8)
+            if i == 1 {
+                put(mut v, d, 96)
+            } else {
+                page.text(mut v, "name", "abc", page.look(theme.TEXT))
+            }
+            page.end(mut v)
+        }
+        page.end(mut v)
+        return v
+    }
+    var b = page.box(page.FILL, page.NATURAL)
+    b.pad = 10
+    page.row(mut v, "top", b)
+    if d.there { put(mut v, d, 96) }
+    page.button(mut v, "next", "OK", true, true)
+    page.end(mut v)
+    v
+}
+
+fn show(mut d: Desk, f: letters.Face, t: theme.Theme) {
+    let _none = look(mut d, f, t, false)
+}
+
+fn seen(mut d: Desk, f: letters.Face, t: theme.Theme) -> List[str] {
+    look(mut d, f, t, true)
+}
+
+// To list all that is seen takes long in an interpreter.
+fn look(mut d: Desk, f: letters.Face, t: theme.Theme, lists: bool) -> List[str] {
+    var v = describe(d)
+    let bad = page.finish(mut v)
+    if bad != "" { print(bad) }
+    hands.place(d.hands, mut v)
+    let s = lay.Scale { num: 1, den: 1 }
+    let places = lay.arrange(v, 200, 100, s, t, f)
+    let _moved = hands.learn(mut d.hands, v, places, s, t)
+    if lists then marks.listed(v, places, hands.touch(d.hands)) else List[str]()
+}
+
+fn told(a: hands.Act) -> str {
+    if a.kind == hands.EDITED {
+        let grows = if a.extends then "+" else ""
+        return if a.how == edit.PLACE then "{grows}at {a.x}" else "{grows}{a.how}"
+    }
+    if a.kind == hands.AWAITS then return "awaits"
+    if a.kind == hands.SUBMITTED then return "submitted"
+    if a.kind == hands.CANCELLED then return "cancelled"
+    let names = ["nothing", "looks", "pressed", "unused", "picked", "opened"]
+    names[a.kind]
+}
+
+// Where the text begins, as a press at 18 says: it is there if the text is not scrolled.
+fn begins(mut d: Desk) -> int {
+    let _m = hands.move_to(mut d.hands, 18, 24)
+    let a = hands.press(mut d.hands, 0, 0)
+    let _r = hands.release(mut d.hands)
+    -a.x
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+
+    var d = desk("abc")
+    show(mut d, f, t)
+    let before = told(hands.types(d.hands))
+    let _tab = hands.key(mut d.hands, hands.TAB, 0, false)
+    show(mut d, f, t)
+    var keys = ""
+    let none: int = 0
+    for one in [
+        (hands.LEFT, none),
+        (hands.RIGHT, hands.SHIFT),
+        (hands.LEFT, hands.CTRL),
+        (hands.RIGHT, hands.CTRL | hands.SHIFT),
+        (hands.HOME, none),
+        (hands.END, hands.SHIFT),
+        (hands.BACKSPACE, none),
+        (hands.DELETE, none),
+        (hands.BACKSPACE, hands.CTRL),
+        (hands.DELETE, hands.CTRL),
+        (97, hands.CTRL),
+        (122, hands.CTRL),
+        (122, hands.CTRL | hands.SHIFT),
+        (121, hands.CTRL),
+    ] {
+        let (symbol, held) = one
+        keys = keys + told(hands.key(mut d.hands, symbol, held, false)) + " "
+    }
+    let want = "{edit.LEFT} +{edit.RIGHT} {edit.WORD_LEFT} +{edit.WORD_RIGHT} {edit.HOME} +{edit.END} {edit.BACK} {edit.DELETE} {edit.WORD_BACK} {edit.WORD_DELETE} {edit.ALL} {edit.UNDO} +{edit.REDO} {edit.REDO} "
+    check("field.keys", keys == want, keys)
+
+    // A letter is for the field, and no shortcut of the window. A copy, a key with Alt and F2 are the program's.
+    let letter = "{told(hands.key(mut d.hands, 100, 0, false))} {told(hands.key(mut d.hands, 100, hands.SHIFT, false))} {told(hands.key(mut d.hands, 32, 0, false))} {told(hands.types(d.hands))}"
+    let others = "{told(hands.key(mut d.hands, 99, hands.CTRL, false))} {told(hands.key(mut d.hands, 100, hands.ALT, false))} {told(hands.key(mut d.hands, 1114171, 0, false))}"
+    check(
+        "field.letters",
+        before == "unused" &&
+            letter == "awaits awaits awaits {edit.INSERT}" &&
+            others == "unused unused unused",
+        "{before}; {letter}; {others}",
+    )
+    let ends = "{told(hands.key(mut d.hands, hands.ENTER, 0, false))} {told(hands.key(mut d.hands, hands.ENTER, 0, true))} {told(hands.key(mut d.hands, hands.ESCAPE, 0, false))}"
+    check("field.ends", ends == "submitted nothing cancelled", ends)
+
+    let _m0 = hands.move_to(mut d.hands, 29, 24)
+    let down = told(hands.press(mut d.hands, 0, 0))
+    let _m1 = hands.move_to(mut d.hands, 40, 24)
+    let along = told(hands.drag(mut d.hands))
+    // Also beside the field and above it.
+    let _m2 = hands.move_to(mut d.hands, 5, 2)
+    let beside = told(hands.drag(mut d.hands))
+    let up = told(hands.release(mut d.hands))
+    let _m3 = hands.move_to(mut d.hands, 40, 24)
+    let after = told(hands.drag(mut d.hands))
+    let shift = told(hands.press(mut d.hands, hands.SHIFT, 0))
+    let _r = hands.release(mut d.hands)
+    let pointer = "{down}, {along}, {beside}, {up}, {after}, {shift}, {hands.focused(d.hands)}"
+    check(
+        "field.pointer",
+        pointer == "at 11, +at 22, +at -13, looks, nothing, +at 22, /top/name",
+        pointer,
+    )
+
+    // One of 8 pixels and one of 16. From the middle of a letter on, the place behind it is nearer.
+    var near = ""
+    for x in [-5, 3, 4, 8, 15, 16, 27, 28, 99] {
+        near = near + "{letters.nearest(f, "a\u{65e5}b", 13, x)} "
+    }
+    check("field.nearest", near == "0 0 1 1 1 4 4 5 5 ", near)
+
+    // 20 letters are 160 wide. At the end the caret, one pixel, is just in sight.
+    var long = desk("abcdefghijklmnopqrst")
+    show(mut long, f, t)
+    show(mut long, f, t)
+    var at = "{begins(mut long)}"
+    for caret in [19, 11, 10, 0, 9, 10, 20] {
+        edit.span(mut long.text, caret, caret)
+        show(mut long, f, t)
+        at = at + " {begins(mut long)}"
+    }
+    let _cut = edit.apply(mut long.text, edit.WORD_BACK, false, "", 0)
+    let _short = edit.apply(mut long.text, edit.INSERT, false, "abc", 0)
+    show(mut long, f, t)
+    at = at + " {begins(mut long)}"
+    check("field.scroll", at == "-81 -81 -81 -80 0 0 -1 -81 0", at)
+
+    // In a row it is 26 high, one pixel in from both sides of the row; the list has no keyboard while it has.
+    var r = desk("abc")
+    r.in_row = true
+    show(mut r, f, t)
+    hands.give(mut r.hands, "/files/1/name")
+    var where = ""
+    for s in seen(mut r, f, t) { if s.contains("field") { where = where + s } }
+    let row = "{hands.focused(r.hands)} {told(hands.key(mut r.hands, hands.DOWN, 0, false))} {where}"
+    check("field.in.row", row.contains("/files/1/name unused") && row.contains("x26"), row)
+
+    // The next control has the keyboard when the field goes.
+    d.there = false
+    show(mut d, f, t)
+    check("field.gone", hands.focused(d.hands) == "/top/next", hands.focused(d.hands))
+
+    var v = page.page(theme.SHEET)
+    page.field(mut v, "name", "New name", "abc", 4, 0, "", 96)
+    let wrong = page.finish(mut v)
+    var w = page.page(theme.SHEET)
+    page.field(mut w, "name", "", "abc", 1, 0, "", 96)
+    let nameless = page.finish(mut w)
+    check(
+        "field.wrong",
+        wrong == "/name: its caret is not in its text" &&
+            nameless == "/name: a control without a name",
+        "{wrong}; {nameless}",
+    )
+    letters.end(take f)
+    print("DONE field")
+    0
+}

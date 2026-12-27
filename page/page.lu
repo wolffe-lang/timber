@@ -50,6 +50,9 @@ pub const HEADS: int = 11
 /// One heading. It is said by `heads`.
 pub const HEAD: int = 12
 
+/// A line of text that the user can change.
+pub const FIELD: int = 13
+
 /// The rows are not in the order of this column.
 pub const UNSORTED: int = 0
 
@@ -207,8 +210,12 @@ pub struct Node {
     pub chosen: bool,
     /// The order of the rows, for a heading.
     pub order: int,
-    /// How far a list is scrolled, in pixels. The window puts it here.
+    /// How far a list or the text of a field is scrolled, in pixels. The window puts it here.
     pub shift: int,
+    /// What stands in a field, where its caret is and where the other end of the selection, in bytes.
+    pub value: str,
+    pub caret: int,
+    pub anchor: int,
 }
 
 /// All that was said.
@@ -261,6 +268,9 @@ fn plain(kind: int, key: str) -> Node {
         chosen: false,
         order: UNSORTED,
         shift: 0,
+        value: "",
+        caret: 0,
+        anchor: 0,
     }
 }
 
@@ -436,6 +446,30 @@ pub fn button(mut v: Page, key: str, label: str, enabled: bool, usual: bool) {
     put(mut v, take n)
 }
 
+/// A field with a text in it: what `edit` holds goes in here, `edit.text(e)`, `e.caret` and `e.anchor`. `name` says what it is
+/// for, and `hint` is shown while it is empty. It is `wide` points wide, or FILL. In a row of a list it is a little lower than
+/// elsewhere, so that a name can be changed in its place.
+pub fn field(
+    mut v: Page,
+    key: str,
+    name: str,
+    value: str,
+    caret: int,
+    anchor: int,
+    hint: str,
+    wide: int,
+) {
+    var n = plain(FIELD, key)
+    n.text = name
+    n.value = value
+    n.caret = caret
+    n.anchor = anchor
+    n.other = hint
+    n.wide = wide
+    if v.open.len > 0 && v.nodes[v.open[v.open.len - 1]].kind == ITEM { n.high = 26 }
+    put(mut v, take n)
+}
+
 /// Nothing more will be said. Answers what is wrong with it, beginning with the place, or "".
 pub fn finish(mut v: Page) -> str {
     (mut v.paths).reset()
@@ -465,7 +499,7 @@ pub fn finish(mut v: Page) -> str {
             return "{path}: the list has no such row"
         }
         if kind == LIST && v.nodes[i].points < 1 then return "{path}: its rows have no height"
-        if kind == BUTTON || kind == LIST || kind == HEADS || kind == HEAD {
+        if kind == BUTTON || kind == LIST || kind == HEADS || kind == HEAD || kind == FIELD {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }

@@ -57,9 +57,11 @@ def picture(scene, colours, scale, glyphs):
     wide, high = (n * scale for n in scene["size"])
     px = [[(0, 0, 0)] * wide for _ in range(high)]
 
+    left, top, right, foot = 0, 0, wide, high
+
     def lay(x, y, role, strength, cover):
         """A colour at a strength, through coverage, over what is there."""
-        if not (0 <= x < wide and 0 <= y < high) or cover == 0:
+        if not (0 <= x < wide and 0 <= y < high and left <= x < right and top <= y < foot) or cover == 0:
             return
         r, g, b, a = colours[role]
         a = q(a * strength)
@@ -100,9 +102,11 @@ def picture(scene, colours, scale, glyphs):
             t = max(1, side // 16)
             frame(x + t, y + t, side - 2 * t, side - 2 * t, side // 8, t, role, int(strength))
         else:
-            *n, role = rest.split(" ")
+            *n, role = rest.split(" ") + ([""] if what == "clip" else [])
             n = [int(v) * scale for v in n]
-            if what == "flat":
+            if what == "clip":
+                left, top, right, foot = n[0], n[1], n[0] + n[2], n[1] + n[3]
+            elif what == "flat":
                 shape(*n, 0, role)
             elif what == "round":
                 shape(*n, role)

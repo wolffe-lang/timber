@@ -42,8 +42,26 @@ pub const SORTED: int = 6
 /// Column `index` is to be `wide` points wide.
 pub const WIDENED: int = 7
 
+/// A field is changed, or its caret moves: `how` is one of edit's words.
+pub const EDITED: int = 8
+
+/// Enter in a field.
+pub const SUBMITTED: int = 9
+
+/// Escape in a field.
+pub const CANCELLED: int = 10
+
+/// Nothing yet: the text of this key comes next, and is for the field.
+pub const AWAITS: int = 11
+
 /// The key Home.
 pub const HOME: int = 1114186
+
+/// The symbol of the Backspace key.
+pub const BACKSPACE: int = 1114154
+
+/// The symbol of the Delete key.
+pub const DELETE: int = 1114188
 
 /// The key Page Up.
 pub const PAGE_UP: int = 1114187
@@ -68,6 +86,9 @@ pub const UP: int = 1114194
 
 /// Shift is held.
 pub const SHIFT: int = 1
+
+// The symbols of keys without a letter begin here.
+const NO_LETTER: int = 1114112
 
 /// Control is held.
 pub const CTRL: int = 2
@@ -116,6 +137,11 @@ struct Spot {
     index: int,
     wide: int,
     floor: int,
+    // Of a field: where its text is in `bytes`, where the caret is in it, and where it begins on the window, in pixels.
+    value_from: int,
+    value_to: int,
+    caret: int,
+    start: int,
 }
 
 // How far the list of this path is scrolled, in pixels, and a row to bring into sight once the list is known, or -1.
@@ -187,6 +213,10 @@ pub struct Act {
     pub index: int,
     /// For WIDENED, the width in points.
     pub wide: int,
+    /// For EDITED: whether the other end of the selection stays, and for edit.PLACE where that is, in pixels from where the text
+    /// begins.
+    pub extends: bool,
+    pub x: int,
 }
 
 /// No control known, and the pointer elsewhere.
@@ -225,11 +255,11 @@ pub fn hands() -> Hands {
 }
 
 fn act(kind: int) -> Act {
-    Act { kind: kind, path: "", how: -1, index: -1, wide: 0 }
+    Act { kind: kind, path: "", how: -1, index: -1, wide: 0, extends: false, x: 0 }
 }
 
 fn on(kind: int, path: str, how: int, index: int) -> Act {
-    Act { kind: kind, path: path, how: how, index: index, wide: 0 }
+    Act { kind: kind, path: path, how: how, index: index, wide: 0, extends: false, x: 0 }
 }
 
 fn text(b: List[byte]) -> str {
@@ -382,7 +412,7 @@ pub fn rescale(mut h: Hands, num: int, den: int) {
 /// Tell the lists of a description how far they are scrolled. Before it is laid out.
 pub fn place(h: Hands, mut v: page.Page) {
     for i in 0..v.nodes.len {
-        if v.nodes[i].kind != page.LIST { continue }
+        if v.nodes[i].kind != page.LIST && v.nodes[i].kind != page.FIELD { continue }
         let n = roll_of(h, v.paths[i])
         v.nodes[i].shift = if n < 0 then 0 else h.rolls[n].shift
     }
@@ -424,6 +454,11 @@ pub fn learn(
         let from = h.bytes.len
         for b in v.paths[i].bytes() { (mut h.bytes).push(b) }
         let to = h.bytes.len
+        for b in v.nodes[i].value.bytes() { (mut h.bytes).push(b) }
+        if kind == page.FIELD {
+            let n = make_roll(mut h, v.paths[i])
+            h.rolls[n].shift = places[i].shift
+        }
         let seen = pigment.meet(places[i].at, places[i].clip)
         spot[i] = h.spots.len
         let of = if kind == page.BAR || kind == page.HEAD then up else i
@@ -444,6 +479,10 @@ pub fn learn(
             index: v.nodes[i].index,
             wide: v.nodes[i].wide,
             floor: v.nodes[i].least,
+            value_from: to,
+            value_to: to + v.nodes[i].value.len,
+            caret: v.nodes[i].caret,
+            start: places[i].at.x + lay.px(s, lay.FIELD_ROOM) - places[i].shift,
         })
     }
     var moved = false
@@ -649,6 +688,8 @@ fn take_edge(mut h: Hands) -> bool {
 
 /// After `move_to`: whether a column's edge that is held went with the pointer.
 pub fn drag(mut h: Hands) -> Act {
+    let field = find(h, h.pressed)
+    if field >= 0 && h.spots[field].kind == page.FIELD then return placed(h, field, true)
     if h.column < 0 then return act(NOTHING)
     let heads = find(h, h.pressed)
     if heads < 0 || heading(h, heads, h.column) < 0 then return act(NOTHING)
@@ -659,6 +700,32 @@ pub fn drag(mut h: Hands) -> Act {
     h.told_wide = wide
     let column = h.column
     widened(mut h, heads, column, wide)
+}
+
+// ---- fields
+
+// The caret goes to where the pointer is.
+fn placed(h: Hands, i: int, extends: bool) -> Act {
+    act(NOTHING)
+}
+
+fn field_key(h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
+    act(UNUSED)
+}
+
+/// Text was typed. The change to the field that has the keyboard, or UNUSED.
+pub fn types(h: Hands) -> Act {
+    act(UNUSED)
+}
+
+/// What stood in the field of this path when it was described last.
+pub fn value(h: Hands, path: str) -> str {
+    ""
+}
+
+/// Where the caret of that field was.
+pub fn caret(h: Hands, path: str) -> int {
+    0
 }
 
 // The headings have this key.
@@ -765,6 +832,7 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
     keep(mut h.focused, path)
     // It has the keyboard, but a ring would only say what the pointer already shows.
     h.ringed = false
+    if h.spots[over].kind == page.FIELD then return placed(h, over, modifiers & SHIFT != 0)
     if h.spots[over].kind == page.LIST {
         return press_list(mut h, over, path, modifiers & (SHIFT | CTRL | ALT | SUPER), time)
     }
@@ -795,7 +863,7 @@ pub fn release(mut h: Hands) -> Act {
             act(LOOKS)
         }
     }
-    if h.spots[over].kind == page.BAR then return act(LOOKS)
+    if h.spots[over].kind == page.BAR || h.spots[over].kind == page.FIELD then return act(LOOKS)
     on(PRESSED, held, -1, -1)
 }
 
@@ -891,6 +959,7 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         }
         at = -1
     }
+    if at >= 0 && h.spots[at].kind == page.FIELD then return field_key(h, at, symbol, held, again)
     if at >= 0 && h.spots[at].kind == page.HEADS then return head_key(mut h, at, symbol, held, again)
     if held != 0 || symbol != ENTER && symbol != SPACE then return act(UNUSED)
     if at < 0 && symbol == ENTER {

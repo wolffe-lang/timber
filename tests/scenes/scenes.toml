@@ -5,6 +5,7 @@
 #   flat X Y W H ROLE              a rectangle
 #   round X Y W H R ROLE           with corners of this radius
 #   frame X Y W H R THICK ROLE     only its edge, inside
+#   clip X Y W H                   nothing outside of this is drawn from here on
 #   text X Y ROLE STRENGTH TEXT    letters of 8 by 16; a `~` is the frame for a missing letter that is two cells wide
 #   icon X Y SIDE ROLE STRENGTH    the plain shape for a picture that is not there: a frame a sixteenth of the side thick,
 #                                  as far from the edge, and corners of an eighth, in whole pixels
@@ -272,4 +273,42 @@ draw = [
     "round 0 92 232 28 6 fill",
     "text 8 98 on_fill 255 row 999",
     "round 233 93 6 26 3 off",
+]
+
+# The first field has the keyboard, with half of its text selected. The second has a selection too, but no keyboard. The third
+# is empty and says what it is for.
+[[scene]]
+name = "field"
+size = [240, 116]
+draw = [
+    "flat 0 0 240 116 sheet",
+    "round 8 8 224 28 6 control",
+    "flat 16 14 40 16 fill",
+    "text 16 14 on_fill 255 photo",
+    "text 56 14 text 255 .jpeg",
+    "frame 6 6 228 32 8 2 ring",
+    "round 8 44 224 28 6 control",
+    "flat 16 50 40 16 fill_idle",
+    "text 16 50 text 255 photo",
+    "text 56 50 text 255 .jpeg",
+    "round 8 80 224 28 6 control",
+    "text 16 86 quiet 255 Name",
+]
+
+# A name is changed in its row. Its 20 letters are 160 wide and there is room for 80, so with the caret at the end, which is
+# one wide, they begin 81 to the left. The row is still selected, but the keyboard is no longer the list's.
+[[scene]]
+name = "field-row"
+size = [160, 56]
+draw = [
+    "flat 0 0 160 56 sheet",
+    "text 0 6 text 255 a.txt",
+    "round 0 28 160 28 6 fill_idle",
+    "round 0 29 96 26 6 control",
+    "clip 8 29 80 26",
+    "text 7 34 text 255 klmnopqrst",
+    "flat 87 34 1 16 text",
+    "clip 0 0 160 56",
+    "frame -2 27 100 30 8 2 ring",
+    "text 104 34 text 255 9 KB",
 ]

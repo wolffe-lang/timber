@@ -130,6 +130,11 @@ pub fn width(f: Face, s: str, _size: int) -> int {
     cells(b, 0, b.len) * cell(f)
 }
 
+/// Which place between two characters is the nearest to `x` pixels from the beginning of a text, in bytes.
+pub fn nearest(f: Face, s: str, _size: int, x: int) -> int {
+    0
+}
+
 /// How wide the widest line of a text is that is broken only where it says so.
 pub fn widest(f: Face, s: str, size: int) -> int {
     var most: int = 0

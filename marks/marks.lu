@@ -224,15 +224,31 @@ fn of_button(
     let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
     write(mut p, f, text, size, x, y, o.clip, colour(s, ink))
     if touch.ringed && n.enabled && touch.focused == path {
-        // Outside the button, and so also outside its place and often outside its row.
-        let thick = lay.px(s.scale, theme.measure(s.theme, theme.RING_THICK))
-        let r = pigment.rect(o.at.x - thick, o.at.y - thick, o.at.w + 2 * thick, o.at.h + 2 * thick)
-        var m = mark(FRAME, r, around, colour(s, theme.RING))
-        m.size = radius + thick
-        m.thick = thick
-        add(mut p, take m)
+        ring_around(mut p, o.at, around, radius, s)
     }
 }
+
+// Outside the control, and so also outside its place and often outside its row.
+fn ring_around(mut p: Picture, at: pigment.Rect, around: pigment.Rect, radius: int, s: Style) {
+    let thick = lay.px(s.scale, theme.measure(s.theme, theme.RING_THICK))
+    let r = pigment.rect(at.x - thick, at.y - thick, at.w + 2 * thick, at.h + 2 * thick)
+    var m = mark(FRAME, r, around, colour(s, theme.RING))
+    m.size = radius + thick
+    m.thick = thick
+    add(mut p, take m)
+}
+
+// The caret does not blink: that would wake the whole desktop twice in a second.
+fn of_field(
+    mut p: Picture,
+    n: page.Node,
+    path: str,
+    o: lay.Place,
+    around: pigment.Rect,
+    s: Style,
+    touch: Touch,
+    f: letters.Face,
+) {}
 
 // The number of the list's row that a thing is in, or that it is; -1 outside of one.
 fn row_of(v: page.Page, i: int) -> int {
@@ -390,7 +406,7 @@ fn of_head(
         touch.head == v.nodes[i].index {
         let side = lay.px(s.scale, ARROW_ROOM)
         let r = pigment.rect(o.at.x - side, o.at.y, o.at.w + 2 * side, o.at.h)
-        ring_in(mut p, lay.Place { at: r, clip: copy p.whole }, s)
+        ring_in(mut p, lay.Place { at: r, clip: copy p.whole, shift: 0 }, s)
     }
 }
 
@@ -452,6 +468,9 @@ pub fn build(
         } else if kind == page.BUTTON {
             let sheet = ground_of(v, i)
             of_button(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
+        } else if kind == page.FIELD {
+            let sheet = ground_of(v, i)
+            of_field(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
         }
         (mut p.owners).push(Owner { from: from, to: to, first: first, end: p.marks.len })
     }
@@ -583,6 +602,7 @@ fn kind_name(kind: int) -> str {
         "bar",
         "heads",
         "head",
+        "field",
     ]
     copy names[kind]
 }
