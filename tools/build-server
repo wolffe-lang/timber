@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Build the display server that the window rows run against, at the commit horizon/PIN names.
 
-    python3 -I tools/build-server [--from REPOSITORY]
+    python3 -I tools/build-server [--from REPOSITORY] [--pigment REPOSITORY]
 
 It has no screen: a file of steps is the user's hands. The result is .work/server/horizon-headless, built with this
 repository's own pinned compiler. The client files in horizon/ must be the same commit's, byte for byte. The server
-draws with pigment too: it gets the tree that tools/fetch-pigment put here, and must name the same commit of it.
+draws with pigment too, and gets the commit of it that it names itself: that may be another than the one timber draws with,
+since the two only share pictures that are finished.
 """
 import argparse
 import os
@@ -24,9 +25,9 @@ COPIES = {"app.lu": "gen/client/app.lu", "conn.lu": "client/conn.lu"}
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--from", dest="source", default="https://github.com/wolffe-lang/horizon")
-    source = p.parse_args().source
-    if Path(source).exists():
-        source = str(Path(source).resolve())
+    p.add_argument("--pigment", default="https://github.com/wolffe-lang/pigment")
+    a = p.parse_args()
+    source, pigment = (str(Path(x).resolve()) if Path(x).exists() else x for x in (a.source, a.pigment))
     commit = next(x.split()[1] for x in (ROOT / "horizon/PIN").read_text().splitlines() if x.startswith("commit "))
     tree = HOME / "horizon"
     shutil.rmtree(HOME, ignore_errors=True)
@@ -36,19 +37,18 @@ def main():
     for ours, theirs in COPIES.items():
         if (ROOT / "horizon" / ours).read_bytes() != (tree / theirs).read_bytes():
             raise SystemExit(f"FAIL horizon/{ours} is not {theirs} of {commit}")
-    pins = dict(x.split(" ", 1) for x in (ROOT / "pins/pigment").read_text().splitlines() if x and x[0] != "#")
     wanted = tomllib.loads((tree / "wolf-toolchain.toml").read_text())["pigment"]["rev"]
-    if wanted != pins["commit"]:
-        raise SystemExit(f"FAIL the server draws with pigment {wanted}, and pins/pigment names {pins['commit']}")
-    subprocess.run([sys.executable, "-I", ROOT / "tools/fetch-pigment", "--check"], check=True)
-    shutil.copytree(ROOT / ".deps" / "pigment", tree / ".wolf-bin" / "pigment", ignore=shutil.ignore_patterns(".lu-cache"))
+    there = tree / ".wolf-bin" / "pigment"
+    subprocess.run(["git", "clone", "-q", "--no-checkout", pigment, there], check=True)
+    subprocess.run(["git", "-c", "advice.detachedHead=false", "checkout", "-q", wanted], cwd=there, check=True)
+    shutil.rmtree(there / ".git")
     env = {**os.environ, "WOLF_STD": str(WOLF.parent / "std")}
     got = subprocess.run([WOLF, "build", "--release", "server/headless.lu", "-o", HOME / "horizon-headless"], cwd=tree, env=env,
                          capture_output=True, text=True)
     if got.returncode != 0:
         print((got.stdout + got.stderr)[-4000:])
         raise SystemExit("FAIL the server does not build")
-    print(f"PASS the server at {commit[:12]}: {HOME / 'horizon-headless'}")
+    print(f"PASS the server at {commit[:12]}, with pigment {wanted[:12]}: {HOME / 'horizon-headless'}")
 
 
 if __name__ == "__main__":
