@@ -49,7 +49,9 @@ pub const TYPED: int = 3
 /// The user wants the window closed. The program decides.
 pub const CLOSE: int = 4
 
-/// The user selects in the list at `path`: `pick.apply` does it, with `how` and `index`.
+/// The user selects in the list at `path`: `pick.apply` does it, with `how` and `index`. Several of these may come before the
+/// next `show`: each counts from the one before. The numbers are those of the rows as they were described last, so a program
+/// that adds, removes or sorts rows calls `show` before it asks for the next event.
 pub const PICKED: int = 6
 
 /// The user opens row `index` of the list at `path`: a double press, or Enter.

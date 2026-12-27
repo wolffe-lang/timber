@@ -500,6 +500,17 @@ fn press_bar(mut h: Hands, i: int) {
     let _moved = roll_to(mut h, list, now + by)
 }
 
+// The user selects this row. The program may be told of more before it describes its list again, and each thing counts from
+// the one before: so the row that the keyboard is at is kept here until the program says it.
+fn picked(mut h: Hands, i: int, path: str, how: int, index: int) -> Act {
+    if index >= 0 { h.spots[i].lead = index }
+    if how == pick.ONLY || how == pick.NONE {
+        (mut h.chosen).reset()
+        if index >= 0 { (mut h.chosen).push(Chosen { list: i, index: index }) }
+    }
+    on(PICKED, path, how, index)
+}
+
 // A list was pressed.
 fn press_list(mut h: Hands, i: int, path: str, held: int, time: int) -> Act {
     let row = row_under(h, i)
@@ -513,16 +524,16 @@ fn press_list(mut h: Hands, i: int, path: str, held: int, time: int) -> Act {
     h.since = time
     h.at_x = h.x
     h.at_y = h.y
-    if row < 0 then return on(PICKED, path, pick.NONE, -1)
+    if row < 0 then return picked(mut h, i, path, pick.NONE, -1)
     if twice then return on(OPENED, path, -1, row)
-    if held == CTRL then return on(PICKED, path, pick.TOGGLE, row)
-    if held == SHIFT then return on(PICKED, path, pick.RANGE, row)
-    if held == CTRL | SHIFT then return on(PICKED, path, pick.ADD, row)
+    if held == CTRL then return picked(mut h, i, path, pick.TOGGLE, row)
+    if held == SHIFT then return picked(mut h, i, path, pick.RANGE, row)
+    if held == CTRL | SHIFT then return picked(mut h, i, path, pick.ADD, row)
     if is_chosen(h, i, row) {
         h.waits = true
         return act(LOOKS)
     }
-    on(PICKED, path, pick.ONLY, row)
+    picked(mut h, i, path, pick.ONLY, row)
 }
 
 /// The primary button went down, with these modifiers held, at this time in nanoseconds.
@@ -563,7 +574,7 @@ pub fn release(mut h: Hands) -> Act {
         let row = row_under(h, over)
         // The one that was held is now the only one.
         return if waits && row >= 0 && row == h.row {
-            on(PICKED, held, pick.ONLY, row)
+            picked(mut h, over, held, pick.ONLY, row)
         } else {
             act(LOOKS)
         }
@@ -603,8 +614,8 @@ fn list_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
     let lead = h.spots[i].lead
     if held == CTRL {
         if again then return act(UNUSED)
-        if symbol == LETTER_A then return on(PICKED, path, pick.ALL, -1)
-        if symbol == SPACE && lead >= 0 then return on(PICKED, path, pick.TOGGLE, lead)
+        if symbol == LETTER_A then return picked(mut h, i, path, pick.ALL, -1)
+        if symbol == SPACE && lead >= 0 then return picked(mut h, i, path, pick.TOGGLE, lead)
         return act(UNUSED)
     }
     if held != 0 && held != SHIFT || count == 0 then return act(UNUSED)
@@ -631,7 +642,7 @@ fn list_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
     let index = if to < 0 then 0 else if to >= count then count - 1 else to
     let _moved = show_row(mut h, i, index)
     h.ringed = true
-    on(PICKED, path, if held == SHIFT then pick.RANGE else pick.ONLY, index)
+    picked(mut h, i, path, if held == SHIFT then pick.RANGE else pick.ONLY, index)
 }
 
 /// A key went down, by what it means without modifiers. `again`: it is held and repeats.
