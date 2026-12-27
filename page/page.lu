@@ -58,7 +58,7 @@ pub const FULL: int = 255
 
 /// Takes `weight` parts of what is left over.
 pub fn share(weight: int) -> int {
-    0
+    -1 - weight
 }
 
 /// How a row or a column lies and looks. Lengths are in points.
@@ -185,7 +185,9 @@ fn plain(kind: int, key: str) -> Node {
 }
 
 fn put(mut v: Page, take n: Node) {
-    (mut v.nodes).push(n)
+    var own = n
+    own.up = if v.open.len == 0 then -1 else v.open[v.open.len - 1]
+    (mut v.nodes).push(own)
 }
 
 fn begin(mut v: Page, kind: int, key: str, b: Box) {
@@ -285,5 +287,31 @@ pub fn button(mut v: Page, key: str, label: str, enabled: bool, usual: bool) {
 
 /// Nothing more will be said. Answers what is wrong with it, beginning with the place, or "".
 pub fn finish(mut v: Page) -> str {
-    "not looked at"
+    (mut v.paths).reset()
+    var there = Map[str, bool]()
+    // How many things each box holds so far, to name those without a key.
+    var inside = List[int]()
+    for i in 0..v.nodes.len {
+        (mut inside).push(0)
+        let up = v.nodes[i].up
+        if up < 0 {
+            (mut v.paths).push("")
+            continue
+        }
+        let nth = inside[up]
+        inside[up] = nth + 1
+        let key = v.nodes[i].key
+        let path = v.paths[up] + "/" + (if key == "" then "#{nth}" else key)
+        if key.contains("/") || key.starts_with("#") then return "{path}: a key has no / and does not begin with #"
+        if there.get(path) else false then return "{path}: this key stands twice"
+        there[path] = true
+        if v.nodes[i].kind == BUTTON {
+            if key == "" then return "{path}: a control without a key"
+            if v.nodes[i].text == "" then return "{path}: a control without a name"
+        }
+        (mut v.paths).push(path)
+    }
+    if v.extra then return "an end with nothing to end"
+    if v.open.len > 1 then return "{v.paths[v.open[v.open.len - 1]]}: it was not ended"
+    ""
 }
