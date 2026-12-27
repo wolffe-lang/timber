@@ -30,7 +30,7 @@ USES = {
     "icons": {"std.fs"},
     "page": set(),
     "pick": set(),
-    "edit": set(),
+    "edit": {"timber.letters"},
     "letters": {"pigment", "timber.unicode"},
     "lay": {"pigment", "timber.letters", "timber.theme", "timber.page"},
     "marks": {"pigment", "timber.icons", "timber.lay", "timber.letters", "timber.theme", "timber.page"},
