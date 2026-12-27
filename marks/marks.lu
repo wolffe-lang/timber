@@ -240,7 +240,34 @@ pub fn build(
     touch: Touch,
     f: letters.Face,
     mut k: icons.Icons,
-) {}
+) {
+    (mut p.marks).reset()
+    (mut p.bytes).reset()
+    (mut p.owners).reset()
+    for i in 0..v.nodes.len {
+        let from = p.bytes.len
+        let to = keep(mut p, v.paths[i])
+        let first = p.marks.len
+        let kind = v.nodes[i].kind
+        if kind == page.ROW || kind == page.COLUMN {
+            if v.nodes[i].ground >= 0 {
+                let radius = lay.px(s.scale, v.nodes[i].round)
+                shape(mut p, places[i].at, places[i].clip, radius, colour(s, v.nodes[i].ground))
+            }
+        } else if kind == page.TEXT || kind == page.PARAGRAPH {
+            of_text(mut p, v.nodes[i], places[i], s, f)
+        } else if kind == page.ICON {
+            of_icon(mut p, v.nodes[i], places[i], s, mut k)
+        } else if kind == page.LINE {
+            let m = mark(FLAT, places[i].at, places[i].clip, colour(s, v.nodes[i].ink))
+            add(mut p, take m)
+        } else if kind == page.BUTTON {
+            let sheet = ground_of(v, i)
+            of_button(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
+        }
+        (mut p.owners).push(Owner { from: from, to: to, first: first, end: p.marks.len })
+    }
+}
 
 fn same_rect(a: pigment.Rect, b: pigment.Rect) -> bool {
     a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h
@@ -276,7 +303,25 @@ fn around(a: pigment.Rect, b: pigment.Rect) -> pigment.Rect {
 }
 
 /// Add a rectangle to a list. Two become one where that is no more to draw than both.
-pub fn join(mut parts: List[pigment.Rect], r: pigment.Rect) {}
+pub fn join(mut parts: List[pigment.Rect], r: pigment.Rect) {
+    if pigment.is_empty(r) then return
+    var new = copy r
+    var i: int = 0
+    while i < parts.len {
+        let old = copy parts[i]
+        let both = around(old, new)
+        if pixels(both) <= pixels(old) + pixels(new) {
+            // It may now fit with one that was passed, so begin again.
+            new = both
+            let last = (mut parts).pop() else break
+            if i < parts.len { parts[i] = last }
+            i = 0
+        } else {
+            i += 1
+        }
+    }
+    (mut parts).push(new)
+}
 
 fn seen(p: Picture, i: int) -> pigment.Rect {
     pigment.meet(p.marks[i].at, p.marks[i].clip)
@@ -294,7 +339,44 @@ fn path_of(p: Picture, i: int) -> str {
 
 /// Where the picture `new` differs from `old`. Things are compared with what stood at the same path.
 pub fn changes(old: Picture, new: Picture) -> List[pigment.Rect] {
-    [pigment.rect(1, 1, 1, 1)]
+    var parts = List[pigment.Rect]()
+    var at = Map[str, int]()
+    for i in 0..old.owners.len { at[path_of(old, i)] = i }
+    var met = List[bool]()
+    for i in 0..old.owners.len { (mut met).push(false) }
+    // Whatever stood behind a thing that is now behind it has changed places with it: one of the two counts whole.
+    var last: int = -1
+    for j in 0..new.owners.len {
+        let first = new.owners[j].first
+        let end = new.owners[j].end
+        let i = at.get(path_of(new, j)) else -1
+        if i < 0 {
+            all_of(mut parts, new, first, end)
+            continue
+        }
+        met[i] = true
+        let was = old.owners[i].first
+        let was_end = old.owners[i].end
+        if i < last {
+            all_of(mut parts, old, was, was_end)
+            all_of(mut parts, new, first, end)
+            continue
+        }
+        last = i
+        let both = if end - first < was_end - was then end - first else was_end - was
+        for n in 0..both {
+            if !same(old, was + n, new, first + n) {
+                join(mut parts, seen(old, was + n))
+                join(mut parts, seen(new, first + n))
+            }
+        }
+        all_of(mut parts, old, was + both, was_end)
+        all_of(mut parts, new, first + both, end)
+    }
+    for i in 0..old.owners.len {
+        if !met[i] { all_of(mut parts, old, old.owners[i].first, old.owners[i].end) }
+    }
+    parts
 }
 
 fn kind_name(kind: int) -> str {
@@ -306,6 +388,17 @@ fn kind_name(kind: int) -> str {
 /// What is in the window, one line for each thing: its path, what it is, where it is, its state and its text. For rows.
 pub fn listed(v: page.Page, places: List[lay.Place], touch: Touch) -> List[str] {
     var out = List[str]()
-    for i in 0..v.nodes.len { (mut out).push("") }
+    for i in 0..v.nodes.len {
+        let r = copy places[i].at
+        var s = "{if i == 0 then "/" else v.paths[i]} {kind_name(v.nodes[i].kind)} {r.x},{r.y} {r.w}x{r.h}"
+        if !v.nodes[i].enabled { s = s + " off" }
+        if v.nodes[i].usual { s = s + " usual" }
+        if i > 0 && touch.hovered == v.paths[i] { s = s + " hovered" }
+        if i > 0 && touch.pressed == v.paths[i] { s = s + " pressed" }
+        if i > 0 && touch.focused == v.paths[i] { s = s + " focused" }
+        if v.nodes[i].text != "" { s = s + " \"{v.nodes[i].text}\"" }
+        if v.nodes[i].icon != "" { s = s + " <{v.nodes[i].icon}>" }
+        (mut out).push(s)
+    }
     out
 }
