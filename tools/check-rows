@@ -512,7 +512,9 @@ def window(server, wanted, quiet, failures):
             fine = 0 < read[1][1] == read[0][1] and read[1][2] <= read[0][2] + 1 and read[1][0] <= read[0][0] + 512
         elif fine:
             fine = read[1][0] <= read[0][0] + 64
-        told = ", then ".join(f"{size} KiB with {blocks} blocks of {inside} KiB" for size, blocks, inside in read)
+        # Only a Mac says what is allocated.
+        parts = [f"{size} KiB" + f" with {blocks} blocks of {inside} KiB" * (sys.platform == "darwin") for size, blocks, inside in read]
+        told = ", then ".join(parts)
         say(name, "" if fine and not wrong else f"{told}{wrong}, exit {host.returncode}")
         if not quiet:
             print(f"NOTE {name}: {told}{wrong}")
