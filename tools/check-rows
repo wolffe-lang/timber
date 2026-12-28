@@ -286,6 +286,20 @@ def resident(pid):
     return int(got.stdout.strip() or 0)
 
 
+def allocated(pid):
+    """How many blocks of memory a process has on a Mac, and how many KiB they hold; nothing elsewhere, or if it is not told."""
+    if sys.platform != "darwin":
+        return 0, 0
+    return zones(subprocess.run(["/usr/bin/vmmap", "-summary", str(pid)], capture_output=True, text=True, timeout=60).stdout)
+
+
+def zones(told):
+    """The blocks and KiB of all zones in what vmmap says. macOS 26 has one for a small program, macOS 15 keeps the small blocks in
+    one and the rest in another."""
+    found = re.findall(r"^\s*\S+Zone_0x\S+(?:\s+\S+){4}\s+(\d+)\s+([\d.]+)([KMG])\s", told, re.M)
+    return sum(int(n) for n, _, _ in found), round(sum(float(n) * {"K": 1, "M": 1024, "G": 1024 ** 2}[k] for _, n, k in found))
+
+
 def switches(pid):
     """How often all threads of a process have run, on Linux; -1 elsewhere."""
     total = 0
@@ -422,21 +436,38 @@ def window(server, wanted, quiet, failures):
         shutil.rmtree(at, ignore_errors=True)
     say("window.runner", wrong)
 
-    # Ten thousand windows leave no more memory in use than ten thousand before them.
+    # Seventy thousand windows leave no more memory in use than thirty thousand. There is a rest after every ten thousand, and
+    # after its first rest the program takes a little more, once. A Mac tells what is allocated, and there it is the same number
+    # of blocks. Resident memory also counts the empty room between them, which grows for a while on some systems. It is judged
+    # as well, for what is not allocated in this way: a picture of this window that is left behind has 115 KiB.
     at = place()
-    host = play(at, "wait windows 1\ntype g\npause 3000\ntype g\npause 3000\ntype g\npause 3000\n")
-    sizes = []
-    for n in (1, 2, 3):
-        until(lambda: f"grown {n}" in (at / "said").read_text(), seconds=40)
-        time.sleep(1)
-        pid = int(re.search(r"pid (\d+)", (at / "said").read_text() + "pid 0")[1])
-        sizes.append(resident(pid))
+    steps = "limit 20000\nwait windows 1\n"
+    for n in range(1, 8):
+        steps += f"type g\nwait title round {n}\npause {1500 if n in (3, 7) else 500}\n"
+    host = play(at, steps)
+    read = []
+    for n in (3, 7):
+        if not until(lambda: f"grown {n}\n" in (at / "said").read_text(), seconds=50):
+            break
+        pid = int(re.search(r"pid (\d+)", (at / "said").read_text())[1])
+        time.sleep(0.3)
+        # At rest while it is looked at, whatever the scenario does next.
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            read.append((resident(pid), *allocated(pid)))
+        finally:
+            os.kill(pid, signal.SIGCONT)
     host.wait(timeout=60)
     finish(host)
-    fine = host.returncode == 0 and 0 < sizes[2] <= sizes[1] + 64
-    say("window.steady", "" if fine else f"{sizes} KiB, exit {host.returncode}")
+    fine = host.returncode == 0 and len(read) == 2 and 0 < read[1][0]
+    if fine and sys.platform == "darwin":
+        fine = 0 < read[1][1] == read[0][1] and read[1][2] <= read[0][2] + 1 and read[1][0] <= read[0][0] + 512
+    elif fine:
+        fine = read[1][0] <= read[0][0] + 64
+    told = ", then ".join(f"{size} KiB with {blocks} blocks of {inside} KiB" for size, blocks, inside in read)
+    say("window.steady", "" if fine else f"{told}, exit {host.returncode}")
     if not quiet:
-        print(f"NOTE after each ten thousand windows: {sizes} KiB")
+        print(f"NOTE after thirty and after seventy thousand windows: {told}")
     shutil.rmtree(at, ignore_errors=True)
 
     # The server is killed under it. A program that is told so ends within two seconds. One that does not listen may go on, but
