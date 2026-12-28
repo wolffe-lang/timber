@@ -382,11 +382,14 @@ pub fn wait(mut u: Ui) {
     }
     let rest = if u.hurries then 0 else -1
     u.hurries = false
-    var over = [horizon.socket(u.k)]
-    if horizon.wants_write(u.k) { (mut over).push(horizon.socket_to_write(u.k)) }
-    let _came = os_wait_ready(over, 0, rest) else {
-        fail(mut u, "the system refused to wait")
-        return
+    // These lists are given back here: nothing else would do it before the program ends.
+    region part {
+        var over = [horizon.socket(u.k)]
+        if horizon.wants_write(u.k) { (mut over).push(horizon.socket_to_write(u.k)) }
+        let _came = os_wait_ready(over, 0, rest) else {
+            fail(mut u, "the system refused to wait")
+            return
+        }
     }
     u.woken += 1
     horizon.read_ready(mut u.k)
