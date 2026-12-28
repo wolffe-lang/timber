@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Build the display server that the window rows run against, at the commit horizon/PIN names.
+"""Build the display server that the window rows run against, at the commit that horizon/PIN names as `server`.
 
     python3 -I tools/build-server [--from REPOSITORY] [--pigment REPOSITORY]
 
 It has no screen: a file of steps is the user's hands. The result is .work/server/horizon-headless, built with this
-repository's own pinned compiler. The client files in horizon/ must be the same commit's, byte for byte. The server
-draws with pigment too, and gets the commit of it that it names itself: that may be another than the one timber draws with,
+repository's own pinned compiler. The client files in horizon/ must be those of the line `commit`, byte for byte. The two may
+be apart: a desktop runs the server of today, and a program speaks to it with the client it was built with. The rows show
+whether they still understand each other. So `server` follows the display server's trunk, and `commit` follows when it must.
+
+The server draws with pigment too, and gets the commit of it that it names itself: that may be another than the one timber draws with,
 since the two only share pictures that are finished.
 """
 import argparse
@@ -28,15 +31,16 @@ def main():
     p.add_argument("--pigment", default="https://github.com/wolffe-lang/pigment")
     a = p.parse_args()
     source, pigment = (str(Path(x).resolve()) if Path(x).exists() else x for x in (a.source, a.pigment))
-    commit = next(x.split()[1] for x in (ROOT / "horizon/PIN").read_text().splitlines() if x.startswith("commit "))
+    pins = dict(x.split() for x in (ROOT / "horizon/PIN").read_text().splitlines() if x.startswith(("commit ", "server ")))
     tree = HOME / "horizon"
     shutil.rmtree(HOME, ignore_errors=True)
     HOME.mkdir(parents=True)
     subprocess.run(["git", "clone", "-q", "--no-checkout", source, tree], check=True)
-    subprocess.run(["git", "-c", "advice.detachedHead=false", "checkout", "-q", commit], cwd=tree, check=True)
     for ours, theirs in COPIES.items():
-        if (ROOT / "horizon" / ours).read_bytes() != (tree / theirs).read_bytes():
-            raise SystemExit(f"FAIL horizon/{ours} is not {theirs} of {commit}")
+        got = subprocess.run(["git", "show", f"{pins['commit']}:{theirs}"], cwd=tree, check=True, capture_output=True)
+        if (ROOT / "horizon" / ours).read_bytes() != got.stdout:
+            raise SystemExit(f"FAIL horizon/{ours} is not {theirs} of {pins['commit']}")
+    subprocess.run(["git", "-c", "advice.detachedHead=false", "checkout", "-q", pins["server"]], cwd=tree, check=True)
     wanted = tomllib.loads((tree / "wolf-toolchain.toml").read_text())["pigment"]["rev"]
     there = tree / ".wolf-bin" / "pigment"
     subprocess.run(["git", "clone", "-q", "--no-checkout", pigment, there], check=True)
@@ -48,7 +52,7 @@ def main():
     if got.returncode != 0:
         print((got.stdout + got.stderr)[-4000:])
         raise SystemExit("FAIL the server does not build")
-    print(f"PASS the server at {commit[:12]}, with pigment {wanted[:12]}: {HOME / 'horizon-headless'}")
+    print(f"PASS the server at {pins['server'][:12]}, with pigment {wanted[:12]}: {HOME / 'horizon-headless'}")
 
 
 if __name__ == "__main__":
