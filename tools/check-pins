@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Whether programs built with this timber still understand the display server of today.
+
+    python3 -I tools/check-pins [--against FILE]
+
+Program and server each have a number that stands for their description of a group of messages, and the server refuses a group
+whose number is another. So a program that was built with an older client opens no window. The rows cannot see that by
+themselves, since they run against a server that is pinned. This compares the numbers in horizon/app.lu with those on the
+display server's trunk, for the groups that ui asks for. A daily job runs it. It is no gate for a change of timber: it can
+turn red when nothing has changed here. Then the lines in horizon/PIN and the two files beside it are to be moved.
+"""
+import argparse
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TRUNK = "https://raw.githubusercontent.com/wolffe-lang/horizon/trunk/gen/client/app.lu"
+
+
+def numbers(text):
+    """The version and the number of every group that a client knows."""
+    found = re.findall(r'"(\w+)" => Known \{([^}]*)\}', text)
+    return {name: tuple(int(re.search(rf"\b{word}: (\d+)", body)[1]) for word in ("version", "digest")) for name, body in found}
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--against", type=Path)
+    a = p.parse_args()
+    if a.against:
+        theirs = a.against.read_text()
+    else:
+        request = urllib.request.Request(TRUNK, headers={"User-Agent": "pin-check"})
+        with urllib.request.urlopen(request, timeout=60) as answer:
+            theirs = answer.read().decode()
+    ours, theirs = numbers((ROOT / "horizon/app.lu").read_text()), numbers(theirs)
+    asked = re.search(r"horizon\.connect\([^\[\]]*\[([^\]]*)\]\)", (ROOT / "ui/ui.lu").read_text())
+    used = re.findall(r'"(\w+)"', asked[1]) if asked else []
+    if not used or any(name not in ours for name in used):
+        raise SystemExit(f"FAIL ui asks for {used}, and the client here knows {sorted(ours)}")
+    bad = [name for name in used if ours[name] != theirs.get(name)]
+    for name in used:
+        here, there = (f"version {x[0]}, {x[1]:016x}" if x else "none" for x in (ours[name], theirs.get(name)))
+        print(f"{'FAIL' if name in bad else 'PASS'} {name}: here {here}; on the display server's trunk {there}")
+    if bad:
+        print("Programs built with this timber do not get these from a server of today. Move horizon/PIN and its files.")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
