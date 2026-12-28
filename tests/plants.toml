@@ -215,7 +215,7 @@ file = "ui/ui.lu"
 within = "fn put("
 edits = [["if parts.len == 0 && !u.is_owed_size then return", "if false then return"]]
 families = ["window"]
-red = ["window.alike", "window.different", "window.idle", "window.newest", "window.list.idle"]
+red = ["window.alike", "window.different", "window.idle", "window.newest", "window.list.idle", "window.steady", "window.steady.used", "window.steady.own"]
 
 [[plant]]
 name = "wake once a second to see whether something happened"
