@@ -323,18 +323,26 @@ def lies(screen, golden, beside):
     _, _, there = pixels(screen)
     wide, high, want = pixels(golden)
     x0, y0, w0, h0 = beside
-    keep = [(x, y) for y in range(high) for x in range(wide) if not (x0 <= x < x0 + w0 and y0 <= y < y0 + h0)]
-    # The whole lowest row tells quickly where the window may be.
-    foot, best = want[high - 1], len(keep)
+    keep = []
+    for y in range(high):
+        for a, b in ([(0, x0), (x0 + w0, wide)] if y0 <= y < y0 + h0 else [(0, wide)]):
+            if a < b:
+                keep.append((y, a, b, want[y][a:b]))
+    # The whole lowest row tells where the window may be. Around it much may have the colour of that row: then the line with the most
+    # colours decides, so it is compared first.
+    keep.sort(key=lambda some: -len(set(some[3])))
+    foot, places = want[high - 1], []
     for y in range(len(there) - high + 1):
         line = there[y + high - 1]
         for x in range(len(line) - wide + 1):
             if line[x] == foot[0] and line[x:x + wide] == foot:
-                off = sum(there[y + j][x + i] != want[j][i] for i, j in keep)
-                if off == 0:
+                if all(there[y + n][x + a:x + b] == part for n, a, b, part in keep):
                     return ""
-                best = min(best, off)
-    return f"{best} pixels differ at the best place"
+                places.append((x, y))
+    # Only for the message: some of these places, evenly spread.
+    near = [sum(here != wanted for n, a, b, part in keep for here, wanted in zip(there[y + n][x + a:x + b], part))
+            for x, y in places[::len(places) // 20 + 1]]
+    return f"{min(near, default=sum(b - a for _, a, b, _ in keep))} pixels differ at the best place"
 
 
 def window(server, wanted, quiet, failures):
