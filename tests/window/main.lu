@@ -301,6 +301,7 @@ fn main() -> int {
                         "g" => {
                             many(mut u, "grown", n, 10000, false)
                             grown += 1
+                            ui.title(mut u, "round {grown}")
                             print("grown {grown}")
                         },
                         _ => ui.title(mut u, "typed {e.text}"),

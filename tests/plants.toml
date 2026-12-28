@@ -576,7 +576,7 @@ edits = [["        u.hurries = true\n", ""]]
 families = ["window"]
 red = ["window.hold.delete", "window.hold.sort", "window.hold.quiet", "window.focus.keys", "window.focus.press",
        "window.alike", "window.different", "window.light", "window.list.turn", "window.newest", "window.paced",
-       "window.wrong", "window.keys", "window.focus", "window.list.first"]
+       "window.wrong", "window.keys", "window.focus", "window.list.first", "window.steady"]
 
 [[plant]]
 name = "do not say that something was kept back"
