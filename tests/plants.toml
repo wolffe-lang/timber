@@ -438,7 +438,14 @@ name = "forget the program that the display server started"
 file = "tools/check-rows"
 edits = [["for pid in others + note_of(p):", "for pid in others:"]]
 families = ["runner"]
-red = ["runner.failed"]
+red = ["runner.failed", "runner.late"]
+
+[[plant]]
+name = "do not wait for a program that has only just been started"
+file = "tools/check-rows"
+edits = [["time.monotonic() + 5", "time.monotonic()"]]
+families = ["runner"]
+red = ["runner.late"]
 
 [[plant]]
 name = "leave everything behind when the runner itself is ended"
