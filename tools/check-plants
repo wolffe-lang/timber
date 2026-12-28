@@ -1,24 +1,36 @@
 #!/usr/bin/env python3
 """Each planted fault in tests/plants.toml must turn exactly its own rows red.
 
-    python3 -I tools/check-plants [--only WORDS] [--server PATH]
+    python3 -I tools/check-plants [--only WORDS] [--server PATH] [--part N]
+    python3 -I tools/check-plants --parts
 
 The fault goes into a copy of the tree, and the plant's families run there on the native build. The names in its `red` list,
 and no others, must be among the failures. The run starts with the unchanged copy, which must be green, so that a tree that
 is red for another reason cannot pass for a caught fault. The plants of the family `window` need the display server without
 a screen (tools/build-server); without --server the run says that they were left out.
+
+All of them take long, so ci runs them in parts side by side. PARTS says how many, and nothing else does: `--parts` tells it to
+the workflow as a list. When faults are added and a part comes near the time that a job may take, this number goes up.
 """
 import argparse
+import json
 import re
 import shutil
 import signal
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COPY = ROOT / ".work" / "plants" / "tree"
+PARTS = 2
+
+
+def share(plants, part, parts):
+    """The faults of one part, from 1 on. They take turns, so that those of the window, which take longest, are spread evenly."""
+    return [x for n, x in enumerate(plants[1:]) if n % parts == part - 1]
 
 
 def fresh():
@@ -76,10 +88,18 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--only")
     p.add_argument("--server", type=Path)
+    p.add_argument("--part", type=int, choices=range(1, PARTS + 1))
+    p.add_argument("--parts", action="store_true")
     a = p.parse_args()
+    if a.parts:
+        print(json.dumps(list(range(1, PARTS + 1))))
+        return 0
+    began = time.monotonic()
     server = str(a.server.resolve()) if a.server else None
     plants = [x for x in tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"]
               if not a.only or a.only in x["name"]]
+    if a.part:
+        plants = share(plants, a.part, PARTS)
     if not server and any("window" in x["families"] for x in plants):
         plants = [x for x in plants if "window" not in x["families"]]
         print("NOTE the plants of the window were not run: they need --server PATH")
@@ -104,6 +124,8 @@ def main():
         if not red:
             print("    " + "\n    ".join(out.splitlines()[-8:]))
     print("RED" if bad or not plants else "GREEN", f"plants: {len(plants) - bad} of {len(plants)} caught exactly")
+    if a.part:
+        print(f"NOTE part {a.part} of {PARTS} took {time.monotonic() - began:.0f} s")
     return 1 if bad or not plants else 0
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The runners of rows and of planted faults leave no program behind, however they end.
+"""The runners of rows and of planted faults leave no program behind, however they end, and leave out no fault.
 
     python3 -I tools/check-runner
 
@@ -8,6 +8,9 @@ does, it starts it in a session of its own. The row window.runner holds the same
 runner's own functions are used and stopped in each way there is, and that program must be gone. One that is not is ended
 here.
 """
+import importlib.machinery
+import importlib.util
+import json
 import os
 import re
 import signal
@@ -15,8 +18,10 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 GUEST = "import signal, time\nfor n in (signal.SIGTERM, signal.SIGHUP): signal.signal(n, signal.SIG_IGN)\ntime.sleep(60)\n"
 # Starts the program, writes its number, and then fails at once or hangs.
@@ -122,6 +127,31 @@ def say(name, wrong):
     print(f"FAIL {name} (got {wrong})" if wrong else f"PASS {name}")
 
 
+def parts():
+    """What is wrong with the parts in which the planted faults run. Together they are all faults, each once, and about as long."""
+    maker = importlib.machinery.SourceFileLoader("check_plants", str(ROOT / "tools/check-plants"))
+    runner = importlib.util.module_from_spec(importlib.util.spec_from_loader(maker.name, maker))
+    maker.exec_module(runner)
+    all_of_them = [x["name"] for x in tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"]]
+    for many in sorted({1, 2, 3, 7, runner.PARTS}):
+        each = [runner.share(all_of_them, n, many) for n in range(1, many + 1)]
+        ran = [x for some in each for x in some]
+        if sorted(ran) != sorted(all_of_them):
+            left = sorted(set(all_of_them) - set(ran)) or "none, but some run twice"
+            return f"of {len(all_of_them)} faults {len(ran)} run in {many} parts; left out: {left}"
+        if max(map(len, each)) - min(map(len, each)) > 1:
+            return f"{many} parts are not equally long"
+    told = subprocess.run([sys.executable, "-I", str(ROOT / "tools/check-plants"), "--parts"], capture_output=True, text=True)
+    if json.loads(told.stdout or "null") != list(range(1, runner.PARTS + 1)):
+        return f"--parts says {told.stdout.strip() or told.stderr[-200:]}"
+    # The workflow asks for the number, and runs each part with it.
+    flow = (ROOT / ".github/workflows/ci.yml").read_text()
+    for words in ("tools/check-plants --parts", "fromJSON(needs.parts.outputs.parts)", "--part ${{ matrix.part }}"):
+        if words not in flow:
+            return f"the workflow does not say {words!r}"
+    return ""
+
+
 def main():
     for name, (how, code, is_told) in CASES.items():
         with tempfile.TemporaryDirectory() as d:
@@ -138,6 +168,7 @@ def main():
         run(PLANTS, d, is_told=True)
         say("runner.plants.ended", "" if (Path(d) / "told").exists() else "the runner of rows was not told")
     say("runner.pins", pins())
+    say("runner.parts", parts())
     print("DONE runner")
     return 0
 
