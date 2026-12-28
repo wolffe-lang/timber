@@ -665,3 +665,10 @@ within = "pub fn open("
 edits = [["if desk.id == 0 {", "if false {"]]
 families = ["window"]
 red = ["window.other.build"]
+
+[[plant]]
+name = "see no difference between two descriptions"
+file = "tools/check-pins"
+edits = [["if ours[name] != theirs.get(name)]", "if name not in theirs]"]]
+families = ["runner"]
+red = ["runner.pins"]
