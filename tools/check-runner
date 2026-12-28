@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GUEST = "import signal, time\nfor n in (signal.SIGTERM, signal.SIGHUP): signal.signal(n, signal.SIG_IGN)\ntime.sleep(60)\n"
-# Starts the program, writes its number, and then fails at once or hangs.
+# Starts the program, writes its number, and then hangs or fails at once.
 HOST = f"""
 import pathlib, subprocess, sys, time
 p = subprocess.Popen(sys.argv[3:], start_new_session=True)
@@ -42,12 +42,15 @@ ROWS = LOAD + f"""
 runner = load("check-rows")
 runner.mind_the_end()
 guest = runner.noting(place / "noted", [sys.executable, "-I", "-c", {GUEST!r}])
+if sys.argv[2] == "late": guest = ["/bin/sh", "-c", 'sleep 0.5 && exec "$@"', "late", *guest]
 host = runner.start([sys.executable, "-I", "-c", {HOST!r}, place, sys.argv[2], *guest], noted=place / "noted")
 while not (place / "guest").exists(): time.sleep(0.02)
 """
 CASES = {
     # The server failed by itself and left the program behind.
     "runner.failed": ("fail", ROWS + "host.wait()\nrunner.finish(host)\n", False),
+    # The same, and the program is so slow to begin that it has not written its number by then.
+    "runner.late": ("late", ROWS + "host.wait()\nrunner.finish(host)\n", False),
     # A row that took too long.
     "runner.hung": ("hang", ROWS + "runner.finish(host)\n", False),
     "runner.raised": ("hang", ROWS + "raise RuntimeError\n", False),

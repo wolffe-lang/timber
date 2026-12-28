@@ -297,6 +297,7 @@ window.server.gone.lazy
 window.server.gone.deaf
 window.no.server
 runner.failed
+runner.late
 runner.hung
 runner.raised
 runner.ended
