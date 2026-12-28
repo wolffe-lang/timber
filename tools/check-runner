@@ -9,6 +9,7 @@ runner's own functions are used and stopped in each way there is, and that progr
 here.
 """
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -100,6 +101,23 @@ def run(code, d, *more, is_told):
         p.wait()
 
 
+def pins():
+    """What is wrong with the daily look at the display server's trunk: it must see another `core`, and nothing that is not used."""
+    ours = (ROOT / "horizon/app.lu").read_text()
+    number = re.compile(r'("(\w+)" => Known \{[^}]*?digest: )(\d+)', re.S)
+    groups = [m[2] for m in number.finditer(ours)]
+    with tempfile.TemporaryDirectory() as d:
+        for changed in ["", *groups]:
+            there = Path(d) / "app.lu"
+            there.write_text(number.sub(lambda m: m[1] + str(int(m[3]) ^ 1) if m[2] == changed else m[0], ours))
+            got = subprocess.run([sys.executable, "-I", str(ROOT / "tools/check-pins"), "--against", str(there)],
+                                 capture_output=True, text=True)
+            is_red = changed == "core"
+            if got.returncode != is_red or is_red and "core" not in got.stdout:
+                return f"with another {changed or 'nothing'}: exit {got.returncode} {(got.stdout + got.stderr)[-300:]}"
+    return "" if "core" in groups else f"no core among {groups}"
+
+
 def say(name, wrong):
     print(f"FAIL {name} (got {wrong})" if wrong else f"PASS {name}")
 
@@ -119,6 +137,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         run(PLANTS, d, is_told=True)
         say("runner.plants.ended", "" if (Path(d) / "told").exists() else "the runner of rows was not told")
+    say("runner.pins", pins())
     print("DONE runner")
     return 0
 

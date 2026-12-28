@@ -304,6 +304,7 @@ runner.hung
 runner.raised
 runner.ended
 runner.plants.ended
+runner.pins
 contrast.dark.text
 contrast.dark.quiet
 contrast.dark.on_fill
