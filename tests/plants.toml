@@ -672,3 +672,10 @@ file = "tools/check-pins"
 edits = [["if ours[name] != theirs.get(name)]", "if name not in theirs]"]]
 families = ["runner"]
 red = ["runner.pins"]
+
+[[plant]]
+name = "run some faults in no part, and others in two"
+file = "tools/check-plants"
+edits = [["if n % parts == part - 1]", "if n % (parts + 1) in (part - 1, part)]"]]
+families = ["runner"]
+red = ["runner.parts"]
