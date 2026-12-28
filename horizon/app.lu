@@ -74,35 +74,38 @@ pub const DESK_SEAT: int = 17
 /// The event desk.limits.
 pub const DESK_LIMITS: int = 18
 
-/// The parent is not shown, or is not the topmost popup.
+/// The event desk.look.
+pub const DESK_LOOK: int = 19
+
+/// The parent has not been shown yet, or a menu is asked for on a hint or on a menu that has one already.
 pub const DESK_FAULT_BAD_PARENT: int = 100
 
 /// The interface output: One monitor.
 pub const OUTPUT: int = 3
 
 /// The event output.gone.
-pub const OUTPUT_GONE: int = 19
+pub const OUTPUT_GONE: int = 20
 
 /// The event output.info.
-pub const OUTPUT_INFO: int = 20
+pub const OUTPUT_INFO: int = 21
 
 /// The interface pool: A block of shared memory.
 pub const POOL: int = 4
 
 /// The request pool.end.
-pub const POOL_END: int = 21
+pub const POOL_END: int = 22
 
 /// The request pool.opened.
-pub const POOL_OPENED: int = 22
+pub const POOL_OPENED: int = 23
 
 /// The request pool.make_buffer.
-pub const POOL_MAKE_BUFFER: int = 23
+pub const POOL_MAKE_BUFFER: int = 24
 
 /// The event pool.ready.
-pub const POOL_READY: int = 24
+pub const POOL_READY: int = 25
 
 /// The event pool.refused.
-pub const POOL_REFUSED: int = 25
+pub const POOL_REFUSED: int = 26
 
 /// A state of pool.
 pub const POOL_STATE_ASKED: int = 0
@@ -126,43 +129,43 @@ pub const POOL_FAULT_SHRUNK: int = 101
 pub const BUFFER: int = 5
 
 /// The request buffer.end.
-pub const BUFFER_END: int = 26
+pub const BUFFER_END: int = 27
 
 /// The event buffer.release.
-pub const BUFFER_RELEASE: int = 27
+pub const BUFFER_RELEASE: int = 28
 
 /// The interface surface: A rectangle of pixels.
 pub const SURFACE: int = 6
 
 /// The request surface.end.
-pub const SURFACE_END: int = 28
+pub const SURFACE_END: int = 29
 
 /// The request surface.attach.
-pub const SURFACE_ATTACH: int = 29
+pub const SURFACE_ATTACH: int = 30
 
 /// The request surface.damage.
-pub const SURFACE_DAMAGE: int = 30
+pub const SURFACE_DAMAGE: int = 31
 
 /// The request surface.opaque.
-pub const SURFACE_OPAQUE: int = 31
+pub const SURFACE_OPAQUE: int = 32
 
 /// The request surface.input.
-pub const SURFACE_INPUT: int = 32
+pub const SURFACE_INPUT: int = 33
 
 /// The request surface.accept.
-pub const SURFACE_ACCEPT: int = 33
+pub const SURFACE_ACCEPT: int = 34
 
 /// The request surface.want_frame.
-pub const SURFACE_WANT_FRAME: int = 34
+pub const SURFACE_WANT_FRAME: int = 35
 
 /// The request surface.commit.
-pub const SURFACE_COMMIT: int = 35
+pub const SURFACE_COMMIT: int = 36
 
 /// The event surface.configure.
-pub const SURFACE_CONFIGURE: int = 36
+pub const SURFACE_CONFIGURE: int = 37
 
 /// The event surface.frame.
-pub const SURFACE_FRAME: int = 37
+pub const SURFACE_FRAME: int = 38
 
 /// A state of surface.
 pub const SURFACE_STATE_BARE: int = 0
@@ -195,34 +198,40 @@ pub const SURFACE_FAULT_TOO_MUCH: int = 103
 pub const WINDOW: int = 7
 
 /// The request window.end.
-pub const WINDOW_END: int = 38
+pub const WINDOW_END: int = 39
 
 /// The request window.title.
-pub const WINDOW_TITLE: int = 39
+pub const WINDOW_TITLE: int = 40
 
 /// The request window.app_id.
-pub const WINDOW_APP_ID: int = 40
+pub const WINDOW_APP_ID: int = 41
 
 /// The request window.limits.
-pub const WINDOW_LIMITS: int = 41
+pub const WINDOW_LIMITS: int = 42
 
 /// The request window.parent.
-pub const WINDOW_PARENT: int = 42
+pub const WINDOW_PARENT: int = 43
 
 /// The request window.background.
-pub const WINDOW_BACKGROUND: int = 43
+pub const WINDOW_BACKGROUND: int = 44
+
+/// The request window.own_strip.
+pub const WINDOW_OWN_STRIP: int = 45
+
+/// The request window.controls.
+pub const WINDOW_CONTROLS: int = 46
 
 /// The request window.open.
-pub const WINDOW_OPEN: int = 44
+pub const WINDOW_OPEN: int = 47
 
 /// The request window.ask_state.
-pub const WINDOW_ASK_STATE: int = 45
+pub const WINDOW_ASK_STATE: int = 48
 
 /// The request window.ask_attention.
-pub const WINDOW_ASK_ATTENTION: int = 46
+pub const WINDOW_ASK_ATTENTION: int = 49
 
 /// The event window.close_wanted.
-pub const WINDOW_CLOSE_WANTED: int = 47
+pub const WINDOW_CLOSE_WANTED: int = 50
 
 /// A state of window.
 pub const WINDOW_STATE_FRESH: int = 0
@@ -237,16 +246,16 @@ pub const WINDOW_FAULT_BAD_LIMITS: int = 100
 pub const POPUP: int = 8
 
 /// The request popup.end.
-pub const POPUP_END: int = 48
+pub const POPUP_END: int = 51
 
 /// The request popup.place.
-pub const POPUP_PLACE: int = 49
+pub const POPUP_PLACE: int = 52
 
 /// The event popup.placed.
-pub const POPUP_PLACED: int = 50
+pub const POPUP_PLACED: int = 53
 
 /// The event popup.dismissed.
-pub const POPUP_DISMISSED: int = 51
+pub const POPUP_DISMISSED: int = 54
 
 /// A state of popup.
 pub const POPUP_STATE_LIVE: int = 0
@@ -254,47 +263,47 @@ pub const POPUP_STATE_LIVE: int = 0
 /// A state of popup.
 pub const POPUP_STATE_DISMISSED: int = 1
 
-/// A popup of this popup still exists.
+/// A popup on this popup is still open.
 pub const POPUP_FAULT_NOT_TOPMOST: int = 100
 
 /// The interface seat: The user's input devices.
 pub const SEAT: int = 9
 
 /// The event seat.gone.
-pub const SEAT_GONE: int = 52
+pub const SEAT_GONE: int = 55
 
 /// The event seat.pointer.
-pub const SEAT_POINTER: int = 53
+pub const SEAT_POINTER: int = 56
 
 /// The event seat.keyboard.
-pub const SEAT_KEYBOARD: int = 54
+pub const SEAT_KEYBOARD: int = 57
 
 /// The interface pointer: All mice together.
 pub const POINTER: int = 10
 
 /// The event pointer.gone.
-pub const POINTER_GONE: int = 55
+pub const POINTER_GONE: int = 58
 
 /// The request pointer.cursor_shape.
-pub const POINTER_CURSOR_SHAPE: int = 56
+pub const POINTER_CURSOR_SHAPE: int = 59
 
 /// The request pointer.cursor_image.
-pub const POINTER_CURSOR_IMAGE: int = 57
+pub const POINTER_CURSOR_IMAGE: int = 60
 
 /// The event pointer.enter.
-pub const POINTER_ENTER: int = 58
+pub const POINTER_ENTER: int = 61
 
 /// The event pointer.leave.
-pub const POINTER_LEAVE: int = 59
+pub const POINTER_LEAVE: int = 62
 
 /// The event pointer.motion.
-pub const POINTER_MOTION: int = 60
+pub const POINTER_MOTION: int = 63
 
 /// The event pointer.button.
-pub const POINTER_BUTTON: int = 61
+pub const POINTER_BUTTON: int = 64
 
 /// The event pointer.scroll.
-pub const POINTER_SCROLL: int = 62
+pub const POINTER_SCROLL: int = 65
 
 /// The image is too large, or the hot spot is outside it.
 pub const POINTER_FAULT_BAD_CURSOR: int = 100
@@ -303,28 +312,28 @@ pub const POINTER_FAULT_BAD_CURSOR: int = 100
 pub const KEYBOARD: int = 11
 
 /// The event keyboard.gone.
-pub const KEYBOARD_GONE: int = 63
+pub const KEYBOARD_GONE: int = 66
 
 /// The event keyboard.enter.
-pub const KEYBOARD_ENTER: int = 64
+pub const KEYBOARD_ENTER: int = 67
 
 /// The event keyboard.leave.
-pub const KEYBOARD_LEAVE: int = 65
+pub const KEYBOARD_LEAVE: int = 68
 
 /// The event keyboard.key.
-pub const KEYBOARD_KEY: int = 66
+pub const KEYBOARD_KEY: int = 69
 
 /// The event keyboard.text.
-pub const KEYBOARD_TEXT: int = 67
+pub const KEYBOARD_TEXT: int = 70
 
 /// The event keyboard.modifiers.
-pub const KEYBOARD_MODIFIERS: int = 68
+pub const KEYBOARD_MODIFIERS: int = 71
 
 /// The interface menus: The root of menus.
 pub const MENUS: int = 12
 
 /// The request menus.make_menu.
-pub const MENUS_MAKE_MENU: int = 69
+pub const MENUS_MAKE_MENU: int = 72
 
 /// The window already has a menu.
 pub const MENUS_FAULT_HAS_MENU: int = 100
@@ -333,22 +342,22 @@ pub const MENUS_FAULT_HAS_MENU: int = 100
 pub const MENU: int = 13
 
 /// The request menu.end.
-pub const MENU_END: int = 70
+pub const MENU_END: int = 73
 
 /// The request menu.put.
-pub const MENU_PUT: int = 71
+pub const MENU_PUT: int = 74
 
 /// The request menu.remove.
-pub const MENU_REMOVE: int = 72
+pub const MENU_REMOVE: int = 75
 
 /// The request menu.commit.
-pub const MENU_COMMIT: int = 73
+pub const MENU_COMMIT: int = 76
 
 /// The event menu.chosen.
-pub const MENU_CHOSEN: int = 74
+pub const MENU_CHOSEN: int = 77
 
 /// The event menu.opening.
-pub const MENU_OPENING: int = 75
+pub const MENU_OPENING: int = 78
 
 /// A parent is missing or not a submenu, before names an item that is not there, there is a loop, or there are too many items.
 pub const MENU_FAULT_BAD_TREE: int = 100
@@ -357,28 +366,97 @@ pub const MENU_FAULT_BAD_TREE: int = 100
 pub const NOTICES: int = 14
 
 /// The request notices.post.
-pub const NOTICES_POST: int = 76
+pub const NOTICES_POST: int = 79
 
 /// The interface notice: One thing told.
 pub const NOTICE: int = 15
 
 /// The request notice.end.
-pub const NOTICE_END: int = 77
+pub const NOTICE_END: int = 80
 
 /// The request notice.change.
-pub const NOTICE_CHANGE: int = 78
+pub const NOTICE_CHANGE: int = 81
 
 /// The event notice.acted.
-pub const NOTICE_ACTED: int = 79
+pub const NOTICE_ACTED: int = 82
 
 /// The event notice.closed.
-pub const NOTICE_CLOSED: int = 80
+pub const NOTICE_CLOSED: int = 83
 
 /// A state of notice.
 pub const NOTICE_STATE_LIVE: int = 0
 
 /// A state of notice.
 pub const NOTICE_STATE_OVER: int = 1
+
+/// The interface clipboard: The root of clipboard.
+pub const CLIPBOARD: int = 16
+
+/// The request clipboard.offer.
+pub const CLIPBOARD_OFFER: int = 84
+
+/// The request clipboard.paste.
+pub const CLIPBOARD_PASTE: int = 85
+
+/// The event clipboard.holds.
+pub const CLIPBOARD_HOLDS: int = 86
+
+/// The interface offer: One text on its way to the clipboard.
+pub const OFFER: int = 17
+
+/// The request offer.end.
+pub const OFFER_END: int = 87
+
+/// The request offer.add.
+pub const OFFER_ADD: int = 88
+
+/// The request offer.done.
+pub const OFFER_DONE: int = 89
+
+/// The event offer.kept.
+pub const OFFER_KEPT: int = 90
+
+/// The event offer.refused.
+pub const OFFER_REFUSED: int = 91
+
+/// A state of offer.
+pub const OFFER_STATE_FILLING: int = 0
+
+/// A state of offer.
+pub const OFFER_STATE_WHOLE: int = 1
+
+/// A state of offer.
+pub const OFFER_STATE_OVER: int = 2
+
+/// The pieces are longer than was said.
+pub const OFFER_FAULT_TOO_LONG: int = 100
+
+/// They are shorter.
+pub const OFFER_FAULT_TOO_SHORT: int = 101
+
+/// The interface paste: One text on its way from the clipboard.
+pub const PASTE: int = 18
+
+/// The request paste.end.
+pub const PASTE_END: int = 92
+
+/// The request paste.more.
+pub const PASTE_MORE: int = 93
+
+/// The event paste.starts.
+pub const PASTE_STARTS: int = 94
+
+/// The event paste.part.
+pub const PASTE_PART: int = 95
+
+/// The event paste.ended.
+pub const PASTE_ENDED: int = 96
+
+/// A state of paste.
+pub const PASTE_STATE_ASKED: int = 0
+
+/// A state of paste.
+pub const PASTE_STATE_READING: int = 1
 
 /// The server has no such group.
 pub const REFUSAL_UNKNOWN: int = 0
@@ -394,6 +472,12 @@ pub const FAREWELL_SESSION_ENDING: int = 0
 
 /// No connection slots are left.
 pub const FAREWELL_SERVER_FULL: int = 1
+
+/// Dark on light.
+pub const SCHEME_LIGHT: int = 0
+
+/// Light on dark.
+pub const SCHEME_DARK: int = 1
 
 /// The client would exceed its own limit.
 pub const POOL_PROBLEM_OVER_ALLOWANCE: int = 0
@@ -554,6 +638,9 @@ pub const SHAPE_RESIZE_FALLING: int = 10
 /// Bottom left to top right.
 pub const SHAPE_RESIZE_RISING: int = 11
 
+/// What is dragged will be copied.
+pub const SHAPE_COPY: int = 12
+
 /// Does something.
 pub const ITEM_KIND_ACTION: int = 0
 
@@ -610,6 +697,27 @@ pub const CLOSING_DEALT_WITH: int = 0
 
 /// The program has too many, or this was the oldest of too many in all.
 pub const CLOSING_TOO_MANY: int = 1
+
+/// Text, not empty.
+pub const CONTENTS_TEXT: int = 1
+
+/// The serial shows no press of the user for this program, or another program has been used since.
+pub const REFUSED_WHY_NOT_ASKED: int = 0
+
+/// It is more than this program may have in memory.
+pub const REFUSED_WHY_TOO_LARGE: int = 1
+
+/// The machine is short of memory.
+pub const REFUSED_WHY_NO_MEMORY: int = 2
+
+/// There is no text.
+pub const ENDED_WHY_EMPTY: int = 0
+
+/// The serial shows no press of the user for this program, or another program has been used since.
+pub const ENDED_WHY_NOT_ASKED: int = 1
+
+/// The clipboard changed meanwhile, and the old text cannot be kept for this paste. What came is not whole.
+pub const ENDED_WHY_NO_MEMORY: int = 2
 
 /// One group the client wants.
 pub struct Wish {
@@ -751,6 +859,15 @@ pub struct DeskLimits {
     server_pool_bytes: int,
 }
 
+/// Light or dark, the path of the theme's file, and a number that rises when the file was read anew. Sent after limits, and at each change. It belongs to the configures that follow.
+pub struct DeskLook {
+    /// The id of the desk it is for.
+    object: int,
+    scheme: int,
+    theme: List[byte],
+    revision: u64,
+}
+
 /// One monitor. An id of 0 is none.
 pub struct OutputId {
     id: int,
@@ -825,6 +942,9 @@ pub struct SurfaceConfigure {
     output: OutputId,
     round_top: int,
     round_bottom: int,
+    strip: int,
+    box_left: int,
+    box_right: int,
 }
 
 /// Draw now for the next refresh. Buffers that became free by the last one were released before this.
@@ -1056,6 +1176,62 @@ pub struct NoticeClosed {
     reason: int,
 }
 
+/// The root of clipboard. An id of 0 is none.
+pub struct ClipboardId {
+    id: int,
+}
+
+/// What is there now. Sent before the program gets the keyboard, and when it changes while it has it.
+pub struct ClipboardHolds {
+    /// The id of the clipboard it is for.
+    object: int,
+    contents: int,
+}
+
+/// One text on its way to the clipboard. An id of 0 is none.
+pub struct OfferId {
+    id: int,
+}
+
+/// It is on the clipboard and stays there, also when the program ends.
+pub struct OfferKept {
+    /// The id of the offer it is for.
+    object: int,
+}
+
+/// It is not, and the clipboard is as it was. Pieces that were on their way are ignored. End the offer.
+pub struct OfferRefused {
+    /// The id of the offer it is for.
+    object: int,
+    why: int,
+}
+
+/// One text on its way from the clipboard. An id of 0 is none.
+pub struct PasteId {
+    id: int,
+}
+
+/// There is this much. The first piece follows without being asked for.
+pub struct PasteStarts {
+    /// The id of the paste it is for.
+    object: int,
+    bytes: int,
+}
+
+/// The next piece. The text is whole when the pieces are as long as was said.
+pub struct PastePart {
+    /// The id of the paste it is for.
+    object: int,
+    text: str,
+}
+
+/// There is nothing, or nothing more. End the paste.
+pub struct PasteEnded {
+    /// The id of the paste it is for.
+    object: int,
+    why: int,
+}
+
 struct Known {
     interface: int,
     version: int,
@@ -1069,7 +1245,7 @@ fn known_group(name: str) -> Known {
         "core" => Known {
             interface: 2,
             version: 0,
-            digest: 9078077389327671934,
+            digest: 4592352776686555675,
             granted: false,
         },
         "menus" => Known {
@@ -1082,6 +1258,12 @@ fn known_group(name: str) -> Known {
             interface: 14,
             version: 0,
             digest: 9265708774880548700,
+            granted: false,
+        },
+        "clipboard" => Known {
+            interface: 16,
+            version: 0,
+            digest: 5709078801043619683,
             granted: false,
         },
         _ => Known { interface: 0, version: 0, digest: 0, granted: false },
@@ -1106,6 +1288,9 @@ fn interface_group(interface: int) -> int {
         13 => 12,
         14 => 14,
         15 => 14,
+        16 => 16,
+        17 => 16,
+        18 => 16,
         _ => 0,
     }
 }
@@ -1123,35 +1308,42 @@ fn event_kind(interface: int, number: int) -> int {
         131073 => 16,
         131074 => 17,
         131075 => 18,
-        196608 => 19,
-        196609 => 20,
-        262145 => 24,
-        262146 => 25,
-        327681 => 27,
-        393217 => 36,
-        393218 => 37,
-        458753 => 47,
-        524289 => 50,
-        524290 => 51,
-        589824 => 52,
-        589825 => 53,
-        589826 => 54,
-        655360 => 55,
-        655361 => 58,
-        655362 => 59,
-        655363 => 60,
-        655364 => 61,
-        655365 => 62,
-        720896 => 63,
-        720897 => 64,
-        720898 => 65,
-        720899 => 66,
-        720900 => 67,
-        720901 => 68,
-        851969 => 74,
-        851970 => 75,
-        983041 => 79,
-        983042 => 80,
+        131076 => 19,
+        196608 => 20,
+        196609 => 21,
+        262145 => 25,
+        262146 => 26,
+        327681 => 28,
+        393217 => 37,
+        393218 => 38,
+        458753 => 50,
+        524289 => 53,
+        524290 => 54,
+        589824 => 55,
+        589825 => 56,
+        589826 => 57,
+        655360 => 58,
+        655361 => 61,
+        655362 => 62,
+        655363 => 63,
+        655364 => 64,
+        655365 => 65,
+        720896 => 66,
+        720897 => 67,
+        720898 => 68,
+        720899 => 69,
+        720900 => 70,
+        720901 => 71,
+        851969 => 77,
+        851970 => 78,
+        983041 => 82,
+        983042 => 83,
+        1048577 => 86,
+        1114113 => 90,
+        1114114 => 91,
+        1179649 => 94,
+        1179650 => 95,
+        1179651 => 96,
         _ => 0,
     }
 }
@@ -1163,18 +1355,18 @@ fn event_since(kind: int) -> int {
 
 fn event_ends(kind: int) -> bool {
     match kind {
-        19 => true,
-        52 => true,
+        20 => true,
         55 => true,
-        63 => true,
+        58 => true,
+        66 => true,
         _ => false,
     }
 }
 
 fn event_enters(kind: int) -> bool {
     match kind {
-        58 => true,
-        64 => true,
+        61 => true,
+        67 => true,
         _ => false,
     }
 }
@@ -1244,6 +1436,24 @@ fn pull_enum_farewell(mut c: Cursor) -> int {
 
 fn put_enum_farewell(mut w: Writer, n: int) {
     if !is_farewell(n) { spoil(mut w, RULE_VALUE, n, 0, 0) }
+    put_u32(mut w, n, 0, 4294967295)
+}
+
+fn is_scheme(n: int) -> bool {
+    match n {
+        0 | 1 => true,
+        _ => false,
+    }
+}
+
+fn pull_enum_scheme(mut c: Cursor) -> int {
+    let n = pull_u32(mut c, 0, 4294967295)
+    if !is_scheme(n) then wrong(mut c, FAULT_BAD_VALUE)
+    n
+}
+
+fn put_enum_scheme(mut w: Writer, n: int) {
+    if !is_scheme(n) { spoil(mut w, RULE_VALUE, n, 0, 0) }
     put_u32(mut w, n, 0, 4294967295)
 }
 
@@ -1463,7 +1673,7 @@ fn put_enum_scroll_kind(mut w: Writer, n: int) {
 
 fn is_shape(n: int) -> bool {
     match n {
-        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 => true,
+        0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 => true,
         _ => false,
     }
 }
@@ -1594,6 +1804,50 @@ fn pull_enum_closing(mut c: Cursor) -> int {
 
 fn put_enum_closing(mut w: Writer, n: int) {
     if !is_closing(n) { spoil(mut w, RULE_VALUE, n, 0, 0) }
+    put_u32(mut w, n, 0, 4294967295)
+}
+
+fn pull_flags_contents(mut c: Cursor) -> int {
+    pull_flags(mut c, 1)
+}
+
+fn put_flags_contents(mut w: Writer, n: int) {
+    put_flags(mut w, n, 1)
+}
+
+fn is_refused_why(n: int) -> bool {
+    match n {
+        0 | 1 | 2 => true,
+        _ => false,
+    }
+}
+
+fn pull_enum_refused_why(mut c: Cursor) -> int {
+    let n = pull_u32(mut c, 0, 4294967295)
+    if !is_refused_why(n) then wrong(mut c, FAULT_BAD_VALUE)
+    n
+}
+
+fn put_enum_refused_why(mut w: Writer, n: int) {
+    if !is_refused_why(n) { spoil(mut w, RULE_VALUE, n, 0, 0) }
+    put_u32(mut w, n, 0, 4294967295)
+}
+
+fn is_ended_why(n: int) -> bool {
+    match n {
+        0 | 1 | 2 => true,
+        _ => false,
+    }
+}
+
+fn pull_enum_ended_why(mut c: Cursor) -> int {
+    let n = pull_u32(mut c, 0, 4294967295)
+    if !is_ended_why(n) then wrong(mut c, FAULT_BAD_VALUE)
+    n
+}
+
+fn put_enum_ended_why(mut w: Writer, n: int) {
+    if !is_ended_why(n) { spoil(mut w, RULE_VALUE, n, 0, 0) }
     put_u32(mut w, n, 0, 4294967295)
 }
 
@@ -1822,6 +2076,15 @@ fn read_desk_limits(mut c: Cursor, object: int) -> DeskLimits {
     }
 }
 
+fn read_desk_look(mut c: Cursor, object: int) -> DeskLook {
+    DeskLook {
+        object: object,
+        scheme: pull_enum_scheme(mut c),
+        theme: pull_run(mut c, 4096),
+        revision: pull_u64(mut c),
+    }
+}
+
 fn read_output_gone(object: int) -> OutputGone {
     OutputGone {
         object: object,
@@ -1947,6 +2210,9 @@ fn read_surface_configure(mut c: Cursor, object: int) -> SurfaceConfigure {
         output: OutputId { id: pull_ref(mut c, OUTPUT, true) },
         round_top: pull_u32(mut c, 0, 1024),
         round_bottom: pull_u32(mut c, 0, 1024),
+        strip: pull_u32(mut c, 0, 1024),
+        box_left: pull_u32(mut c, 0, 16384),
+        box_right: pull_u32(mut c, 0, 16384),
     }
 }
 
@@ -1994,6 +2260,17 @@ fn write_window_background(mut w: Writer, object: int, rgb: int) -> bool {
     begin(mut w, object, 5)
     put_u32(mut w, rgb, 0, 16777215)
     end_message(mut w, object, WINDOW_BACKGROUND)
+}
+
+fn write_window_own_strip(mut w: Writer, object: int) -> bool {
+    begin(mut w, object, 9)
+    end_message(mut w, object, WINDOW_OWN_STRIP)
+}
+
+fn write_window_controls(mut w: Writer, object: int, rects: List[Rect]) -> bool {
+    begin(mut w, object, 10)
+    put_list_64_core_rect_(mut w, rects)
+    end_message(mut w, object, WINDOW_CONTROLS)
 }
 
 fn write_window_open(mut w: Writer, object: int) -> bool {
@@ -2267,6 +2544,88 @@ fn read_notice_closed(mut c: Cursor, object: int) -> NoticeClosed {
     }
 }
 
+fn write_clipboard_offer(mut w: Writer, object: int, offer: OfferId, serial: u64, bytes: int) -> bool {
+    begin(mut w, object, 1)
+    put_id(mut w, offer.id, false)
+    put_u64(mut w, serial)
+    put_wide(mut w, bytes, 0, 1099511627776)
+    end_message(mut w, object, CLIPBOARD_OFFER)
+}
+
+fn write_clipboard_paste(mut w: Writer, object: int, paste: PasteId, serial: u64) -> bool {
+    begin(mut w, object, 2)
+    put_id(mut w, paste.id, false)
+    put_u64(mut w, serial)
+    end_message(mut w, object, CLIPBOARD_PASTE)
+}
+
+fn read_clipboard_holds(mut c: Cursor, object: int) -> ClipboardHolds {
+    ClipboardHolds {
+        object: object,
+        contents: pull_flags_contents(mut c),
+    }
+}
+
+fn write_offer_end(mut w: Writer, object: int) -> bool {
+    begin(mut w, object, 0)
+    end_message(mut w, object, OFFER_END)
+}
+
+fn write_offer_add(mut w: Writer, object: int, text: str) -> bool {
+    begin(mut w, object, 1)
+    put_string(mut w, text, 65512)
+    end_message(mut w, object, OFFER_ADD)
+}
+
+fn write_offer_done(mut w: Writer, object: int) -> bool {
+    begin(mut w, object, 2)
+    end_message(mut w, object, OFFER_DONE)
+}
+
+fn read_offer_kept(object: int) -> OfferKept {
+    OfferKept {
+        object: object,
+    }
+}
+
+fn read_offer_refused(mut c: Cursor, object: int) -> OfferRefused {
+    OfferRefused {
+        object: object,
+        why: pull_enum_refused_why(mut c),
+    }
+}
+
+fn write_paste_end(mut w: Writer, object: int) -> bool {
+    begin(mut w, object, 0)
+    end_message(mut w, object, PASTE_END)
+}
+
+fn write_paste_more(mut w: Writer, object: int) -> bool {
+    begin(mut w, object, 1)
+    end_message(mut w, object, PASTE_MORE)
+}
+
+fn read_paste_starts(mut c: Cursor, object: int) -> PasteStarts {
+    PasteStarts {
+        object: object,
+        bytes: pull_wide(mut c, false, 0, 1099511627776),
+    }
+}
+
+fn read_paste_part(mut c: Cursor, object: int) -> PastePart {
+    PastePart {
+        object: object,
+        text: pull_string(mut c, 65512),
+    }
+}
+
+fn read_paste_ended(mut c: Cursor, object: int) -> PasteEnded {
+    PasteEnded {
+        object: object,
+        why: pull_enum_ended_why(mut c),
+    }
+}
+
 /// Reads an event that names objects, and says whether it did. The others are checked when the program reads them,
 /// so that nothing is read twice.
 fn check_event(kind: int, mut c: Cursor) -> bool {
@@ -2283,41 +2642,42 @@ fn check_event(kind: int, mut c: Cursor) -> bool {
             let _ = read_desk_seat(mut c, 0)
             true
         },
-        19 => true,
-        27 => true,
-        36 => {
+        20 => true,
+        28 => true,
+        37 => {
             let _ = read_surface_configure(mut c, 0)
             true
         },
-        47 => true,
-        51 => true,
-        52 => true,
-        53 => {
+        50 => true,
+        54 => true,
+        55 => true,
+        56 => {
             let _ = read_seat_pointer(mut c, 0)
             true
         },
-        54 => {
+        57 => {
             let _ = read_seat_keyboard(mut c, 0)
             true
         },
-        55 => true,
-        58 => {
+        58 => true,
+        61 => {
             let _ = read_pointer_enter(mut c, 0)
             true
         },
-        59 => {
+        62 => {
             let _ = read_pointer_leave(mut c, 0)
             true
         },
-        63 => true,
-        64 => {
+        66 => true,
+        67 => {
             let _ = read_keyboard_enter(mut c, 0)
             true
         },
-        65 => {
+        68 => {
             let _ = read_keyboard_leave(mut c, 0)
             true
         },
+        90 => true,
         _ => false,
     }
 }
@@ -2335,35 +2695,42 @@ fn event_name(kind: int) -> str {
         16 => "desk.output",
         17 => "desk.seat",
         18 => "desk.limits",
-        19 => "output.gone",
-        20 => "output.info",
-        24 => "pool.ready",
-        25 => "pool.refused",
-        27 => "buffer.release",
-        36 => "surface.configure",
-        37 => "surface.frame",
-        47 => "window.close_wanted",
-        50 => "popup.placed",
-        51 => "popup.dismissed",
-        52 => "seat.gone",
-        53 => "seat.pointer",
-        54 => "seat.keyboard",
-        55 => "pointer.gone",
-        58 => "pointer.enter",
-        59 => "pointer.leave",
-        60 => "pointer.motion",
-        61 => "pointer.button",
-        62 => "pointer.scroll",
-        63 => "keyboard.gone",
-        64 => "keyboard.enter",
-        65 => "keyboard.leave",
-        66 => "keyboard.key",
-        67 => "keyboard.text",
-        68 => "keyboard.modifiers",
-        74 => "menu.chosen",
-        75 => "menu.opening",
-        79 => "notice.acted",
-        80 => "notice.closed",
+        19 => "desk.look",
+        20 => "output.gone",
+        21 => "output.info",
+        25 => "pool.ready",
+        26 => "pool.refused",
+        28 => "buffer.release",
+        37 => "surface.configure",
+        38 => "surface.frame",
+        50 => "window.close_wanted",
+        53 => "popup.placed",
+        54 => "popup.dismissed",
+        55 => "seat.gone",
+        56 => "seat.pointer",
+        57 => "seat.keyboard",
+        58 => "pointer.gone",
+        61 => "pointer.enter",
+        62 => "pointer.leave",
+        63 => "pointer.motion",
+        64 => "pointer.button",
+        65 => "pointer.scroll",
+        66 => "keyboard.gone",
+        67 => "keyboard.enter",
+        68 => "keyboard.leave",
+        69 => "keyboard.key",
+        70 => "keyboard.text",
+        71 => "keyboard.modifiers",
+        77 => "menu.chosen",
+        78 => "menu.opening",
+        82 => "notice.acted",
+        83 => "notice.closed",
+        86 => "clipboard.holds",
+        90 => "offer.kept",
+        91 => "offer.refused",
+        94 => "paste.starts",
+        95 => "paste.part",
+        96 => "paste.ended",
         _ => "nothing",
     }
 }
@@ -2379,39 +2746,48 @@ fn own_name(kind: int) -> str {
         13 => "desk.make_pool",
         14 => "desk.make_window",
         15 => "desk.make_popup",
-        21 => "pool.end",
-        22 => "pool.opened",
-        23 => "pool.make_buffer",
-        26 => "buffer.end",
-        28 => "surface.end",
-        29 => "surface.attach",
-        30 => "surface.damage",
-        31 => "surface.opaque",
-        32 => "surface.input",
-        33 => "surface.accept",
-        34 => "surface.want_frame",
-        35 => "surface.commit",
-        38 => "window.end",
-        39 => "window.title",
-        40 => "window.app_id",
-        41 => "window.limits",
-        42 => "window.parent",
-        43 => "window.background",
-        44 => "window.open",
-        45 => "window.ask_state",
-        46 => "window.ask_attention",
-        48 => "popup.end",
-        49 => "popup.place",
-        56 => "pointer.cursor_shape",
-        57 => "pointer.cursor_image",
-        69 => "menus.make_menu",
-        70 => "menu.end",
-        71 => "menu.put",
-        72 => "menu.remove",
-        73 => "menu.commit",
-        76 => "notices.post",
-        77 => "notice.end",
-        78 => "notice.change",
+        22 => "pool.end",
+        23 => "pool.opened",
+        24 => "pool.make_buffer",
+        27 => "buffer.end",
+        29 => "surface.end",
+        30 => "surface.attach",
+        31 => "surface.damage",
+        32 => "surface.opaque",
+        33 => "surface.input",
+        34 => "surface.accept",
+        35 => "surface.want_frame",
+        36 => "surface.commit",
+        39 => "window.end",
+        40 => "window.title",
+        41 => "window.app_id",
+        42 => "window.limits",
+        43 => "window.parent",
+        44 => "window.background",
+        45 => "window.own_strip",
+        46 => "window.controls",
+        47 => "window.open",
+        48 => "window.ask_state",
+        49 => "window.ask_attention",
+        51 => "popup.end",
+        52 => "popup.place",
+        59 => "pointer.cursor_shape",
+        60 => "pointer.cursor_image",
+        72 => "menus.make_menu",
+        73 => "menu.end",
+        74 => "menu.put",
+        75 => "menu.remove",
+        76 => "menu.commit",
+        79 => "notices.post",
+        80 => "notice.end",
+        81 => "notice.change",
+        84 => "clipboard.offer",
+        85 => "clipboard.paste",
+        87 => "offer.end",
+        88 => "offer.add",
+        89 => "offer.done",
+        92 => "paste.end",
+        93 => "paste.more",
         _ => "nothing",
     }
 }
@@ -2557,6 +2933,16 @@ pub fn as_desk_limits(e: Event) -> DeskLimits ! {other} {
     if e.kind != DESK_LIMITS then return other
     var c = cursor(take copy e.bytes)
     let m = read_desk_limits(mut c, e.object)
+    finished(mut c)
+    if c.fault != 0 then return other
+    m
+}
+
+/// Light or dark, the path of the theme's file, and a number that rises when the file was read anew. Sent after limits, and at each change. It belongs to the configures that follow.
+pub fn as_desk_look(e: Event) -> DeskLook ! {other} {
+    if e.kind != DESK_LOOK then return other
+    var c = cursor(take copy e.bytes)
+    let m = read_desk_look(mut c, e.object)
     finished(mut c)
     if c.fault != 0 then return other
     m
@@ -2733,10 +3119,22 @@ pub fn window_parent(mut c: Client, window_: WindowId, parent: WindowId) -> bool
     write_window_parent(mut c.out, window_.id, parent)
 }
 
-/// Colour for areas the content does not cover. The answer is false if nothing was sent.
+/// The colour of the strip, and of areas the content does not cover. Changes with the next commit; before open, applies at open. The answer is false if nothing was sent.
 pub fn window_background(mut c: Client, window_: WindowId, rgb: int) -> bool {
     if !may_ask(c, window_.id, WINDOW, 0) then return false
     write_window_background(mut c.out, window_.id, rgb)
+}
+
+/// The strip is part of this window's picture. The server draws only its box there. The answer is false if nothing was sent.
+pub fn window_own_strip(mut c: Client, window_: WindowId) -> bool {
+    if !may_ask(c, window_.id, WINDOW, 0) then return false
+    write_window_own_strip(mut c.out, window_.id)
+}
+
+/// Where the strip is the program's. The first after a commit replaces, further ones before the next commit add. A press anywhere else in the strip moves the window. They count with the rectangles of input. The answer is false if nothing was sent.
+pub fn window_controls(mut c: Client, window_: WindowId, rects: List[Rect]) -> bool {
+    if !may_ask(c, window_.id, WINDOW, 0) then return false
+    write_window_controls(mut c.out, window_.id, rects)
 }
 
 /// Properties are set; place me. The answer is false if nothing was sent.
@@ -3043,6 +3441,117 @@ pub fn as_notice_closed(e: Event) -> NoticeClosed ! {other} {
     if e.kind != NOTICE_CLOSED then return other
     var c = cursor(take copy e.bytes)
     let m = read_notice_closed(mut c, e.object)
+    finished(mut c)
+    if c.fault != 0 then return other
+    m
+}
+
+/// The root of clipboard. Its id is 0 if the group was not given.
+pub fn root_clipboard(c: Client) -> ClipboardId {
+    ClipboardId { id: root(c, "clipboard") }
+}
+
+/// The user copied text of this length. 0 empties the clipboard. The new object's id is 0 if nothing was sent.
+pub fn clipboard_offer(mut c: Client, clipboard_: ClipboardId, serial: u64, bytes: int) -> OfferId {
+    if !may_ask(c, clipboard_.id, CLIPBOARD, 0) then return OfferId { id: 0 }
+    let fresh = OfferId { id: make(mut c, OFFER) }
+    if write_clipboard_offer(mut c.out, clipboard_.id, fresh, serial, bytes) then return fresh
+    forget(mut c, fresh.id)
+    OfferId { id: 0 }
+}
+
+/// The user wants the text here. The new object's id is 0 if nothing was sent.
+pub fn clipboard_paste(mut c: Client, clipboard_: ClipboardId, serial: u64) -> PasteId {
+    if !may_ask(c, clipboard_.id, CLIPBOARD, 0) then return PasteId { id: 0 }
+    let fresh = PasteId { id: make(mut c, PASTE) }
+    if write_clipboard_paste(mut c.out, clipboard_.id, fresh, serial) then return fresh
+    forget(mut c, fresh.id)
+    PasteId { id: 0 }
+}
+
+/// What is there now. Sent before the program gets the keyboard, and when it changes while it has it.
+pub fn as_clipboard_holds(e: Event) -> ClipboardHolds ! {other} {
+    if e.kind != CLIPBOARD_HOLDS then return other
+    var c = cursor(take copy e.bytes)
+    let m = read_clipboard_holds(mut c, e.object)
+    finished(mut c)
+    if c.fault != 0 then return other
+    m
+}
+
+/// Takes it back if it is not whole yet. One that was kept stays on the clipboard. The answer is false if nothing was sent.
+pub fn offer_end(mut c: Client, offer_: OfferId) -> bool {
+    if !may_ask(c, offer_.id, OFFER, 0) then return false
+    forget(mut c, offer_.id)
+    write_offer_end(mut c.out, offer_.id)
+}
+
+/// The next piece. The answer is false if nothing was sent.
+pub fn offer_add(mut c: Client, offer_: OfferId, text: str) -> bool {
+    if !may_ask(c, offer_.id, OFFER, 0) then return false
+    write_offer_add(mut c.out, offer_.id, text)
+}
+
+/// That was all. The answer is false if nothing was sent.
+pub fn offer_done(mut c: Client, offer_: OfferId) -> bool {
+    if !may_ask(c, offer_.id, OFFER, 0) then return false
+    write_offer_done(mut c.out, offer_.id)
+}
+
+/// It is on the clipboard and stays there, also when the program ends.
+pub fn as_offer_kept(e: Event) -> OfferKept ! {other} {
+    if e.kind != OFFER_KEPT then return other
+    read_offer_kept(e.object)
+}
+
+/// It is not, and the clipboard is as it was. Pieces that were on their way are ignored. End the offer.
+pub fn as_offer_refused(e: Event) -> OfferRefused ! {other} {
+    if e.kind != OFFER_REFUSED then return other
+    var c = cursor(take copy e.bytes)
+    let m = read_offer_refused(mut c, e.object)
+    finished(mut c)
+    if c.fault != 0 then return other
+    m
+}
+
+/// Nothing more is wanted. The answer is false if nothing was sent.
+pub fn paste_end(mut c: Client, paste_: PasteId) -> bool {
+    if !may_ask(c, paste_.id, PASTE, 0) then return false
+    forget(mut c, paste_.id)
+    write_paste_end(mut c.out, paste_.id)
+}
+
+/// The next piece. After the last one it does nothing. The answer is false if nothing was sent.
+pub fn paste_more(mut c: Client, paste_: PasteId) -> bool {
+    if !may_ask(c, paste_.id, PASTE, 0) then return false
+    write_paste_more(mut c.out, paste_.id)
+}
+
+/// There is this much. The first piece follows without being asked for.
+pub fn as_paste_starts(e: Event) -> PasteStarts ! {other} {
+    if e.kind != PASTE_STARTS then return other
+    var c = cursor(take copy e.bytes)
+    let m = read_paste_starts(mut c, e.object)
+    finished(mut c)
+    if c.fault != 0 then return other
+    m
+}
+
+/// The next piece. The text is whole when the pieces are as long as was said.
+pub fn as_paste_part(e: Event) -> PastePart ! {other} {
+    if e.kind != PASTE_PART then return other
+    var c = cursor(take copy e.bytes)
+    let m = read_paste_part(mut c, e.object)
+    finished(mut c)
+    if c.fault != 0 then return other
+    m
+}
+
+/// There is nothing, or nothing more. End the paste.
+pub fn as_paste_ended(e: Event) -> PasteEnded ! {other} {
+    if e.kind != PASTE_ENDED then return other
+    var c = cursor(take copy e.bytes)
+    let m = read_paste_ended(mut c, e.object)
     finished(mut c)
     if c.fault != 0 then return other
     m
@@ -3707,6 +4216,14 @@ pub fn open(name: str, groups: List[str]) -> Client {
     }
     write_link_hello(mut c.out, 1, name, false, wishes)
     c
+}
+
+/// The one thing that whoever starts a program with a connection says on it: these bytes, before anything else, and then
+/// the connection goes to the program. The program's own first message is number 1 again, for it does not know of this.
+pub fn admit(ticket_high: u64, ticket_low: u64) -> List[byte] {
+    var w = writer()
+    let _ = write_link_admit(mut w, 1, ticket_high, ticket_low)
+    w.bytes[0..w.size]
 }
 
 /// Adds bytes that were read.

@@ -94,7 +94,7 @@ pub error OpenErrors = {
     turned_away,
     /// The server and this program do not understand each other.
     broken,
-    /// The program was started with a connection, which cannot be taken over yet.
+    /// HORIZON_FD is set, but does not name a connection that this program was started with.
     inherited,
     /// This system has no display server.
     unsupported,
@@ -397,7 +397,7 @@ pub fn wait(mut u: Ui) {
 
 /// Add the window to a wait of the program's own, for `poll.READ`. Answers its key there.
 pub fn watch(u: Ui, mut w: poll.Waiter) -> int ! {refused} {
-    poll.add_socket(mut w, u.k.line, poll.READ) else |_| { return refused }
+    horizon.watch(mut w, u.k, poll.READ) else |_| { return refused }
 }
 
 /// What that wait should ask for now: `poll.READ`, and `poll.WRITE` while something could not be sent. Ask
