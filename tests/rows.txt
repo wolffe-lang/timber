@@ -290,6 +290,8 @@ window.idle
 window.list.idle
 window.runner
 window.steady
+window.steady.used
+window.steady.own
 window.server.gone
 window.server.gone.list
 window.lazy

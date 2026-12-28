@@ -428,39 +428,69 @@ def window(server, wanted, quiet, failures):
         shutil.rmtree(at, ignore_errors=True)
     say("window.runner", wrong)
 
+    def at_rest(at, mark):
+        """What memory a program has soon after it has said this: resident, blocks, and KiB in them. Nothing if it does not say it."""
+        if not until(lambda: re.search(mark, (at / "said").read_text(), re.M), seconds=50):
+            return []
+        pid = int(re.search(r"pid (\d+)", (at / "said").read_text())[1])
+        time.sleep(0.4)
+        # At rest while it is looked at, whatever the scenario does next.
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            return [(resident(pid), *allocated(pid))]
+        finally:
+            os.kill(pid, signal.SIGCONT)
+
+    def judge_memory(name, host, read, wrong=""):
+        # A Mac tells what is allocated, and there it is the same number of blocks. Resident memory also counts the empty room
+        # between them, which grows for a while on some systems. It is judged as well, for what is not allocated in this way: a
+        # picture of this window that is left behind has 115 KiB.
+        fine = host.returncode == 0 and len(read) == 2 and 0 < read[1][0]
+        if fine and sys.platform == "darwin":
+            fine = 0 < read[1][1] == read[0][1] and read[1][2] <= read[0][2] + 1 and read[1][0] <= read[0][0] + 512
+        elif fine:
+            fine = read[1][0] <= read[0][0] + 64
+        told = ", then ".join(f"{size} KiB with {blocks} blocks of {inside} KiB" for size, blocks, inside in read)
+        say(name, "" if fine and not wrong else f"{told}{wrong}, exit {host.returncode}")
+        if not quiet:
+            print(f"NOTE {name}: {told}{wrong}")
+
     # Seventy thousand windows leave no more memory in use than thirty thousand. There is a rest after every ten thousand, and
-    # after its first rest the program takes a little more, once. A Mac tells what is allocated, and there it is the same number
-    # of blocks. Resident memory also counts the empty room between them, which grows for a while on some systems. It is judged
-    # as well, for what is not allocated in this way: a picture of this window that is left behind has 115 KiB.
+    # after its first rest the program takes a little more, once.
     at = place()
     steps = "limit 20000\nwait windows 1\n"
     for n in range(1, 8):
         steps += f"type g\nwait title round {n}\npause {1500 if n in (3, 7) else 500}\n"
     host = play(at, steps)
-    read = []
-    for n in (3, 7):
-        if not until(lambda: f"grown {n}\n" in (at / "said").read_text(), seconds=50):
-            break
-        pid = int(re.search(r"pid (\d+)", (at / "said").read_text())[1])
-        time.sleep(0.3)
-        # At rest while it is looked at, whatever the scenario does next.
-        os.kill(pid, signal.SIGSTOP)
-        try:
-            read.append((resident(pid), *allocated(pid)))
-        finally:
-            os.kill(pid, signal.SIGCONT)
+    read = at_rest(at, "^grown 3$") + at_rest(at, "^grown 7$")
     host.wait(timeout=60)
     finish(host)
-    fine = host.returncode == 0 and len(read) == 2 and 0 < read[1][0]
-    if fine and sys.platform == "darwin":
-        fine = 0 < read[1][1] == read[0][1] and read[1][2] <= read[0][2] + 1 and read[1][0] <= read[0][0] + 512
-    elif fine:
-        fine = read[1][0] <= read[0][0] + 64
-    told = ", then ".join(f"{size} KiB with {blocks} blocks of {inside} KiB" for size, blocks, inside in read)
-    say("window.steady", "" if fine else f"{told}, exit {host.returncode}")
-    if not quiet:
-        print(f"NOTE after thirty and after seventy thousand windows: {told}")
+    judge_memory("window.steady", host, read)
     shutil.rmtree(at, ignore_errors=True)
+
+    # Nor does a window that is used, with the wait of ui and with one of the program's own: the pointer goes from one button to
+    # the other 1600 times, and each time the program wakes and may send a picture. It says how often it woke after 400 of them
+    # and in the end. The last moves wake a program that would sleep over the typed letter.
+    moves = [f"point {(20, 80)[n % 2]} 45\npause 4\n" for n in range(1600)]
+    ask = "type w\npause 100\npoint 130 45\npause 100\npoint 130 46\npause 4000\n"
+    steps = "limit 20000\nwait windows 1\npause 500\n" + "".join(moves[:400]) + ask + "".join(moves[400:]) + ask
+    used = []
+    for name, more in (("window.steady.used", []), ("window.steady.own", ["poll"])):
+        at = place()
+        used.append((name, at, play(at, steps, *more), []))
+    for mark in (r"^woke \d+$", r"^woke \d+$[\s\S]*^woke \d+$"):
+        for _, at, _, read in used:
+            read += at_rest(at, mark)
+    for name, at, host, read in used:
+        host.wait(timeout=60)
+        finish(host)
+        woke = [int(n) for n in re.findall(r"^woke (\d+)$", (at / "said").read_text(), re.M)]
+        # So many that what a wake leaves behind would show. A slow machine takes several moves in at once.
+        often = len(woke) == 2 and woke[1] - woke[0] >= 400
+        judge_memory(name, host, read, "" if often else ", too few wakes")
+        if not quiet:
+            print(f"NOTE {name}: woke {woke} times")
+        shutil.rmtree(at, ignore_errors=True)
 
     # The server is killed under it. A program that is told so ends within two seconds. One that does not listen may go on, but
     # not spin; nor may one that was asked for the missing rows of its list and does not say them. A window that rests needs
