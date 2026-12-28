@@ -30,7 +30,7 @@ PARTS = 2
 
 def share(plants, part, parts):
     """The faults of one part, from 1 on. They take turns, so that those of the window, which take longest, are spread evenly."""
-    return [x for n, x in enumerate(plants[1:]) if n % parts == part - 1]
+    return [x for n, x in enumerate(plants) if n % parts == part - 1]
 
 
 def fresh():
