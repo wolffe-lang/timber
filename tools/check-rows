@@ -27,9 +27,11 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -345,6 +347,35 @@ def lies(screen, golden, beside):
     return f"{min(near, default=sum(b - a for _, a, b, _ in keep))} pixels differ at the best place"
 
 
+def relay(at, to, was, other):
+    """Listens at one path for one program, and passes all on to the server at another and back. Every `was` that the program says
+    becomes `other`. Answers a list that says how often that was."""
+    changed = []
+    here = socket.socket(socket.AF_UNIX)
+    here.bind(str(at))
+    here.listen(1)
+
+    def pass_on(a, b, change):
+        try:
+            while data := a.recv(1 << 16):
+                changed.extend([1] * (data.count(was) if change else 0))
+                b.sendall(data.replace(was, other) if change else data)
+            b.shutdown(socket.SHUT_WR)
+        except OSError:
+            # One side is gone.
+            pass
+
+    def serve():
+        program, _ = here.accept()
+        there = socket.socket(socket.AF_UNIX)
+        there.connect(str(to))
+        threading.Thread(target=pass_on, args=(there, program, False), daemon=True).start()
+        pass_on(program, there, True)
+
+    threading.Thread(target=serve, daemon=True).start()
+    return changed
+
+
 def window(server, wanted, quiet, failures):
     """A small program against the display server without a screen."""
     home = stage("window")
@@ -540,6 +571,25 @@ def window(server, wanted, quiet, failures):
                          capture_output=True, text=True, timeout=20)
     fine = got.returncode == 1 and got.stderr == "no window: no_server\n"
     say("window.no.server", "" if fine else f"exit {got.returncode} {got.stderr}")
+    shutil.rmtree(at, ignore_errors=True)
+
+    # A program that was built with another description of `core` than the server: a relay changes the number that stands for it.
+    # The server refuses, and the program says so in words, instead of going on without.
+    at = place()
+    host = start([server, at / "server"], env=variables(at), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    until((at / "server" / "display-1").exists)
+    named_core = re.search(r'"core" => Known \{[^}]*digest: (\d+)', (ROOT / "horizon/app.lu").read_text(), re.S)
+    number = int(named_core[1])
+    changed = relay(at / "relay", at / "server" / "display-1", number.to_bytes(8, "little"), (number ^ 1).to_bytes(8, "little"))
+    try:
+        got = subprocess.run([str(program)], cwd=at / "home", env={**variables(at), "HORIZON_SOCKET": str(at / "relay")},
+                             capture_output=True, text=True, timeout=10)
+        said, code = got.stderr, got.returncode
+    except subprocess.TimeoutExpired:
+        said, code = "no end after 10 s", None
+    fine = code == 1 and said == "no window: other_build\n" and len(changed) == 1
+    say("window.other.build", "" if fine else f"exit {code} {said}, changed {len(changed)} times")
+    finish(host)
     shutil.rmtree(at, ignore_errors=True)
     for name in sorted(set(named) ^ set(wanted)):
         failures.append(f"native window: {name} is not both a row and run")

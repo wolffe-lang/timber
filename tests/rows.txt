@@ -298,6 +298,7 @@ window.lazy
 window.server.gone.lazy
 window.server.gone.deaf
 window.no.server
+window.other.build
 runner.failed
 runner.hung
 runner.raised
