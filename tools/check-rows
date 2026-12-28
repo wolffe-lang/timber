@@ -233,10 +233,16 @@ def began(pid):
 
 def note_of(p):
     """The number that a program wrote down, if it still runs. After its end another may get the number, but that one began after
-    the note was written. The clocks of this are good to a second."""
-    note = Path(p.noted) if p.noted else None
-    if not note or not note.exists() or not note.read_text().strip():
+    the note was written. The clocks of this are good to a second. If the server ended before the program had written anything,
+    the program may still come, so this waits a little for it."""
+    if not p.noted:
         return []
+    note = Path(p.noted)
+    end = time.monotonic() + 5
+    while not (note.exists() and note.read_text().endswith("\n")):
+        if time.monotonic() > end:
+            return []
+        time.sleep(0.02)
     pid = int(note.read_text())
     since = began(pid)
     return [pid] if since is not None and since <= note.stat().st_mtime + 1 else []
