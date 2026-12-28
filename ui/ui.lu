@@ -94,6 +94,9 @@ pub error OpenErrors = {
     turned_away,
     /// The server and this program do not understand each other.
     broken,
+    /// The server was built with another description of windows than this program. One of them is older and must be built again.
+    /// Which one it is they cannot know: each only has a number that stands for its own description.
+    other_build,
     /// HORIZON_FD is set, but does not name a connection that this program was started with.
     inherited,
     /// This system has no display server.
@@ -212,6 +215,11 @@ pub fn open(wish: Wish) -> Ui ! OpenErrors {
     let canvas = pigment.bitmap(1, 1, pigment.BGRX) else |_| { return no_memory }
     var k = horizon.connect(wish.name, ["core"])?
     let desk = horizon.root_desk(k.client)
+    // Refused. Every server has `core`, and everybody may use it, so it can only be a different one.
+    if desk.id == 0 {
+        horizon.close(take k)
+        return other_build
+    }
     let surface = horizon.desk_make_surface(mut k.client, desk)
     let window = horizon.desk_make_window(mut k.client, desk, surface)
     let _id = horizon.window_app_id(mut k.client, window, wish.name)
