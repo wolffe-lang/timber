@@ -641,3 +641,19 @@ within = "pub fn key("
 edits = [["if symbol == TAB && held", "if symbol == TAB && (find(h, h.focused) < 0 || h.spots[find(h, h.focused)].kind != page.HEADS) && held"]]
 families = ["heads"]
 red = ["heads.keys.next"]
+
+[[plant]]
+name = "keep what every wait makes until the program ends"
+file = "ui/ui.lu"
+within = "pub fn wait("
+edits = [["    region part {\n", "    if true {\n"]]
+families = ["window"]
+red = ["window.steady.used"]
+
+[[plant]]
+name = "keep a little at every wake of a program's own wait"
+file = "ui/ui.lu"
+within = "pub fn ready("
+edits = [["    u.woken += 1\n", "    u.woken += 1\n    for _ in 0..200 { (mut u.why).push(32 as byte) }\n"]]
+families = ["window"]
+red = ["window.steady.own"]
