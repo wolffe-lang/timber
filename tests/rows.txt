@@ -300,6 +300,7 @@ window.server.gone.deaf
 window.no.server
 window.other.build
 runner.failed
+runner.late
 runner.hung
 runner.raised
 runner.ended
