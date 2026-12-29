@@ -19,7 +19,7 @@
 //! looked at it and closes it. Then it says how often it did so, also in its title.
 //!
 //! With `poll` at the end it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
-//! shows a thousand different windows in the turn that sent the first picture, when the other buffer is still free.
+//! shows a thousand different windows when the first picture has just gone out and the other buffer is still free.
 //! With `panes` its window has two empty lists side by side, and `s` makes it sleep, so that what comes meanwhile is one turn.
 //! At the end of a turn it says in its title which list had the keyboard when the turn began, at each key and each
 //! selection that it was told, and in the end.
@@ -160,19 +160,26 @@ fn show(mut u: ui.Ui, n: int) {
     }
 }
 
+// This one and `many` are for between the turns, where a picture goes out.
 fn wrong(mut u: ui.Ui) {
-    var v = page.page(theme.SHEET)
-    page.button(mut v, "nameless", "", true, false)
-    let before = u.sent
-    let said = ui.show(mut u, mut v)
-    ui.title(mut u, "{said}; {u.sent - before} sent")
+    region one {
+        var v = page.page(theme.SHEET)
+        page.button(mut v, "nameless", "", true, false)
+        let before = u.sent
+        let said = ui.show(mut u, mut v)
+        let _interest = ui.interest(mut u)
+        ui.title(mut u, "{said}; {u.sent - before} sent")
+    }
 }
 
 // How many pictures went out while `times` windows were shown, all alike or all different.
 fn many(mut u: ui.Ui, name: str, n: int, times: int, alike: bool) {
     let before = u.sent
-    for i in 1..=times { show(mut u, if alike then n else n + i) }
-    ui.title(mut u, "{name} {u.sent - before}")
+    for i in 1..=times {
+        show(mut u, if alike then n else n + i)
+        let _interest = ui.interest(mut u)
+    }
+    region said { ui.title(mut u, "{name} {u.sent - before}") }
 }
 
 fn main() -> int {
@@ -229,6 +236,8 @@ fn main() -> int {
     var status: int = 0
     // Whether it is to stand still before the next turn, and how often it did.
     var stands = false
+    // The letter that asks for something to be done after this turn, or "".
+    var after = ""
     var stood: int = 0
     while going {
         if stands {
@@ -249,6 +258,11 @@ fn main() -> int {
         // Outside of the turn's region, as ui says.
         if !own { ui.wait(mut u) }
         let interest = if own then ui.interest(mut u) else asked
+        // The first picture has gone out, and nothing was heard of the server since: the other buffer is free.
+        if burst && u.sent == 1 {
+            burst = false
+            many(mut u, "burst", n, 1000, false)
+        }
         region turn {
             if own {
                 if interest != asked { poll.modify(mut w, key, interest) else |_| {} }
@@ -352,23 +366,20 @@ fn main() -> int {
                             print("woke {u.woken}")
                             stands = true
                         },
-                        "x" => wrong(mut u),
+                        "x" => { after = "x" },
                         "a" => {
                             counted = u.sent
                             asked_for = 0
                         },
                         "q" => ui.title(mut u, "asked {asked_for}, sent {u.sent - counted}"),
-                        "e" => many(mut u, "alike", n, 1000, true),
+                        "e" => { after = "e" },
                         "f" => ui.title(mut u, if first > 0 then "first some" else "first none"),
                         "i" => ui.title(mut u, "sent {u.sent - counted}"),
                         "c" => {
                             until = time.monotonic_ns() + 1000000000
                             before = u.sent
                         },
-                        "m" => {
-                            many(mut u, "different", n, 1000, false)
-                            n += 1000
-                        },
+                        "m" => { after = "m" },
                         "t" => {
                             let went = u.sent
                             for i in 1..=3 {
@@ -386,12 +397,7 @@ fn main() -> int {
                             }
                             ui.title(mut u, "big")
                         },
-                        "g" => {
-                            many(mut u, "grown", n, 10000, false)
-                            grown += 1
-                            ui.title(mut u, "round {grown}")
-                            print("grown {grown}")
-                        },
+                        "g" => { after = "g" },
                         _ => ui.title(mut u, "typed {e.text}"),
                     }
                 }
@@ -433,12 +439,24 @@ fn main() -> int {
                     describe(n)
                 }
                 assert(ui.show(mut u, mut v) == "")
-                if burst && u.sent == 1 {
-                    burst = false
-                    many(mut u, "burst", n, 1000, false)
-                }
             }
         }
+        if after == "x" {
+            wrong(mut u)
+        } else if after == "e" {
+            many(mut u, "alike", n, 1000, true)
+        } else if after == "m" {
+            many(mut u, "different", n, 1000, false)
+            n += 1000
+        } else if after == "g" {
+            many(mut u, "grown", n, 10000, false)
+            grown += 1
+            region said {
+                ui.title(mut u, "round {grown}")
+                print("grown {grown}")
+            }
+        }
+        after = ""
     }
     ui.end(take u)
     poll.close(take w) else |_| {}

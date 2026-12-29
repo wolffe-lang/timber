@@ -1089,3 +1089,11 @@ file = "horizon/app.lu"
 edits = [["            write_link_pong(mut c.out, 1, token)\n", ""]]
 families = ["window"]
 red = ["window.keys.alive"]
+
+[[plant]]
+name = "draw during a program's turn"
+file = "ui/ui.lu"
+within = "fn put_up("
+edits = [["    u.wants = false\n    \"\"", "    u.wants = false\n    put(mut u)\n    \"\""]]
+families = ["window"]
+red = ["window.turn"]

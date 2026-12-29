@@ -2,8 +2,9 @@
 //! with what is on the screen, draws what changed into one of two shared pictures, and sends that. It turns what the user
 //! does into events that name the program's own controls.
 //!
-//! A program's loop. What a turn makes is given back at its end, so it has a region of its own; the wait is outside of it,
-//! since a new size makes the window a new canvas there, which must outlive the turn:
+//! A program's loop. What a turn makes is given back at its end, so it has a region of its own. `show` only makes the picture;
+//! `wait` draws and sends it before it sleeps, and for a program with a wait of its own `interest` does. That is outside of the
+//! turn's region, since what drawing makes for later, such as a canvas for a new size, must outlive the turn:
 //!
 //! ```text
 //! ui.wait(mut u)
@@ -351,9 +352,10 @@ pub fn is_dark(u: Ui) -> bool {
 
 /// Whether the window must be described again, though the program's data may be as before. After `show` it says that rows of
 /// a list are in sight that were not described: a program with its own wait describes once more before it waits, and `wait`
-/// returns at once for that, one time. It says so as well while something that arrived is still to be told.
+/// returns at once for that, one time. It says so as well while something that arrived is still to be told, or that the window
+/// is over.
 pub fn wants_page(u: Ui) -> bool {
-    u.wants || u.holds && waits_inside(u)
+    u.wants || u.holds && waits_inside(u) || u.is_over && !u.is_told
 }
 
 // Whether something has arrived that `next` has not answered yet.
@@ -402,10 +404,10 @@ pub fn focused(u: Ui) -> str {
 
 // ---- waiting
 
-/// Sleep until something has happened. For a program that waits for nothing else. Not for the region of a turn.
+/// Draw and send what was shown last, and sleep until something has happened. For a program that waits for nothing else. Not
+/// for the region of a turn.
 pub fn wait(mut u: Ui) {
-    make_canvas(mut u)
-    horizon.write_ready(mut u.k)
+    send_newest(mut u)
     if u.is_told {
         // Nothing will ever happen here again. A program that goes on all the same is told so again, but not at full speed.
         time.sleep(time.seconds(1))
@@ -437,11 +439,10 @@ pub fn watch(u: Ui, mut w: poll.Waiter) -> int ! {refused} {
     horizon.watch(mut w, u.k, poll.READ) else |_| { return refused }
 }
 
-/// What that wait should ask for now: `poll.READ`, and `poll.WRITE` while something could not be sent. Ask
-/// before every wait, and not in the region of a turn.
+/// Draw and send what was shown last, and say what that wait should ask for now: `poll.READ`, and `poll.WRITE` while something
+/// could not be sent. Ask before every wait, or nothing is seen of what was shown, and not in the region of a turn.
 pub fn interest(mut u: Ui) -> int {
-    make_canvas(mut u)
-    horizon.write_ready(mut u.k)
+    send_newest(mut u)
     poll.READ + (if horizon.wants_write(u.k) then poll.WRITE else 0)
 }
 
@@ -504,17 +505,14 @@ fn heed(mut u: Ui, e: horizon.Event) -> Event {
         u.waits_for_frame = false
         // The server gives a new window the keyboard before this, or not at all.
         if !u.knows_keys { keys(mut u, false) }
-        put(mut u)
     } else if e.kind == horizon.SURFACE_CONFIGURE {
         let m = horizon.as_surface_configure(e) else return plain(NOTHING)
         size(mut u, m)
     } else if e.kind == horizon.BUFFER_RELEASE {
         for i in 0..2 { if u.slots[i].buffer.id == e.object { u.slots[i].held = false } }
-        put(mut u)
     } else if e.kind == horizon.POOL_READY {
         let m = horizon.as_pool_ready(e) else return plain(NOTHING)
         pool_came(mut u, m.memory.path)
-        put(mut u)
     } else if e.kind == horizon.POOL_REFUSED {
         fail(mut u, "the display server has no memory for a picture of this size")
     } else if e.kind == horizon.WINDOW_CLOSE_WANTED {
@@ -679,8 +677,8 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
 
 // ---- pictures
 
-/// Show this. Answers what is wrong with the description, or "": then nothing changed. Nothing is drawn or sent if it looks
-/// like what is there. If rows of a list are in sight that were not described, nothing is shown either, but only once: see
+/// Show this: the next `wait` or `interest` draws and sends it. Answers what is wrong with the description, or "": then nothing
+/// changed. Nothing is drawn or sent if it looks like what is there. If rows of a list are in sight that were not described, nothing is shown either, but only once: see
 /// `wants_page`. It never waits: if the server is not ready, the newest description is drawn when it is.
 pub fn show(mut u: Ui, mut v: page.Page) -> str {
     let held = u.holds
@@ -714,7 +712,6 @@ fn put_up(mut u: Ui, mut v: page.Page) -> str {
     marks.build(mut u.pictures[1 - u.shown], v, places, u.style, touch, u.face, mut u.icons)
     u.is_new = true
     u.wants = false
-    put(mut u)
     ""
 }
 
@@ -771,8 +768,15 @@ fn fits(u: Ui) -> bool {
     pigment.width(u.canvas) == u.asked.wide && pigment.height(u.canvas) == u.asked.high
 }
 
-// Make the canvas that a new size needs, and draw what waited for it. Whether C's memory taken in a region ends with it is
-// not settled, so this is only for between the turns.
+// Between the turns: draw and send what is due. Drawing has a region of its own, for its lists; the canvas must outlive that.
+fn send_newest(mut u: Ui) {
+    make_canvas(mut u)
+    region drawing { put(mut u) }
+    horizon.write_ready(mut u.k)
+}
+
+// Make the canvas that a new size needs. Whether C's memory taken in a region ends with it is not settled, so this is only for
+// between the turns.
 fn make_canvas(mut u: Ui) {
     if u.is_over || !u.is_sized || fits(u) then return
     let b = pigment.bitmap(u.asked.wide, u.asked.high, pigment.BGRX) else |_| {
@@ -782,7 +786,6 @@ fn make_canvas(mut u: Ui) {
     pigment.end_bitmap(take u.canvas)
     u.canvas = b
     u.is_blank = true
-    put(mut u)
 }
 
 // Draw and send the newest description, if it is due. All of it goes in one commit.
