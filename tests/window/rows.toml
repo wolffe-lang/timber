@@ -101,7 +101,9 @@ wait title pressed /in/row/one
 key tab
 key enter
 wait title pressed /in/row/two
-# A space that pressed a button is not typed as well.
+# A space that pressed a button is not typed as well. The server asks after a key whether the program is alive, and once more
+# for keys that came meanwhile. The pause lets that pass, for it would wake a program that sleeps over the letter.
+pause 200
 type z
 wait title typed z
 '''
@@ -270,6 +272,8 @@ wait windows 1
 key tab
 key down
 wait title picked 0 of 1
+# As in window.keys: the server's last question is to be answered before.
+pause 200
 type s
 key down
 key down
