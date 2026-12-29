@@ -1004,3 +1004,11 @@ file = "tools/check-rows"
 edits = [["self.seen.append(kind)", "self.seen.insert(0, kind)"]]
 families = ["window"]
 red = ["window.first.order"]
+
+[[plant]]
+name = "make a new picture for every word of the server about a window"
+file = "ui/ui.lu"
+within = "fn size("
+edits = [["if same && u.sent > 0 && !u.is_owed_size {", "if false {"]]
+families = ["window"]
+red = ["window.keys.nothing"]
