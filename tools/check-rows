@@ -21,7 +21,6 @@ written here.
 import argparse
 import atexit
 import collections
-import ctypes
 import hashlib
 import json
 import os
@@ -277,17 +276,6 @@ def mind_the_end():
     atexit.register(lambda: [finish(p) for p in list(STARTED)])
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, lambda n, _: sys.exit(128 + n))
-
-
-def turns(pid):
-    """How often a process was given a processor, so that a program that does nothing keeps this number."""
-    if sys.platform != "darwin":
-        return switches(pid)
-    # What a Mac calls proc_taskinfo: 96 bytes, and the count is the 32 bits at 80.
-    told = ctypes.create_string_buffer(96)
-    if ctypes.CDLL("/usr/lib/libproc.dylib").proc_pidinfo(pid, 4, ctypes.c_uint64(0), told, 96) != 96:
-        return -1
-    return int.from_bytes(told.raw[80:84], "little")
 
 
 def resident(pid):
@@ -549,34 +537,38 @@ def window(server, wanted, quiet, failures):
         shutil.rmtree(at, ignore_errors=True)
     say("window.runner", wrong)
 
-    def at_rest(at, mark):
-        """What memory a program has at rest, soon after it has said this: resident, blocks, and KiB in them. Nothing if it does not
-        say it, and None in place of the three if it does not rest: what is read while it works is a matter of chance."""
-        if not until(lambda: re.search(mark, (at / "said").read_text(), re.M), seconds=50):
+    # A look at a program's memory takes a while, on a busy Mac seconds. So the program stands still for it as long as it takes, at
+    # a pipe, and the scenario goes on when the program does, and not after some time.
+    def stand(n):
+        """The steps that let a program stand still for the n-th time. The moves wake one that would sleep over the typed letter."""
+        return f"type w\npause 100\npoint 130 45\npause 100\npoint 130 46\nwait title stood {n}\n"
+
+    def look(at, n):
+        """What memory a program has that stands still for the n-th time: resident, blocks, and KiB in them. Nothing if it does not
+        come to that. It has gone on after this."""
+        ends = []
+
+        def is_there():
+            try:
+                ends.append(os.open(at / "home" / "gate", os.O_WRONLY | os.O_NONBLOCK))
+            except OSError:
+                # Nobody reads from it yet.
+                return False
+            return True
+
+        if not until(is_there, seconds=50):
             return []
-        pid = int(re.search(r"pid (\d+)", (at / "said").read_text())[1])
-
-        def rests():
-            before = turns(pid)
-            time.sleep(0.3)
-            return turns(pid) == before
-
-        if not until(rests, seconds=1.2):
-            return [None]
-        # It stays at rest while it is looked at, whatever the scenario does next.
-        os.kill(pid, signal.SIGSTOP)
         try:
+            pid = int(re.search(r"pid (\d+)", (at / "said").read_text())[1])
             return [(resident(pid), *allocated(pid))]
         finally:
-            os.kill(pid, signal.SIGCONT)
+            os.close(ends[0])
+            until(lambda: re.search(f"^stood {n}$", (at / "said").read_text(), re.M))
 
     def judge_memory(name, host, read, wrong=""):
         # A Mac tells what is allocated, and there it is the same number of blocks. Resident memory also counts the empty room
         # between them, which grows for a while on some systems. It is judged as well, for what is not allocated in this way: a
         # picture of this window that is left behind has 115 KiB.
-        if None in read:
-            say(name, f"it does not rest{wrong}, exit {host.returncode}")
-            return
         fine = host.returncode == 0 and len(read) == 2 and 0 < read[1][0]
         if fine and sys.platform == "darwin":
             fine = 0 < read[1][1] == read[0][1] and read[1][2] <= read[0][2] + 1 and read[1][0] <= read[0][0] + 512
@@ -589,14 +581,14 @@ def window(server, wanted, quiet, failures):
         if not quiet:
             print(f"NOTE {name}: {told}{wrong}")
 
-    # Seventy thousand windows leave no more memory in use than thirty thousand. There is a rest after every ten thousand, and
-    # after its first rest the program takes a little more, once.
+    # Seventy thousand windows leave no more memory in use than thirty thousand.
     at = place()
-    steps = "limit 20000\nwait windows 1\n"
+    os.mkfifo(at / "home" / "gate")
+    steps = "limit 60000\nwait windows 1\n"
     for n in range(1, 8):
-        steps += f"type g\nwait title round {n}\npause {1500 if n in (3, 7) else 500}\n"
+        steps += f"type g\nwait title round {n}\npause 100\n" + {3: stand(1), 7: stand(2)}.get(n, "")
     host = play(at, steps)
-    read = at_rest(at, "^grown 3$") + at_rest(at, "^grown 7$")
+    read = look(at, 1) + look(at, 2)
     host.wait(timeout=60)
     finish(host)
     judge_memory("window.steady", host, read)
@@ -604,17 +596,17 @@ def window(server, wanted, quiet, failures):
 
     # Nor does a window that is used, with the wait of ui and with one of the program's own: the pointer goes from one button to
     # the other 1600 times, and each time the program wakes and may send a picture. It says how often it woke after 400 of them
-    # and in the end. The last moves wake a program that would sleep over the typed letter.
+    # and in the end.
     moves = [f"point {(20, 80)[n % 2]} 45\npause 4\n" for n in range(1600)]
-    ask = "type w\npause 100\npoint 130 45\npause 100\npoint 130 46\npause 4000\n"
-    steps = "limit 20000\nwait windows 1\npause 500\n" + "".join(moves[:400]) + ask + "".join(moves[400:]) + ask
+    steps = "limit 60000\nwait windows 1\npause 500\n" + "".join(moves[:400]) + stand(1) + "".join(moves[400:]) + stand(2)
     used = []
     for name, more in (("window.steady.used", []), ("window.steady.own", ["poll"])):
         at = place()
+        os.mkfifo(at / "home" / "gate")
         used.append((name, at, play(at, steps, *more), []))
-    for mark in (r"^woke \d+$", r"^woke \d+$[\s\S]*^woke \d+$"):
+    for n in (1, 2):
         for _, at, _, read in used:
-            read += at_rest(at, mark)
+            read += look(at, n)
     for name, at, host, read in used:
         host.wait(timeout=60)
         finish(host)

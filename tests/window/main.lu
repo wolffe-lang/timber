@@ -13,6 +13,9 @@
 //! q  how often something that it was not told of asked for a picture, and how many went out, since `a`
 //! ```
 //!
+//! After `w` it stands still between two turns if there is a pipe called `gate` where it runs, until whoever writes to that has
+//! looked at it and closes it. Then it says how often it did so, also in its title.
+//!
 //! With `poll` at the end it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
 //! shows a thousand different windows in the turn that sent the first picture, when the other buffer is still free.
 //! With `panes` its window has two empty lists side by side, and `s` makes it sleep, so that what comes meanwhile is one turn.
@@ -222,7 +225,25 @@ fn main() -> int {
     var before: int = 0
     var going = true
     var status: int = 0
+    // Whether it is to stand still before the next turn, and how often it did.
+    var stands = false
+    var stood: int = 0
     while going {
+        if stands {
+            stands = false
+            region gate {
+                var is_there = true
+                let _nothing = fs.read_text("gate") else {
+                    is_there = false
+                    ""
+                }
+                if is_there {
+                    stood += 1
+                    print("stood {stood}")
+                    ui.title(mut u, "stood {stood}")
+                }
+            }
+        }
         // Outside of the turn's region, as ui says.
         if !own { ui.wait(mut u) }
         let interest = if own then ui.interest(mut u) else asked
@@ -325,7 +346,10 @@ fn main() -> int {
                             ui.focus(mut u, "/in/row/two")
                             ui.title(mut u, "{ui.focused(u)} has it")
                         },
-                        "w" => print("woke {u.woken}"),
+                        "w" => {
+                            print("woke {u.woken}")
+                            stands = true
+                        },
                         "x" => wrong(mut u),
                         "a" => {
                             counted = u.sent
