@@ -163,6 +163,21 @@ type m
 wait title different 1
 '''
 
+# The program has memory of its own for a turn, so nothing is drawn in it. After it the newest goes out, and only that.
+[[row]]
+name = "window.turn"
+steps = '''
+wait windows 1
+pause 200
+type a
+pause 200
+type t
+wait title 0 during the turn
+pause 200
+type i
+wait title sent 1
+'''
+
 [[row]]
 name = "window.paced"
 steps = '''

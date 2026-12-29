@@ -338,6 +338,7 @@ window.own.wait
 window.resize
 window.alike
 window.different
+window.turn
 window.paced
 window.burst
 window.newest
