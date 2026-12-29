@@ -736,6 +736,12 @@ def window(server, wanted, quiet, failures):
     say("window.keys.nothing", wrong)
     shutil.rmtree(at, ignore_errors=True)
 
+    # All that time the server did not take it for one that hangs, though it answered without a picture. The server asks after a
+    # press, and waits 3 seconds for the answer. A program that hangs is not asked to close any more, but ended.
+    at, wrong = beside("wait windows 1\npause 200\n" + away.format("") + "point 130 8\nclick\npause 3500\nclose\nwait exit 0\n")
+    say("window.keys.alive", wrong)
+    shutil.rmtree(at, ignore_errors=True)
+
     # A new window is drawn before it can know whether it has the keyboard. It is drawn as if it had, and corrected with the first
     # `frame` if it was not told so by then. That rests on the order of the two, so the order is a row as well.
     for name, kind, look in (("window.first.enter", "frame", "fill"), ("window.first.none", "enter", "idle"),

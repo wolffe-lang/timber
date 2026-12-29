@@ -374,6 +374,7 @@ window.no.server
 window.other.build
 window.keys.gone
 window.keys.nothing
+window.keys.alive
 window.first.enter
 window.first.none
 window.first.order

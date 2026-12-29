@@ -1081,3 +1081,10 @@ file = "tools/check-rows"
 edits = [["        cut = CUT if y >= high - CUT else 0\n", "        cut = CUT if y >= high - CUT else 0\n        if cut and y < high - 1:\n            continue\n"]]
 families = ["runner"]
 red = ["runner.pictures"]
+
+[[plant]]
+name = "do not tell the server that the program is alive"
+file = "horizon/app.lu"
+edits = [["            write_link_pong(mut c.out, 1, token)\n", ""]]
+families = ["window"]
+red = ["window.keys.alive"]
