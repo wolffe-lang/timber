@@ -10,6 +10,7 @@
 //! o  give the keyboard to the second button, and say what has it
 //! w  how often it woke            m  show a thousand different windows in one turn
 //! x  describe a wrong window      g  show ten thousand different windows
+//! b  make twenty pictures in the memory of one turn
 //! q  how often something that it was not told of asked for a picture, and how many went out, since `a`
 //! ```
 //!
@@ -366,6 +367,14 @@ fn main() -> int {
                         "m" => {
                             many(mut u, "different", n, 1000, false)
                             n += 1000
+                        },
+                        // Not with `many`, which gives the memory back after each of them.
+                        "b" => {
+                            for i in 1..=20 {
+                                var v = describe(n + i)
+                                assert(ui.show(mut u, mut v) == "")
+                            }
+                            ui.title(mut u, "big")
                         },
                         "g" => {
                             many(mut u, "grown", n, 10000, false)

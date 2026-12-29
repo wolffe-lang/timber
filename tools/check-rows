@@ -581,10 +581,15 @@ def window(server, wanted, quiet, failures):
         if not quiet:
             print(f"NOTE {name}: {told}{wrong}")
 
+    # What a turn took is kept for the next one, so a program holds as much as its largest turn needed. How large that is depends on
+    # what comes together in one, and a slow program had its largest between the two looks now and then. So it does a far larger one
+    # before the first look.
+    large = "type b\nwait title big\n"
+
     # Seventy thousand windows leave no more memory in use than thirty thousand.
     at = place()
     os.mkfifo(at / "home" / "gate")
-    steps = "limit 60000\nwait windows 1\n"
+    steps = "limit 60000\nwait windows 1\n" + large
     for n in range(1, 8):
         steps += f"type g\nwait title round {n}\npause 100\n" + {3: stand(1), 7: stand(2)}.get(n, "")
     host = play(at, steps)
@@ -598,7 +603,7 @@ def window(server, wanted, quiet, failures):
     # the other 1600 times, and each time the program wakes and may send a picture. It says how often it woke after 400 of them
     # and in the end.
     moves = [f"point {(20, 80)[n % 2]} 45\npause 4\n" for n in range(1600)]
-    steps = "limit 60000\nwait windows 1\npause 500\n" + "".join(moves[:400]) + stand(1) + "".join(moves[400:]) + stand(2)
+    steps = "limit 60000\nwait windows 1\npause 500\n" + large + "".join(moves[:400]) + stand(1) + "".join(moves[400:]) + stand(2)
     used = []
     for name, more in (("window.steady.used", []), ("window.steady.own", ["poll"])):
         at = place()
