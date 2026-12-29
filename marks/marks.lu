@@ -54,6 +54,8 @@ struct Owner {
 pub struct Picture {
     pub marks: List[Mark],
     pub bytes: List[byte],
+    /// Something in it looks different when the window does not have the keyboard.
+    pub minds_keys: bool,
     owners: List[Owner],
     // Where the headings that are being filled in may be seen: a line or a ring lies outside of its heading.
     whole: pigment.Rect,
@@ -101,6 +103,7 @@ pub fn picture() -> Picture {
     Picture {
         marks: List[Mark](),
         bytes: List[byte](),
+        minds_keys: false,
         owners: List[Owner](),
         whole: pigment.rect(0, 0, 0, 0),
     }

@@ -10,6 +10,7 @@
 //! o  give the keyboard to the second button, and say what has it
 //! w  how often it woke            m  show a thousand different windows in one turn
 //! x  describe a wrong window      g  show ten thousand different windows
+//! q  how often something that it was not told of asked for a picture, and how many went out, since `a`
 //! ```
 //!
 //! With `poll` at the end it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
@@ -23,6 +24,7 @@
 //! changes nothing it does not describe its window at all. The key `n` says how often it did since `s`, "few" up to four, and
 //! which row is the current one.
 //! With `table` its list has headings, and it says which was pressed and how wide a column is to be.
+//! With `sparing` as the last word it describes its window only when it was told something, or when it is asked to.
 //! With `field` it has one field, and says what is in it after Enter and after Escape. With `field doze` it sleeps after the
 //! first change, so that what is typed meanwhile comes all at once.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
@@ -177,6 +179,7 @@ fn main() -> int {
     print("pid {os_pid()}")
     let words = env_args()
     let own = words.len > 0 && words[words.len - 1] == "poll"
+    let sparing = words.len > 0 && words[words.len - 1] == "sparing"
     let lazy = words.len > 0 && words[0] == "lazy"
     let listed = lazy || words.len > 0 && words[0] == "list"
     var dozes = words.len > 1 && words[1] == "doze"
@@ -207,6 +210,7 @@ fn main() -> int {
     var n: int = 0
     var grown: int = 0
     var counted: int = 0
+    var asked_for: int = 0
     // Until when the window changes with every turn, and how many pictures had gone out before.
     var until: int = 0
     var before: int = 0
@@ -227,6 +231,8 @@ fn main() -> int {
                 time.sleep(time.seconds(30))
                 return 3
             }
+            // The last `show` asked for this turn itself, as something was kept back: a letter that was typed, say.
+            let owed = ui.wants_page(u)
             let began = side_of(u)
             var told = ""
             var idle_keys = false
@@ -315,7 +321,11 @@ fn main() -> int {
                         },
                         "w" => print("woke {u.woken}"),
                         "x" => wrong(mut u),
-                        "a" => { counted = u.sent },
+                        "a" => {
+                            counted = u.sent
+                            asked_for = 0
+                        },
+                        "q" => ui.title(mut u, "asked {asked_for}, sent {u.sent - counted}"),
                         "e" => many(mut u, "alike", n, 1000, true),
                         "f" => ui.title(mut u, if first > 0 then "first some" else "first none"),
                         "i" => ui.title(mut u, "sent {u.sent - counted}"),
@@ -337,6 +347,7 @@ fn main() -> int {
                     }
                 }
             }
+            if !came && !owed && ui.wants_page(u) { asked_for += 1 }
             if told != "" { ui.title(mut u, "{began}, {told}{side_of(u)}") }
             if first < 0 && u.sent > 0 { first = rows }
             if until > 0 {
@@ -354,6 +365,7 @@ fn main() -> int {
             }
             // Only keys that change nothing came, or nothing at all: a program may think that it has nothing to say.
             if quiet && u.sent > 0 && (idle_keys || !came) { continue }
+            if sparing && !came && !ui.wants_page(u) { continue }
             if going {
                 let sight = ui.visible(u, "/files", 1000)
                 rows = sight.end - sight.first

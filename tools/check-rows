@@ -367,6 +367,13 @@ def lies(screen, golden, beside):
     return f"{min(near, default=sum(b - a for _, a, b, _ in keep))} pixels differ at the best place"
 
 
+def selection(screen):
+    """How a selected row looks on a dark screen: as one that keys are for, as one that they are not for, both, or neither."""
+    colours = {colour for row in pixels(screen)[2] for colour in row}
+    found = [name for name, colour in (("fill", "2476d8"), ("idle", "45475a")) if colour in colours]
+    return " and ".join(found) or "neither"
+
+
 def relay(at, to, was, other):
     """Listens at one path for one program, and passes all on to the server at another and back. Every `was` that the program says
     becomes `other`. Answers a list that says how often that was."""
@@ -623,6 +630,39 @@ def window(server, wanted, quiet, failures):
     fine = code == 1 and said == "no window: other_build\n" and len(changed) == 1
     say("window.other.build", "" if fine else f"exit {code} {said}, changed {len(changed)} times")
     finish(host)
+    shutil.rmtree(at, ignore_errors=True)
+
+    # Another window takes the keyboard and gives it back. A selection shows that, also one that came by a click, when there is no
+    # ring; and a window in which nothing looks different is not even asked for a picture. The first program describes its window
+    # only when it is asked to, and the pointer is beside it, for the pointer asks for a picture too when the other window covers it.
+    def beside(steps, *more):
+        """Plays the steps. At `say now` in them a second program opens its window; it has to be gone when they end."""
+        at = place()
+        host = play(at, steps, *more)
+        until(lambda: re.search("^now$", (at / "said").read_text(), re.M) or host.poll() is not None, seconds=30)
+        other = start([program], cwd=at / "home", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                      env={**variables(at), "HORIZON_SOCKET": str(at / "server" / "display-1")})
+        try:
+            code = host.wait(timeout=60)
+            wrong = "" if code == 0 else f"exit {code} {(at / 'said').read_text()}"
+        except subprocess.TimeoutExpired:
+            wrong = "no end after 60 s"
+        finish(host)
+        finish(other)
+        return at, wrong
+
+    away = "say now\nwait windows 2\npause 300\n{}close 2\nwait windows 1\npause 300\n"
+    at, wrong = beside("wait windows 1\npoint 50 50\nclick\nwait title picked 1 of 1\nscreen 1279 799\npause 100\nsave with\n"
+                       + away.format("save without\n") + "save again\n", "names", "sparing")
+    seen = [] if wrong else [selection((at / "home" / name).read_text()) for name in ("with", "without", "again")]
+    say("window.keys.gone", wrong or ("" if seen == ["fill", "idle", "fill"] else seen))
+    shutil.rmtree(at, ignore_errors=True)
+
+    # The pointer moves where there is no control, which wakes a program that would sleep over a typed letter.
+    nudge = "".join(f"pause 100\npoint {x} 8\n" for x in (130, 131, 132)) + "pause 100\n"
+    at, wrong = beside("wait windows 1\npause 200\ntype a\n" + nudge + away.format("") + "type q\n" + nudge
+                       + "wait title asked 0, sent 0\n")
+    say("window.keys.nothing", wrong)
     shutil.rmtree(at, ignore_errors=True)
     for name in sorted(set(named) ^ set(wanted)):
         failures.append(f"native window: {name} is not both a row and run")

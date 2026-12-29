@@ -78,6 +78,82 @@ fn after(name: str, was: Now, now: Now, f: letters.Face, want: str) {
     check(name, got == want, got)
 }
 
+// One thing in a window that may look different when the window loses the keyboard: 1 a selected row with a dot, 2 the current
+// row without a selection, 3 a list without rows, 4 a selected thing in a grid, 5 the current one there, 6 a caret, 7 a
+// selection in a field, 8 a button, 9 headings.
+fn keyed(what: int) -> page.Page {
+    var v = page.page(theme.STRIP)
+    let all = page.box(page.FILL, page.FILL)
+    if what == 1 || what == 2 {
+        page.list(mut v, "l", "List", 2, 0, 28, all)
+        for i in 0..2 {
+            page.item(mut v, i, what == 1 && i == 0, 0)
+            page.dot(mut v, "dot", 1, 10, -1)
+            page.text(mut v, "name", "row {i}", page.look(theme.TEXT))
+            page.end(mut v)
+        }
+        page.end(mut v)
+    } else if what == 3 {
+        page.list(mut v, "l", "List", 0, -1, 28, all)
+        page.end(mut v)
+    } else if what == 4 || what == 5 {
+        page.grid(mut v, "l", "Grid", 1, 0, 60, 60, all)
+        page.tile(mut v, 0, what == 4)
+        page.name(mut v, "name", "one", page.look(theme.TEXT))
+        page.end(mut v)
+        page.end(mut v)
+    } else if what == 6 || what == 7 {
+        page.field(mut v, "l", "Field", "name", 4, if what == 6 then 4 else 0, "", 60)
+    } else if what == 8 {
+        page.button(mut v, "l", "One", true, true)
+    } else {
+        let t = page.Table {
+            columns: [page.column_of("name", "Name", page.FILL)],
+            pad: 12,
+            gap: 16,
+        }
+        page.heads(mut v, "l", "Columns", t)
+        page.list(mut v, "rows", "Rows", 0, -1, 28, all)
+        page.end(mut v)
+    }
+    v
+}
+
+// Whether every picture knows if it would be another one without the keyboard. Answers the first that does not.
+fn knows(f: letters.Face, mut k: icons.Icons) -> str {
+    let s = marks.Style { theme: theme.usual(), dark: true, scale: lay.Scale { num: 1, den: 1 } }
+    var differing: int = 0
+    for what in 1..10 {
+        for path in ["/l", "/other"] {
+            for ringed in [false, true] {
+                var v = keyed(what)
+                let wrong = page.finish(mut v)
+                if wrong != "" then return "{what}: {wrong}"
+                let places = lay.arrange(v, 200, 100, s.scale, s.theme, f)
+                var touch = marks.untouched()
+                touch.focused = path
+                touch.ringed = ringed
+                var with = marks.picture()
+                marks.build(mut with, v, places, s, touch, f, mut k)
+                touch.awake = false
+                var without = marks.picture()
+                marks.build(mut without, v, places, s, touch, f, mut k)
+                let differs = marks.changes(with, without).len > 0
+                if differs { differing += 1 }
+                if with.minds_keys != differs || without.minds_keys != differs {
+                    return "{what} {path} {ringed}: differs {differs}, knows {with.minds_keys} {without.minds_keys}"
+                }
+            }
+        }
+    }
+    // With and without a ring: 1, 4, 6 and 7. The others only with one.
+    if differing == 13 {
+        ""
+    } else {
+        "{differing} differ"
+    }
+}
+
 fn main() -> int {
     let f = letters.face(1, 1) else return 1
     var p = marks.picture()
@@ -189,6 +265,8 @@ fn main() -> int {
         lines[3] == "/in/name text 10,38 24x16 \"one\"" &&
         lines[4] == "/in/icon icon 10,54 16x16 <folder>"
     check("marks.listed", wanted, lines[2])
+    let unknown = knows(f, mut k)
+    check("marks.keys", unknown == "", unknown)
     letters.end(take f)
     print("DONE marks")
     0

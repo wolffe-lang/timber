@@ -115,6 +115,7 @@ marks.hover.nothing
 marks.order
 marks.join
 marks.listed
+marks.keys
 changes.picture
 changes.outside
 changes.buffers
@@ -371,6 +372,8 @@ window.server.gone.lazy
 window.server.gone.deaf
 window.no.server
 window.other.build
+window.keys.gone
+window.keys.nothing
 runner.failed
 runner.late
 runner.hung
