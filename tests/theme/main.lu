@@ -180,5 +180,40 @@ fn main() {
     check("theme.settled.same", same, "something changed")
     let odd = settled(whole, "/home/x\ny") + settled(whole, "/home/\rx") + settled(whole, "home")
     check("theme.settled.refused", odd == "refusedrefusedrefused", odd)
+
+    let files = [
+        theme.font_file(t.interface, theme.REGULAR, theme.FONTS),
+        theme.font_file(t.interface, theme.STRONG, theme.FONTS),
+        theme.font_file(t.mono, theme.REGULAR, theme.FONTS),
+        theme.font_file(t.mono, theme.STRONG, "here"),
+    ]
+    let of_the_theme = files[0] == "/usr/share/fonts/inter/Inter-Regular.ttf" &&
+        files[1] == "/usr/share/fonts/inter/Inter-SemiBold.ttf" &&
+        files[2] == "/usr/share/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf" &&
+        files[3] == "here/jetbrains-mono/JetBrainsMono-Bold.ttf"
+    var listed = ""
+    for f in files { listed = listed + f + ";" }
+    check("theme.fonts", of_the_theme, listed)
+    var others = ""
+    // Neither a part of a name, nor another way to write it, nor one that would lead elsewhere.
+    for family in ["", "inter", "Inter ", "Inter/../x", "Noto Sans"] {
+        others = others + theme.font_file(family, theme.REGULAR, theme.FONTS)
+    }
+    check("theme.fonts.unknown", others == "", others)
+    var sizes = ""
+    for (points, num, den) in [
+        (13, 1, 1),
+        (11, 1, 1),
+        (13, 2, 1),
+        (13, 3, 2),
+        (13, 4, 3),
+        (11, 5, 4),
+        (1, 1, 128),
+        (1, 1, 129),
+    ] {
+        sizes = sizes + "{theme.letter_size(points, num, den)} "
+    }
+    // 832 and 704 are whole pixels; 832 * 4 / 3 is 1109 and a third; 64 / 128 is a half, and 64 / 129 less than that.
+    check("theme.letter.size", sizes == "832 704 1664 1248 1109 880 1 0 ", sizes)
     print("DONE theme")
 }

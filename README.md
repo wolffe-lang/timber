@@ -42,7 +42,7 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 
 | Path | What |
 |---|---|
-| `theme/` | the theme file, its parser, and the names of colours and measures |
+| `theme/` | the theme file, its parser, the names of colours and measures, and which file has the letters of a font |
 | `icons/` | from an icon's name to its file. `icons/set/` holds the pictures, and `names.txt` there says which there are |
 | `page/` | what a program says about its window |
 | `letters/` | widths, cutting, lines and the letters: for now the 8x16 font of [pigment](https://github.com/wolffe-lang/pigment) |

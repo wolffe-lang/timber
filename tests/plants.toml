@@ -288,6 +288,27 @@ families = ["theme"]
 red = ["theme.settled"]
 
 [[plant]]
+name = "take the heavy letters for the usual ones"
+file = "theme/fonts.lu"
+edits = [["weight == STRONG", "weight == REGULAR"]]
+families = ["theme"]
+red = ["theme.fonts"]
+
+[[plant]]
+name = "name a file for a font that nobody knows"
+file = "theme/fonts.lu"
+edits = [["    if file == \"\" then \"\" else \"{directory}/{file}\"\n", "    \"{directory}/{file}\"\n"]]
+families = ["theme"]
+red = ["theme.fonts.unknown"]
+
+[[plant]]
+name = "make the size of letters from whole pixels"
+file = "theme/fonts.lu"
+edits = [["(2 * points * 64 * num + den) / (2 * den)", "(2 * points * num + den) / (2 * den) * 64"]]
+families = ["theme"]
+red = ["theme.letter.size"]
+
+[[plant]]
 name = "put a directory with a line break into a theme"
 file = "theme/theme.lu"
 within = "pub fn settled("

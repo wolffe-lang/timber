@@ -33,6 +33,9 @@ theme.load.large
 theme.settled
 theme.settled.same
 theme.settled.refused
+theme.fonts
+theme.fonts.unknown
+theme.letter.size
 icons.set.files
 icons.set.find
 icons.numbers
