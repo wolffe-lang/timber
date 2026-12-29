@@ -1012,3 +1012,58 @@ within = "fn size("
 edits = [["if same && u.sent > 0 && !u.is_owed_size {", "if false {"]]
 families = ["window"]
 red = ["window.keys.nothing"]
+
+[[plant]]
+name = "answer the first word of the server about a window without a picture"
+file = "ui/ui.lu"
+within = "fn size("
+edits = [["if same && u.sent > 0 && !u.is_owed_size {", "if u.sent == 0 || same && !u.is_owed_size {"]]
+families = ["window"]
+red = [
+    "window.first",
+    "window.picture",
+    "window.hover",
+    "window.ring",
+    "window.light",
+    "window.press",
+    "window.press.taken.back",
+    "window.keys",
+    "window.own.wait",
+    "window.resize",
+    "window.alike",
+    "window.different",
+    "window.paced",
+    "window.burst",
+    "window.newest",
+    "window.wrong",
+    "window.close",
+    "window.list",
+    "window.list.twice",
+    "window.list.first",
+    "window.list.turn",
+    "window.focus",
+    "window.focus.keys",
+    "window.focus.press",
+    "window.hold.delete",
+    "window.hold.delete.poll",
+    "window.hold.sort",
+    "window.hold.quiet",
+    "window.hold.down",
+    "window.heads",
+    "window.field",
+    "window.field.turn",
+    "window.frame",
+    "window.idle",
+    "window.list.idle",
+    "window.steady",
+    "window.steady.used",
+    "window.steady.own",
+    "window.server.gone",
+    "window.server.gone.list",
+    "window.server.gone.lazy",
+    "window.keys.gone",
+    "window.keys.nothing",
+    "window.first.enter",
+    "window.first.none",
+    "window.first.order",
+]
