@@ -1,7 +1,8 @@
 # Rows for a whole window, played by the display server without a screen. `steps` is the user's hands, in the form the server
 # documents. After `save NAME` the window on the screen must be the picture tests/scenes/goldens/NAME-dark-1.px, or the one of
 # `light` where NAME ends in it; it lies on the screen wherever the server put it. `beside` is a rectangle of the window that
-# is not compared, since the pointer's arrow is on it.
+# is not compared, since the pointer's arrow is on it. What is saved as `signal` is not compared at all: the program waits for
+# that file.
 
 [[row]]
 name = "window.first"
@@ -119,6 +120,19 @@ wait title pressed /in/row/one
 close
 wait exit 0
 wait windows 0
+'''
+
+# Drawing is what `interest` does, so a program that waits by itself and forgets to call it shows nothing. The screen that is
+# saved is the file that this one waits for.
+[[row]]
+name = "window.own.forgets"
+run = ["forgets", "poll"]
+signal = "now"
+steps = '''
+pause 1500
+wait windows 0
+save now
+wait windows 1
 '''
 
 [[row]]

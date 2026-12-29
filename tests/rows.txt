@@ -335,6 +335,7 @@ window.press
 window.press.taken.back
 window.keys
 window.own.wait
+window.own.forgets
 window.resize
 window.alike
 window.different

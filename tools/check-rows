@@ -495,7 +495,7 @@ def window(server, wanted, quiet, failures):
             wrong = "no end after 60 s"
         finish(host)
         for step in row["steps"].splitlines():
-            if step.startswith("save ") and not wrong:
+            if step.startswith("save ") and step[5:] != row.get("signal") and not wrong:
                 name = step[5:]
                 golden = ROOT / "tests/scenes/goldens" / (name + ("-1.px" if name.endswith("-light") else "-dark-1.px"))
                 off = lies((at / "home" / name).read_text(), golden.read_text(), row.get("beside", [0, 0, 0, 0]))

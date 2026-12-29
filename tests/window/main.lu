@@ -18,8 +18,9 @@
 //! After `w` it stands still between two turns if there is a pipe called `gate` where it runs, until whoever writes to that has
 //! looked at it and closes it. Then it says how often it did so, also in its title.
 //!
-//! With `poll` at the end it waits with a waiter of its own, as a program with more to wait for does. With `burst` it
-//! shows a thousand different windows when the first picture has just gone out and the other buffer is still free.
+//! With `poll` at the end it waits with a waiter of its own, as a program with more to wait for does. With `forgets poll` it
+//! does not call `interest` before it waits, until there is a file called `now` where it runs. With `burst` it shows a thousand
+//! different windows when the first picture has just gone out and the other buffer is still free.
 //! With `panes` its window has two empty lists side by side, and `s` makes it sleep, so that what comes meanwhile is one turn.
 //! At the end of a turn it says in its title which list had the keyboard when the turn began, at each key and each
 //! selection that it was told, and in the end.
@@ -224,6 +225,7 @@ fn main() -> int {
     var burst = words.len > 0 && words[0] == "burst"
     var w = poll.open() else return 1
     let key = if own then (ui.watch(u, mut w) else return 1) else -1
+    let forgets = words.len > 0 && words[0] == "forgets"
     var asked = poll.READ
     var n: int = 0
     var grown: int = 0
@@ -257,7 +259,8 @@ fn main() -> int {
         }
         // Outside of the turn's region, as ui says.
         if !own { ui.wait(mut u) }
-        let interest = if own then ui.interest(mut u) else asked
+        let forgot = forgets && !fs.exists("now")
+        let interest = if own && !forgot then ui.interest(mut u) else asked
         // The first picture has gone out, and nothing was heard of the server since: the other buffer is free.
         if burst && u.sent == 1 {
             burst = false
@@ -267,7 +270,11 @@ fn main() -> int {
             if own {
                 if interest != asked { poll.modify(mut w, key, interest) else |_| {} }
                 asked = interest
-                let came = poll.wait(mut w, 0, if ui.wants_page(u) then 0 else -1) else return 1
+                let came = poll.wait(
+                    mut w,
+                    0,
+                    if ui.wants_page(u) then 0 else if forgot then 20 else -1,
+                ) else return 1
                 if came.ready.len > 0 { ui.ready(mut u) }
             }
             if stuck && u.sent > 0 {

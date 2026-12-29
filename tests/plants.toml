@@ -1094,6 +1094,6 @@ red = ["window.keys.alive"]
 name = "draw during a program's turn"
 file = "ui/ui.lu"
 within = "fn put_up("
-edits = [["    u.wants = false\n    \"\"", "    u.wants = false\n    put(mut u)\n    \"\""]]
+edits = [["    u.wants = false\n    \"\"", "    u.wants = false\n    send_newest(mut u)\n    \"\""]]
 families = ["window"]
-red = ["window.turn"]
+red = ["window.turn", "window.own.forgets"]
