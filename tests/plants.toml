@@ -1063,6 +1063,7 @@ red = [
     "window.server.gone.lazy",
     "window.keys.gone",
     "window.keys.nothing",
+    "window.keys.alive",
     "window.first.enter",
     "window.first.none",
     "window.first.order",
