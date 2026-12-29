@@ -539,9 +539,12 @@ def window(server, wanted, quiet, failures):
 
     # A look at a program's memory takes a while, on a busy Mac seconds. So the program stands still for it as long as it takes, at
     # a pipe, and the scenario goes on when the program does, and not after some time.
+    # The moves after a typed letter wake a program that would sleep over it: that is for other rows to find.
+    nudge = "pause 100\npoint 130 45\npause 100\npoint 130 46\n"
+
     def stand(n):
-        """The steps that let a program stand still for the n-th time. The moves wake one that would sleep over the typed letter."""
-        return f"type w\npause 100\npoint 130 45\npause 100\npoint 130 46\nwait title stood {n}\n"
+        """The steps that let a program stand still for the n-th time."""
+        return f"type w\n{nudge}wait title stood {n}\n"
 
     def look(at, n):
         """What memory a program has that stands still for the n-th time: resident, blocks, and KiB in them. Nothing if it does not
@@ -584,7 +587,7 @@ def window(server, wanted, quiet, failures):
     # What a turn took is kept for the next one, so a program holds as much as its largest turn needed. How large that is depends on
     # what comes together in one, and a slow program had its largest between the two looks now and then. So it does a far larger one
     # before the first look.
-    large = "type b\nwait title big\n"
+    large = f"type b\n{nudge}wait title big\n"
 
     # Seventy thousand windows leave no more memory in use than thirty thousand.
     at = place()
