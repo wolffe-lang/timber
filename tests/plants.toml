@@ -1067,3 +1067,17 @@ red = [
     "window.first.none",
     "window.first.order",
 ]
+
+[[plant]]
+name = "compare the corners that the server cuts as well"
+file = "tools/check-rows"
+edits = [["        cut = CUT if y >= high - CUT else 0\n", "        cut = 0\n"]]
+families = ["runner"]
+red = ["runner.pictures"]
+
+[[plant]]
+name = "leave out the lowest rows of a window with its corners"
+file = "tools/check-rows"
+edits = [["        cut = CUT if y >= high - CUT else 0\n", "        cut = CUT if y >= high - CUT else 0\n        if cut and y < high - 1:\n            continue\n"]]
+families = ["runner"]
+red = ["runner.pictures"]

@@ -155,6 +155,32 @@ def parts():
     return ""
 
 
+def pictures():
+    """What is wrong with the comparison of a window on the screen with a stored picture: it must pass over the corners that the
+    server cuts, and over nothing else."""
+    maker = importlib.machinery.SourceFileLoader("check_rows", str(ROOT / "tools/check-rows"))
+    runner = importlib.util.module_from_spec(importlib.util.spec_from_loader(maker.name, maker))
+    maker.exec_module(runner)
+    golden = (ROOT / "tests/scenes/goldens/window-dark-1.px").read_text()
+    wide, high, want = runner.pixels(golden)
+    cut = runner.CUT
+
+    def screen(*changed):
+        rows = [["000000"] * (wide + 9) for _ in range(high + 7)]
+        for y in range(high):
+            for x in range(wide):
+                is_corner = y >= high - cut and not cut <= x < wide - cut
+                rows[y + 4][x + 5] = "123456" if is_corner or (x, y) in changed else want[y][x]
+        return "\n".join([f"px {wide + 9} {high + 7}", *(" ".join(row) for row in rows)])
+
+    if runner.lies(screen(), golden, [0, 0, 0, 0]):
+        return "cut corners count"
+    seen = [(0, 0), (wide - 1, 0), (0, high - cut - 1), (wide - 1, high - cut - 1), (cut, high - 1), (wide - cut - 1, high - 1),
+            (cut, high - cut), (wide // 2, high // 2)]
+    missed = [at for at in seen if not runner.lies(screen(at), golden, [0, 0, 0, 0])]
+    return f"another colour is not seen at {missed}" if missed else ""
+
+
 def main():
     for name, (how, code, is_told) in CASES.items():
         with tempfile.TemporaryDirectory() as d:
@@ -172,6 +198,7 @@ def main():
         say("runner.plants.ended", "" if (Path(d) / "told").exists() else "the runner of rows was not told")
     say("runner.pins", pins())
     say("runner.parts", parts())
+    say("runner.pictures", pictures())
     print("DONE runner")
     return 0
 

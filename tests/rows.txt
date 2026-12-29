@@ -385,6 +385,7 @@ runner.ended
 runner.plants.ended
 runner.pins
 runner.parts
+runner.pictures
 contrast.dark.text
 contrast.dark.quiet
 contrast.dark.on_fill
