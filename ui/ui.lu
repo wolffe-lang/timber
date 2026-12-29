@@ -195,6 +195,8 @@ pub struct Ui {
     is_new: bool,
     // The server was asked to say when to draw again, and has not said it.
     waits_for_frame: bool,
+    // The server has said whether the window has the keyboard. Until then it is drawn as if it had: a new window mostly has.
+    knows_keys: bool,
     // The program must describe the window again before anything can be drawn.
     wants: bool,
     // The last description lacked rows that are in sight, and nothing was shown of it.
@@ -265,6 +267,7 @@ pub fn open(wish: Wish) -> Ui ! OpenErrors {
         shown: 0,
         is_new: false,
         waits_for_frame: false,
+        knows_keys: false,
         wants: false,
         lacks: false,
         hurries: false,
@@ -499,6 +502,8 @@ pub fn next(mut u: Ui) -> Event {
 fn heed(mut u: Ui, e: horizon.Event) -> Event {
     if e.kind == horizon.SURFACE_FRAME {
         u.waits_for_frame = false
+        // The server gives a new window the keyboard before this, or not at all.
+        if !u.knows_keys { keys(mut u, false) }
         put(mut u)
     } else if e.kind == horizon.SURFACE_CONFIGURE {
         let m = horizon.as_surface_configure(e) else return plain(NOTHING)
@@ -530,6 +535,7 @@ fn heed(mut u: Ui, e: horizon.Event) -> Event {
 // The window has the keyboard now, or has it no longer. Only a picture in which something looks different by that is asked for
 // anew. If it was not drawn yet, it is not drawn at all.
 fn keys(mut u: Ui, here: bool) {
+    u.knows_keys = true
     if !hands.wake(mut u.hands, here) then return
     let newest = if u.is_new then 1 - u.shown else u.shown
     if !u.pictures[newest].minds_keys then return
