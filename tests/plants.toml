@@ -843,7 +843,7 @@ red = ["field.nearest"]
 name = "show the selection of a field as if it had the keyboard"
 file = "marks/marks.lu"
 within = "fn of_field("
-edits = [["let live = touch.awake && touch.focused == path", "let live = true"]]
+edits = [["let live = has_keys(mut p, touch, path)", "let live = true"]]
 families = ["scenes"]
 red = ["scenes.field-dark-1", "scenes.field-dark-2", "scenes.field-light-1", "scenes.field-light-2"]
 
@@ -963,6 +963,6 @@ red = ["scenes.frame-dark-1", "scenes.frame-dark-2", "scenes.frame-light-1", "sc
 name = "leave the dot of a label bare on a selected row"
 file = "marks/marks.lu"
 within = "pub fn build("
-edits = [["v.nodes[i].ink < 0 && on_fill", "v.nodes[i].ink < 0 && false"]]
+edits = [["let ring = if on_fill then", "let ring = if false then"]]
 families = ["scenes"]
 red = ["scenes.dots-dark-1", "scenes.dots-dark-2", "scenes.dots-light-1", "scenes.dots-light-2"]

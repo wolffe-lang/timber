@@ -66,7 +66,7 @@ pub struct Touch {
     pub hovered: str,
     pub pressed: str,
     pub focused: str,
-    /// The keyboard is seen to be there: it came by a key.
+    /// The control that has the keyboard shows it, while the window has the keyboard: it came by a key.
     pub ringed: bool,
     /// The window has the keyboard.
     pub awake: bool,
@@ -216,6 +216,14 @@ fn of_icon(mut p: Picture, n: page.Node, o: lay.Place, s: Style, mut k: icons.Ic
     add(mut p, take m)
 }
 
+// Whether this control is the one that keys go to. Ask only where the answer changes the look: a picture that was asked is made
+// anew when the window gets the keyboard or loses it, and one that was not is left alone.
+fn has_keys(mut p: Picture, touch: Touch, path: str) -> bool {
+    if touch.focused != path then return false
+    p.minds_keys = true
+    touch.awake
+}
+
 fn of_button(
     mut p: Picture,
     n: page.Node,
@@ -238,7 +246,7 @@ fn of_button(
     let x = o.at.x + spare(o.at.w, letters.width(f, text, size), page.CENTRE)
     let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
     write(mut p, f, text, size, x, y, o.clip, colour(s, ink))
-    if touch.ringed && n.enabled && touch.focused == path {
+    if touch.ringed && n.enabled && has_keys(mut p, touch, path) {
         ring_around(mut p, o.at, around, radius, s)
     }
 }
@@ -272,7 +280,7 @@ fn of_field(
     let y = o.at.y + spare(o.at.h, high, page.CENTRE)
     let clip = pigment.meet(pigment.rect(o.at.x + pad, o.at.y, o.at.w - 2 * pad, o.at.h), o.clip)
     let x = o.at.x + pad - o.shift
-    let live = touch.awake && touch.focused == path
+    let live = has_keys(mut p, touch, path)
     if n.value == "" {
         write(
             mut p,
@@ -336,17 +344,17 @@ fn row_of(v: page.Page, i: int) -> int {
     at
 }
 
-// Whether a list shows its selection as the one that keys are for.
-fn is_live(v: page.Page, list: int, touch: Touch) -> bool {
-    touch.awake && touch.focused == v.paths[list]
+// Whether a list shows its selection as the one that keys are for. As with `has_keys`, only where it changes the look.
+fn is_live(mut p: Picture, v: page.Page, list: int, touch: Touch) -> bool {
+    has_keys(mut p, touch, v.paths[list])
 }
 
 // The role of a text or icon: on a selected row it is what can be read there.
-fn ink_on(v: page.Page, i: int, touch: Touch) -> int {
+fn ink_on(mut p: Picture, v: page.Page, i: int, touch: Touch) -> int {
     let ink = v.nodes[i].ink
     let row = row_of(v, i)
     if row < 0 || !v.nodes[row].chosen then return ink
-    if is_live(v, v.nodes[row].up, touch) then return theme.ON_FILL
+    if is_live(mut p, v, v.nodes[row].up, touch) then return theme.ON_FILL
     if ink == theme.QUIET then theme.TEXT else ink
 }
 
@@ -378,9 +386,9 @@ fn beside_bar(v: page.Page, places: List[lay.Place], list: int) -> lay.Place {
 
 fn of_item(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {
     let list = v.nodes[i].up
-    let live = is_live(v, list, touch)
     let at = copy o.at
     if v.nodes[i].chosen {
+        let live = is_live(mut p, v, list, touch)
         let ink = colour(s, if live then theme.FILL else theme.FILL_IDLE)
         let round = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
         shape(mut p, at, o.clip, round, ink)
@@ -394,7 +402,9 @@ fn of_item(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: 
                 take mark(FLAT, pigment.rect(at.x, at.y + at.h - round, at.w, round), o.clip, ink),
             )
         }
-    } else if live && touch.ringed && v.nodes[i].index == v.nodes[list].lead {
+    } else if touch.ringed &&
+        v.nodes[i].index == v.nodes[list].lead &&
+        is_live(mut p, v, list, touch) {
         ring_in(mut p, o, s)
     }
 }
@@ -411,7 +421,9 @@ fn of_tile(mut p: Picture, v: page.Page, i: int, places: List[lay.Place], s: Sty
             let round = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
             shape(mut p, r, places[i].clip, round, colour(s, theme.TILE))
         }
-    } else if is_live(v, list, touch) && touch.ringed && v.nodes[i].index == v.nodes[list].lead {
+    } else if touch.ringed &&
+        v.nodes[i].index == v.nodes[list].lead &&
+        is_live(mut p, v, list, touch) {
         ring_in(mut p, places[i], s)
     }
 }
@@ -437,7 +449,7 @@ fn of_name(
             if n > wide { wide = n }
         }
         wide += 2 * lay.px(s.scale, lay.NAME_ROOM)
-        let live = is_live(v, v.nodes[up].up, touch)
+        let live = is_live(mut p, v, v.nodes[up].up, touch)
         let r = pigment.rect(
             o.at.x + spare(o.at.w, wide, page.CENTRE),
             o.at.y,
@@ -447,7 +459,7 @@ fn of_name(
         let round = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
         shape(mut p, r, o.clip, round, colour(s, if live then theme.FILL else theme.FILL_IDLE))
     }
-    let ink = colour(s, ink_on(v, i, touch))
+    let ink = colour(s, ink_on(mut p, v, i, touch))
     var y = o.at.y
     for part in parts {
         let x = o.at.x + spare(o.at.w, letters.width(f, part, size), page.CENTRE)
@@ -537,10 +549,7 @@ fn of_head(
         let r = pigment.rect(o.at.x - gap / 2, o.at.y + (o.at.h - high) / 2, dot, high)
         add(mut p, take mark(FLAT, r, p.whole, colour(s, theme.LINE)))
     }
-    if touch.ringed &&
-        touch.awake &&
-        touch.focused == v.paths[heads] &&
-        touch.head == v.nodes[i].index {
+    if touch.ringed && touch.head == v.nodes[i].index && has_keys(mut p, touch, v.paths[heads]) {
         let side = lay.px(s.scale, ARROW_ROOM)
         let r = pigment.rect(o.at.x - side, o.at.y, o.at.w + 2 * side, o.at.h)
         ring_in(
@@ -572,6 +581,7 @@ pub fn build(
     (mut p.marks).reset()
     (mut p.bytes).reset()
     (mut p.owners).reset()
+    p.minds_keys = false
     for i in 0..v.nodes.len {
         let from = p.bytes.len
         let to = keep(mut p, v.paths[i])
@@ -584,7 +594,7 @@ pub fn build(
             }
             // No row can show that the keyboard is here.
             let empty = kind == page.LIST && (v.nodes[i].count == 0 || v.nodes[i].lead < 0)
-            if empty && touch.ringed && is_live(v, i, touch) {
+            if empty && touch.ringed && is_live(mut p, v, i, touch) {
                 ring_in(mut p, beside_bar(v, places, i), s)
             }
         } else if kind == page.ITEM {
@@ -612,20 +622,21 @@ pub fn build(
             of_bar(mut p, v, i, places[i], s, touch)
         } else if kind == page.TEXT || kind == page.PARAGRAPH {
             var n = copy v.nodes[i]
-            n.ink = ink_on(v, i, touch)
+            n.ink = ink_on(mut p, v, i, touch)
             of_text(mut p, n, places[i], s, f)
         } else if kind == page.ICON {
             var n = copy v.nodes[i]
             // In a grid it stands on a plate and not on the colour of the selection.
-            if v.nodes[v.nodes[i].up].kind != page.TILE { n.ink = ink_on(v, i, touch) }
+            if v.nodes[v.nodes[i].up].kind != page.TILE { n.ink = ink_on(mut p, v, i, touch) }
             of_icon(mut p, n, places[i], s, mut k)
         } else if kind == page.DOT {
             let row = row_of(v, i)
-            let on_fill = row >= 0 &&
+            let on_fill = v.nodes[i].ink < 0 &&
+                row >= 0 &&
                 v.nodes[row].kind == page.ITEM &&
                 v.nodes[row].chosen &&
-                is_live(v, v.nodes[row].up, touch)
-            let ring = if v.nodes[i].ink < 0 && on_fill then theme.ON_FILL else v.nodes[i].ink
+                is_live(mut p, v, v.nodes[row].up, touch)
+            let ring = if on_fill then theme.ON_FILL else v.nodes[i].ink
             var r = copy places[i].at
             if ring >= 0 {
                 shape(mut p, r, places[i].clip, r.w / 2, colour(s, ring))

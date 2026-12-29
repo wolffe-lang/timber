@@ -527,6 +527,16 @@ fn heed(mut u: Ui, e: horizon.Event) -> Event {
     plain(NOTHING)
 }
 
+// The window has the keyboard now, or has it no longer. Only a picture in which something looks different by that is asked for
+// anew. If it was not drawn yet, it is not drawn at all.
+fn keys(mut u: Ui, here: bool) {
+    if !hands.wake(mut u.hands, here) then return
+    let newest = if u.is_new then 1 - u.shown else u.shown
+    if !u.pictures[newest].minds_keys then return
+    u.is_new = false
+    u.wants = true
+}
+
 fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
     let s = lay.Scale { num: m.scale_num, den: m.scale_den }
     if m.scale_num != u.style.scale.num || m.scale_den != u.style.scale.den {
@@ -601,7 +611,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
             u.wants = true
         }
     } else if e.kind == horizon.KEYBOARD_ENTER || e.kind == horizon.KEYBOARD_LEAVE {
-        if hands.wake(mut u.hands, e.kind == horizon.KEYBOARD_ENTER) { u.wants = true }
+        keys(mut u, e.kind == horizon.KEYBOARD_ENTER)
     } else if e.kind == horizon.KEYBOARD_KEY {
         let m = horizon.as_keyboard_key(e) else return plain(NOTHING)
         if m.press == horizon.PRESS_RELEASED then return plain(NOTHING)

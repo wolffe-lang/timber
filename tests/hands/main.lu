@@ -41,7 +41,7 @@ fn learn(mut h: hands.Hands, s: str, f: letters.Face, t: theme.Theme) {
 // What is touched: hovered, pressed, focused, and a * where the focus is shown.
 fn told(h: hands.Hands) -> str {
     let t = hands.touch(h)
-    "{t.hovered},{t.pressed},{t.focused}{if t.ringed then "*" else ""}"
+    "{t.hovered},{t.pressed},{t.focused}{if t.ringed && t.awake then "*" else ""}"
 }
 
 fn did(a: hands.Act) -> str {
@@ -154,7 +154,7 @@ fn main() -> int {
     check("hands.press.disabled", disabled == "nothing", disabled)
 
     let asleep = "{hands.wake(mut last, false)} {told(last)} {hands.wake(mut last, true)} {told(last)} {hands.wake(mut held_down, false)}"
-    check("hands.asleep", asleep == "true ,,/r/c true ,,/r/c* false", asleep)
+    check("hands.asleep", asleep == "true ,,/r/c true ,,/r/c* true", asleep)
     // The program gives the keyboard to a control.
     var g = hands.hands()
     learn(mut g, "abC", f, t)

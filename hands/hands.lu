@@ -651,7 +651,7 @@ pub fn touch(h: Hands) -> marks.Touch {
         hovered: if over < 0 || h.column >= 0 then "" else path_at(h, over),
         pressed: text(h.pressed),
         focused: text(h.focused),
-        ringed: h.ringed && h.awake,
+        ringed: h.ringed,
         awake: h.awake,
         head: h.head,
         framed: framed(h),
@@ -1107,9 +1107,10 @@ pub fn release(mut h: Hands) -> Act {
     on(PRESSED, held, -1, -1)
 }
 
-/// The window has the keyboard, or no longer has it.
+/// The window has the keyboard, or no longer has it. Answers whether that is another state than before. Whether anything looks
+/// different by it, the picture knows: `minds_keys` in `marks`.
 pub fn wake(mut h: Hands, awake: bool) -> bool {
-    let changes = h.awake != awake && h.ringed
+    let changes = h.awake != awake
     h.awake = awake
     changes
 }
