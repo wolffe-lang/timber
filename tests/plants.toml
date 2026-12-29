@@ -215,7 +215,7 @@ file = "ui/ui.lu"
 within = "fn put("
 edits = [["if parts.len == 0 && !u.is_owed_size then return", "if false then return"]]
 families = ["window"]
-red = ["window.alike", "window.different", "window.idle", "window.newest", "window.list.idle", "window.steady", "window.steady.used", "window.steady.own"]
+red = ["window.alike", "window.different", "window.idle", "window.newest", "window.list.idle", "window.steady", "window.steady.used", "window.steady.own", "window.keys.nothing"]
 
 [[plant]]
 name = "wake once a second to see whether something happened"
@@ -966,3 +966,41 @@ within = "pub fn build("
 edits = [["let ring = if on_fill then", "let ring = if false then"]]
 families = ["scenes"]
 red = ["scenes.dots-dark-1", "scenes.dots-dark-2", "scenes.dots-light-1", "scenes.dots-light-2"]
+
+[[plant]]
+name = "draw anew for the keyboard only while a ring is shown"
+file = "marks/marks.lu"
+within = "fn has_keys("
+edits = [["p.minds_keys = true", "p.minds_keys = touch.ringed"]]
+families = ["marks", "window"]
+red = ["marks.keys", "window.keys.gone", "window.first.none"]
+
+[[plant]]
+name = "draw anew for the keyboard whatever is on show"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["p.minds_keys = false", "p.minds_keys = true"]]
+families = ["marks", "window"]
+red = ["marks.keys", "window.keys.nothing"]
+
+[[plant]]
+name = "open a window as if it had no keyboard"
+file = "hands/hands.lu"
+within = "pub fn hands("
+edits = [["awake: true,", "awake: false,"]]
+families = ["window"]
+red = ["window.first.enter"]
+
+[[plant]]
+name = "never notice that a new window did not get the keyboard"
+file = "ui/ui.lu"
+edits = [["if !u.knows_keys { keys(mut u, false) }", ""]]
+families = ["window"]
+red = ["window.first.none"]
+
+[[plant]]
+name = "send the next frame to a new window before the keyboard"
+file = "tools/check-rows"
+edits = [["self.seen.append(kind)", "self.seen.insert(0, kind)"]]
+families = ["window"]
+red = ["window.first.order"]
