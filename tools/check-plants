@@ -81,7 +81,8 @@ def mind_the_end():
 def rows(families, server):
     code, out = follow([sys.executable, "-I", "tools/check-rows", "--quiet", "--engine", "native",
                         *(x for f in families for x in ("--family", f)), *(["--server", server] if server else [])])
-    return code, out, set(re.findall(r"^FAIL [^:]+: (\S+) \((?:cut|got) ", out, re.M))
+    # The rows that failed, and what each of them said.
+    return code, out, dict(re.findall(r"^FAIL [^:]+: (\S+) \((?:cut|got) (.*)", out, re.M))
 
 
 def main():
@@ -115,12 +116,14 @@ def main():
         spoil(plant)
         code, out, red = rows(plant["families"], server)
         want = set(plant["red"])
-        if code != 0 and red == want and "does not build" not in out:
+        if code != 0 and set(red) == want and "does not build" not in out:
             print(f"PASS {plant['name']}: {', '.join(plant['red'])}")
             continue
         bad += 1
-        print(f"FAIL {plant['name']}: not red: {', '.join(sorted(want - red)) or '-'}; red as well: "
-              f"{', '.join(sorted(red - want)) or '-'}")
+        print(f"FAIL {plant['name']}: not red: {', '.join(sorted(want - set(red))) or '-'}; red as well: "
+              f"{', '.join(sorted(set(red) - want)) or '-'}")
+        for name in sorted(set(red) - want):
+            print(f"    {name}: {red[name][:400]}")
         if not red:
             print("    " + "\n    ".join(out.splitlines()[-8:]))
     print("RED" if bad or not plants else "GREEN", f"plants: {len(plants) - bad} of {len(plants)} caught exactly")
