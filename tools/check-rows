@@ -374,10 +374,9 @@ def selection(screen):
     return " and ".join(found) or "neither"
 
 
-def relay(at, to, was, other):
-    """Listens at one path for one program, and passes all on to the server at another and back. Every `was` that the program says
-    becomes `other`. Answers a list that says how often that was."""
-    changed = []
+def relay(at, to, says=lambda data: data, hears=lambda data: data):
+    """Listens at one path for one program, and passes all on to the server at another and back: what the program says as `says`
+    makes it, and what it hears as `hears` does."""
     here = socket.socket(socket.AF_UNIX)
     here.bind(str(at))
     here.listen(1)
@@ -385,8 +384,7 @@ def relay(at, to, was, other):
     def pass_on(a, b, change):
         try:
             while data := a.recv(1 << 16):
-                changed.extend([1] * (data.count(was) if change else 0))
-                b.sendall(data.replace(was, other) if change else data)
+                b.sendall(change(data))
             b.shutdown(socket.SHUT_WR)
         except OSError:
             # One side is gone.
@@ -396,11 +394,66 @@ def relay(at, to, was, other):
         program, _ = here.accept()
         there = socket.socket(socket.AF_UNIX)
         there.connect(str(to))
-        threading.Thread(target=pass_on, args=(there, program, False), daemon=True).start()
-        pass_on(program, there, True)
+        threading.Thread(target=pass_on, args=(there, program, hears), daemon=True).start()
+        pass_on(program, there, says)
 
     threading.Thread(target=serve, daemon=True).start()
-    return changed
+
+
+class Withheld:
+    """What a relay does to let a program hear no message of one kind: `enter`, that its window has the keyboard, or `frame`, that
+    the next picture may come. In `seen` is the order in which the server sent these two.
+
+    A message begins with its size, the number of its object, its own number there and its place in the sequence, each of 32 bits.
+    The numbers of the objects come in the messages before: the link, which is number 1, names the root, the program names its
+    surface, and the server its seat and the keyboard there."""
+
+    def __init__(self, kind):
+        self.kind, self.seen, self.left = kind, [], 0
+        self.root = self.surface = self.seat = self.keyboard = 0
+        self.said, self.heard = b"", b""
+
+    @staticmethod
+    def messages(data):
+        """The whole messages at the beginning, and the rest."""
+        found = []
+        while len(data) >= 16 and len(data) >= (size := int.from_bytes(data[:4], "little")) >= 16:
+            found.append(data[:size])
+            data = data[size:]
+        return found, data
+
+    @staticmethod
+    def word(message, at):
+        return int.from_bytes(message[at:at + 4], "little")
+
+    def says(self, data):
+        messages, self.said = self.messages(self.said + data)
+        for m in messages:
+            if self.root and not self.surface and (self.word(m, 4), self.word(m, 8)) == (self.root, 1):
+                self.surface = self.word(m, 16)
+        return data
+
+    def hears(self, data):
+        messages, self.heard = self.messages(self.heard + data)
+        out = b""
+        for m in messages:
+            what = (self.word(m, 4), self.word(m, 8))
+            if what == (1, 1) and not self.root:
+                # The name of the group, filled up to 4 bytes, its version, and its root.
+                self.root = self.word(m, 16 + 4 + (self.word(m, 16) + 3) // 4 * 4 + 4)
+            elif what == (self.root, 2):
+                self.seat = self.word(m, 16)
+            elif what == (self.seat, 2):
+                self.keyboard = self.word(m, 16)
+            kind = "enter" if what == (self.keyboard, 1) else "frame" if what == (self.surface, 2) else ""
+            if kind:
+                self.seen.append(kind)
+            if kind and kind == self.kind:
+                self.left += 1
+                continue
+            # A program ends the connection if one is missing in the sequence.
+            out += m[:12] + (self.word(m, 12) - self.left).to_bytes(4, "little") + m[16:]
+        return out
 
 
 def window(server, wanted, quiet, failures):
@@ -426,9 +479,11 @@ def window(server, wanted, quiet, failures):
         if wrong:
             failures.append(f"native window: {name} (got {str(wrong).strip()[-700:]!r})")
 
-    def play(at, steps, *more, seconds=60):
+    def play(at, steps, *more, through=None):
+        """Starts the server with the steps to play, and the program in it, if need be `through` a relay that listens there."""
         (at / "steps").write_text(steps)
-        args = [server, "--scenario", at / "steps", at / "server", "--", *noting(at / "guest", [program, *more])]
+        guest = [*(["/usr/bin/env", f"HORIZON_SOCKET={through}"] if through else []), program, *more]
+        args = [server, "--scenario", at / "steps", at / "server", "--", *noting(at / "guest", guest)]
         with (at / "said").open("w") as said:
             host = start(args, noted=at / "guest", cwd=at / "home", env=variables(at), stdout=said, stderr=subprocess.STDOUT)
         return host
@@ -620,7 +675,14 @@ def window(server, wanted, quiet, failures):
     until((at / "server" / "display-1").exists)
     named_core = re.search(r'"core" => Known \{[^}]*digest: (\d+)', (ROOT / "horizon/app.lu").read_text(), re.S)
     number = int(named_core[1])
-    changed = relay(at / "relay", at / "server" / "display-1", number.to_bytes(8, "little"), (number ^ 1).to_bytes(8, "little"))
+    ours, other = number.to_bytes(8, "little"), (number ^ 1).to_bytes(8, "little")
+    changed = []
+
+    def as_another(data):
+        changed.extend([1] * data.count(ours))
+        return data.replace(ours, other)
+
+    relay(at / "relay", at / "server" / "display-1", says=as_another)
     try:
         got = subprocess.run([str(program)], cwd=at / "home", env={**variables(at), "HORIZON_SOCKET": str(at / "relay")},
                              capture_output=True, text=True, timeout=10)
@@ -664,6 +726,28 @@ def window(server, wanted, quiet, failures):
                        + "wait title asked 0, sent 0\n")
     say("window.keys.nothing", wrong)
     shutil.rmtree(at, ignore_errors=True)
+
+    # A new window is drawn before it can know whether it has the keyboard. It is drawn as if it had, and corrected with the first
+    # `frame` if it was not told so by then. That rests on the order of the two, so the order is a row as well.
+    for name, kind, look in (("window.first.enter", "frame", "fill"), ("window.first.none", "enter", "idle"),
+                             ("window.first.order", "", "fill")):
+        at = place()
+        between = Withheld(kind)
+        relay(at / "relay", at / "server" / "display-1", says=between.says, hears=between.hears)
+        host = play(at, "screen 1279 799\nwait windows 1\npause 400\nsave first\n", "chosen", "sparing", through=at / "relay")
+        try:
+            code = host.wait(timeout=30)
+            wrong = "" if code == 0 else f"exit {code} {(at / 'said').read_text()}"
+        except subprocess.TimeoutExpired:
+            wrong = "no end after 30 s"
+        finish(host)
+        seen = "" if wrong else selection((at / "home" / "first").read_text())
+        if not wrong and seen != look:
+            wrong = f"the selection looks like {seen}, and the server sent {between.seen}"
+        if not wrong and (kind and between.left == 0 or not kind and between.seen[:2] != ["enter", "frame"]):
+            wrong = f"{between.left} withheld of {between.seen}"
+        say(name, wrong)
+        shutil.rmtree(at, ignore_errors=True)
     for name in sorted(set(named) ^ set(wanted)):
         failures.append(f"native window: {name} is not both a row and run")
 

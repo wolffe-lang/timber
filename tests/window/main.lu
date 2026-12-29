@@ -25,6 +25,7 @@
 //! which row is the current one.
 //! With `table` its list has headings, and it says which was pressed and how wide a column is to be.
 //! With `sparing` as the last word it describes its window only when it was told something, or when it is asked to.
+//! With `chosen` it is the list of `names`, and from the start its first row is selected and it has the keyboard.
 //! With `field` it has one field, and says what is in it after Enter and after Escape. With `field doze` it sleeps after the
 //! first change, so that what is typed meanwhile comes all at once.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
@@ -188,7 +189,8 @@ fn main() -> int {
     var was_lazy = false
     let stuck = words.len > 0 && words[0] == "stuck"
     let quiet = words.len > 0 && words[0] == "quiet"
-    let named = quiet || words.len > 0 && words[0] == "names"
+    let ready = words.len > 0 && words[0] == "chosen"
+    let named = quiet || ready || words.len > 0 && words[0] == "names"
     var names = List[str]()
     if named { for c in "abcdefghij".chars() { (mut names).push("{c}") } }
     // How often the window was described, also when the program went to sleep last.
@@ -200,6 +202,10 @@ fn main() -> int {
     var size: int = 64
     let paned = words.len > 0 && words[0] == "panes"
     var chosen = pick.none()
+    if ready {
+        pick.apply(mut chosen, pick.ONLY, 0, names.len)
+        ui.focus(mut u, "/files")
+    }
     // How many rows the last description had, and the one that went out first.
     var rows: int = 0
     var first: int = -1

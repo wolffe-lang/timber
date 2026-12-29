@@ -374,6 +374,9 @@ window.no.server
 window.other.build
 window.keys.gone
 window.keys.nothing
+window.first.enter
+window.first.none
+window.first.order
 runner.failed
 runner.late
 runner.hung
