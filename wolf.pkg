@@ -7,6 +7,7 @@ pkg {
     // display server's socket on this machine, and env says where that is.
     capabilities: [env, ffi, fs, net],
 
-    // The library that draws. tools/fetch-pigment puts it there, at the commit in pins/pigment.
-    deps: { pigment: { path: ".deps/pigment" } },
+    // The library that draws, and the one that reads fonts. tools/fetch-libraries puts them there, at the commits in pins/. They
+    // stand side by side, for glyph uses the same pigment.
+    deps: { pigment: { path: ".deps/pigment" }, glyph: { path: ".deps/glyph" } },
 }

@@ -42,7 +42,7 @@ jobs:
       - name: toolchain
         run: python3 -I tools/fetch-toolchain
       - name: the drawing library, by commit and digest
-        run: python3 -I tools/fetch-pigment
+        run: python3 -I tools/fetch-libraries
       - name: source
         run: python3 -I tools/check-source
       - name: the display server without a screen
@@ -63,7 +63,7 @@ jobs:
       - name: toolchain
         run: python3 -I tools/fetch-toolchain
       - name: the drawing library, by commit and digest
-        run: python3 -I tools/fetch-pigment
+        run: python3 -I tools/fetch-libraries
       - name: source
         run: python3 -I tools/check-source
       - name: rows

@@ -1,0 +1,4 @@
+# The library that reads fonts and lays text out. `tree` is what tools/fetch-libraries says of the whole tree.
+repository https://github.com/wolffe-lang/glyph
+commit aaf00657e90dba958528c28f5c0898f71aab37eb
+tree 58e83281d3b40c9d75da0d0b066fde59972b998adebd0ee40b5b5b37de1ac099

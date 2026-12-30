@@ -60,7 +60,7 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 
 ```sh
 python3 -I tools/fetch-toolchain     # the pinned wolf and lupin, into .wolf-bin/
-python3 -I tools/fetch-pigment       # the library that draws, at the commit in pins/pigment
+python3 -I tools/fetch-libraries     # pigment, which draws, and glyph, which reads fonts, at the commits in pins/
 python3 -I tools/check-source        # licences, copied files, which module may use which, formatting
 python3 -I tools/check-rows          # every row, on every engine that can run it
 python3 -I tools/build-server        # the display server without a screen, for the rows of the window:

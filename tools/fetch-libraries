@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Put the libraries that timber is built with into .deps/, each at the commit that the file of its name in pins/ says: pigment,
+which draws, and glyph, which reads fonts and lays text out.
+
+    python3 -I tools/fetch-libraries [--from NAME=REPOSITORY]...
+    python3 -I tools/fetch-libraries --check      only say whether the trees there are the pinned ones
+
+wolf.pkg can name a tag of a repository but not a commit, and it takes a directory as it finds it, changed or not. So
+the pin is ours: the commit, and one digest over the name and content of every file. tools/check-rows refuses any other
+tree. The build and the rows use these same directories. glyph draws with pigment as well, and wolf refuses two copies of
+one library in a program, so both must name the same commit of it.
+"""
+import argparse
+import hashlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NAMES = ("pigment", "glyph")
+
+
+def read(path):
+    return dict(x.split(" ", 1) for x in path.read_text().splitlines() if x and x[0] != "#")
+
+
+def pin(name):
+    return read(ROOT / "pins" / name)
+
+
+def digest(tree):
+    lines = []
+    for path in sorted(tree.rglob("*")):
+        name = path.relative_to(tree)
+        if name.parts[0] == ".git" or ".lu-cache" in name.parts or path.is_dir():
+            continue
+        lines.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {name}\n")
+    return hashlib.sha256("".join(sorted(lines, key=lambda x: x[66:])).encode()).hexdigest()
+
+
+def wrong(name):
+    """Why the tree is not the pinned one, or nothing."""
+    tree = ROOT / ".deps" / name
+    if not tree.is_dir():
+        return f"{name} is not here: run tools/fetch-libraries"
+    if digest(tree) != pin(name)["tree"]:
+        return f".deps/{name} is not the tree that pins/{name} names: run tools/fetch-libraries"
+    if name == "glyph" and read(tree / "pins/pigment")["commit"] != pin("pigment")["commit"]:
+        return "glyph draws with another commit of pigment than pins/pigment names"
+    return ""
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--from", dest="sources", action="append", default=[])
+    p.add_argument("--check", action="store_true")
+    a = p.parse_args()
+    sources = dict(x.split("=", 1) for x in a.sources)
+    if set(sources) - set(NAMES):
+        raise SystemExit(f"FAIL --from takes one of {', '.join(NAMES)}")
+    code = 0
+    for name in NAMES:
+        tree = ROOT / ".deps" / name
+        if not a.check:
+            source = sources.get(name) or pin(name)["repository"]
+            if Path(source).exists():
+                source = str(Path(source).resolve())
+            shutil.rmtree(tree, ignore_errors=True)
+            tree.parent.mkdir(exist_ok=True)
+            subprocess.run(["git", "clone", "-q", "--no-checkout", source, tree], check=True)
+            subprocess.run(["git", "-c", "advice.detachedHead=false", "checkout", "-q", pin(name)["commit"]], cwd=tree, check=True)
+            shutil.rmtree(tree / ".git")
+        bad = wrong(name)
+        print("FAIL " + bad if bad else f"PASS {name} {pin(name)['commit'][:12]}")
+        if bad and tree.is_dir():
+            print(f"    its digest is {digest(tree)}")
+        code = code or int(bool(bad))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -3,7 +3,7 @@
 
     python3 -I tools/check-rows [--engine native|checked|lupin]... [--family NAME]... [--server PATH] [--quiet]
 
-Every family under tests/ is one program. It is built in a directory of its own that links to timber and to pigment, the form
+Every family under tests/ is one program. It is built in a directory of its own that links to timber and its libraries, the form
 that all three engines accept.
 
     native    the release build
@@ -69,7 +69,8 @@ def stage(family):
     for path in sorted(ROOT.iterdir()):
         if path.is_dir() and any(path.glob("*.lu")):
             (home / "timber" / path.name).symlink_to(path)
-    (home / "pigment").symlink_to(ROOT / ".deps" / "pigment")
+    for library in ("pigment", "glyph"):
+        (home / library).symlink_to(ROOT / ".deps" / library)
     if family == "icons" and (ROOT / "icons/set").is_dir():
         shutil.copytree(ROOT / "icons/set", home / "ours")
     return home
@@ -781,7 +782,7 @@ def main():
             rows[line.split(".")[0]].append(line)
     if a.family and set(a.family) - set(rows):
         raise SystemExit(f"FAIL there is no family {', '.join(sorted(set(a.family) - set(rows)))}")
-    pinned = subprocess.run([sys.executable, "-I", ROOT / "tools/fetch-pigment", "--check"], capture_output=True, text=True)
+    pinned = subprocess.run([sys.executable, "-I", ROOT / "tools/fetch-libraries", "--check"], capture_output=True, text=True)
     if pinned.returncode:
         raise SystemExit(pinned.stdout.strip())
     failures, count = [], 0
