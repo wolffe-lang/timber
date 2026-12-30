@@ -207,6 +207,8 @@ pub struct Ui {
     hurries: bool,
     // The program was told of something that may change its rows, and has not described its window since.
     holds: bool,
+    // So it was before the window was described, and `next` has not been asked since.
+    held: bool,
     face: letters.Face,
     tools: draw.Tools,
     style: marks.Style,
@@ -281,6 +283,7 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
         lacks: false,
         hurries: false,
         holds: false,
+        held: false,
         face: face,
         tools: tools,
         style: marks.Style {
@@ -518,6 +521,7 @@ fn ending(mut u: Ui) -> Event {
 /// PICKED and WIDENED may come many times in a turn, and the others end it.
 pub fn next(mut u: Ui) -> Event {
     if u.holds then return plain(NOTHING)
+    u.held = false
     while !u.is_over {
         let e = horizon.next(mut u.k.client)
         if e.kind == horizon.NOTHING {
@@ -715,11 +719,11 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
 /// changed. Nothing is drawn or sent if it looks like what is there. If rows of a list are in sight that were not described, nothing is shown either, but only once: see
 /// `wants_page`. It never waits: if the server is not ready, the newest description is drawn when it is.
 pub fn show(mut u: Ui, mut v: page.Page) -> str {
-    let held = u.holds
+    if u.holds { u.held = true }
     u.holds = false
     let wrong = put_up(mut u, mut v)
-    // What was kept back until now can be told.
-    if held && waits_inside(u) {
+    // What was kept back until now can be told, also if the window is shown once more before `next` is asked.
+    if u.held && waits_inside(u) {
         u.hurries = true
         u.wants = true
     }
