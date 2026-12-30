@@ -607,7 +607,7 @@ families = ["window"]
 red = ["window.hold.delete", "window.hold.sort", "window.hold.quiet", "window.focus.keys", "window.focus.press",
        "window.alike", "window.different", "window.light", "window.list.turn", "window.newest", "window.paced",
        "window.wrong", "window.keys", "window.focus", "window.list.first", "window.steady", "window.turn", "window.field",
-       "window.field.turn"]
+       "window.field.turn", "window.hold.again"]
 
 [[plant]]
 name = "do not say that something was kept back"
@@ -1228,3 +1228,11 @@ red = [
     "scenes.letters-dark-1",
     "scenes.letters-light-1",
 ]
+
+[[plant]]
+name = "forget what was kept back when the window is shown twice"
+file = "ui/ui.lu"
+within = "pub fn show("
+edits = [["    if u.holds { u.held = true }\n", "    u.held = u.holds\n"]]
+families = ["window"]
+red = ["window.hold.again"]
