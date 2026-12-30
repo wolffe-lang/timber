@@ -45,7 +45,19 @@ fn one(
     } else if m.kind == marks.FRAME {
         pigment.outline_round(mut b, a, mut k.shapes, pigment.round(m.at, m.size), m.thick, ink)
     } else if m.kind == marks.LETTERS {
-        letters.draw(mut b, a, m.at.x, m.at.y, p.bytes, m.from, m.to, m.size, mut f, ink)
+        let more = letters.overhang(f, m.size)
+        letters.draw(
+            mut b,
+            a,
+            m.at.x + more,
+            m.at.y + more,
+            p.bytes,
+            m.from,
+            m.to,
+            m.size,
+            mut f,
+            ink,
+        )
     } else {
         // Until icons can be drawn, every one of them is the plain shape for one that is missing.
         let side = m.at.w
@@ -68,7 +80,12 @@ pub fn paint(
     let all = pigment.area(b)
     for part in parts {
         for i in 0..p.marks.len {
-            let clip = pigment.meet(p.marks[i].clip, part)
+            // What reaches out of the place of its text is not drawn, for nothing would draw over it later.
+            let is_text = p.marks[i].kind == marks.LETTERS
+            let clip = pigment.meet(
+                p.marks[i].clip,
+                if is_text then pigment.meet(part, p.marks[i].at) else copy part,
+            )
             if pigment.is_empty(pigment.meet(clip, p.marks[i].at)) { continue }
             one(mut b, pigment.clipped(all, clip), p, i, mut k, mut f)
         }

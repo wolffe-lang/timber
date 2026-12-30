@@ -159,7 +159,14 @@ fn write(
     ink: int,
 ) {
     if s == "" then return
-    let at = pigment.rect(x, y, letters.width(f, s, size), letters.height(f, size))
+    // With all that is seen of its letters, so that it is drawn over when the text changes.
+    let more = letters.overhang(f, size)
+    let at = pigment.rect(
+        x - more,
+        y - more,
+        letters.width(f, s, size) + 2 * more,
+        letters.height(f, size) + 2 * more,
+    )
     var m = mark(LETTERS, at, clip, ink)
     m.size = size
     m.from = p.bytes.len
@@ -172,20 +179,56 @@ fn spare(room: int, length: int, how: int) -> int {
     if how == page.CENTRE then (room - length) / 2 else room - length
 }
 
-fn of_text(mut p: Picture, n: page.Node, o: lay.Place, s: Style, f: letters.Face) {
+// What a text is drawn in: the box or thing around it that ends at a colour or an edge, and not a row or column that only says where
+// things stand and may be no higher than a line.
+fn room_of(v: page.Page, i: int) -> int {
+    var at = v.nodes[i].up
+    while at > 0 &&
+        (v.nodes[at].kind == page.ROW || v.nodes[at].kind == page.COLUMN) &&
+        v.nodes[at].ground < 0 {
+        at = v.nodes[at].up
+    }
+    at
+}
+
+// The part of the window in which a text may be seen, a little wider than its place where nothing cuts that off.
+fn sight(o: lay.Place, around: pigment.Rect, more: int) -> pigment.Rect {
+    if more == 0 || pigment.is_empty(o.clip) then return copy o.clip
+    let left = if o.clip.x == o.at.x then more else 0
+    let above = if o.clip.y == o.at.y then more else 0
+    let right = if o.clip.x + o.clip.w == o.at.x + o.at.w then more else 0
+    let below = if o.clip.y + o.clip.h == o.at.y + o.at.h then more else 0
+    let wide = pigment.rect(
+        o.clip.x - left,
+        o.clip.y - above,
+        o.clip.w + left + right,
+        o.clip.h + above + below,
+    )
+    pigment.meet(wide, around)
+}
+
+fn of_text(
+    mut p: Picture,
+    n: page.Node,
+    o: lay.Place,
+    around: pigment.Rect,
+    s: Style,
+    f: letters.Face,
+) {
     let size = lay.letter_size(s.theme, s.scale, n.style)
+    let clip = sight(o, around, letters.reach(f, size))
     let ink = faded(colour(s, n.ink), n.strength)
     let high = letters.height(f, size)
     if n.kind == page.TEXT {
         let text = letters.fit(f, n.text, size, o.at.w, n.cut == page.CUT_MIDDLE)
         let x = o.at.x + spare(o.at.w, letters.width(f, text, size), n.along)
-        write(mut p, f, text, size, x, o.at.y + spare(o.at.h, high, page.CENTRE), o.clip, ink)
+        write(mut p, f, text, size, x, o.at.y + spare(o.at.h, high, page.CENTRE), clip, ink)
         return
     }
     var y = o.at.y
     for text in letters.lines(f, n.text, size, o.at.w) {
         let x = o.at.x + spare(o.at.w, letters.width(f, text, size), n.along)
-        write(mut p, f, text, size, x, y, o.clip, ink)
+        write(mut p, f, text, size, x, y, clip, ink)
         y += high
     }
 }
@@ -306,18 +349,21 @@ fn of_field(
             take mark(FLAT, pigment.rect(left, y, right - left, high), clip, colour(s, ground)),
         )
     }
-    write(mut p, f, n.value[0..from], size, x, y, clip, colour(s, theme.TEXT))
-    write(
-        mut p,
-        f,
-        n.value[from..to],
-        size,
-        left,
-        y,
-        clip,
-        colour(s, if live then theme.ON_FILL else theme.TEXT),
-    )
-    write(mut p, f, n.value[to..], size, right, y, clip, colour(s, theme.TEXT))
+    // The whole text each time, and only a part of it seen: no letter moves when a selection begins beside it.
+    let ink = colour(s, theme.TEXT)
+    if from == to {
+        write(mut p, f, n.value, size, x, y, clip, ink)
+    } else {
+        let before = pigment.meet(clip, pigment.rect(o.at.x, o.at.y, left - o.at.x, o.at.h))
+        let behind = pigment.meet(
+            clip,
+            pigment.rect(right, o.at.y, o.at.x + o.at.w - right, o.at.h),
+        )
+        let on = pigment.meet(clip, pigment.rect(left, o.at.y, right - left, o.at.h))
+        write(mut p, f, n.value, size, x, y, before, ink)
+        write(mut p, f, n.value, size, x, y, on, if live then colour(s, theme.ON_FILL) else ink)
+        write(mut p, f, n.value, size, x, y, behind, ink)
+    }
     if live {
         let at = if n.caret == to then right else left
         if from == to {
@@ -624,7 +670,7 @@ pub fn build(
         } else if kind == page.TEXT || kind == page.PARAGRAPH {
             var n = copy v.nodes[i]
             n.ink = ink_on(mut p, v, i, touch)
-            of_text(mut p, n, places[i], s, f)
+            of_text(mut p, n, places[i], places[room_of(v, i)].clip, s, f)
         } else if kind == page.ICON {
             var n = copy v.nodes[i]
             // In a grid it stands on a plate and not on the colour of the selection.
