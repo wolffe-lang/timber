@@ -4,9 +4,10 @@
     python3 -I tools/draw-goldens [--check]
     python3 -I tools/draw-goldens --look DIR    as PNG files four times as large, for a person to look at
 
-Reads tests/scenes/scenes.toml, theme/default.theme and pigment's font file. How a corner covers a pixel and how a colour
-is laid over another is worked out from pigment's docs/PIXELS.md, the corner by pigment's own tools/coverage.py, which uses
-no part of either library. Writes tests/scenes/goldens/, or with --check says whether those files are what would be written.
+Reads tests/scenes/scenes.toml, theme/default.theme, and the font files that come with pigment and glyph. How a corner covers a
+pixel and how a colour is laid over another is worked out from pigment's docs/PIXELS.md, the corner by pigment's own
+tools/coverage.py, which uses no part of either library. The letters of a font with outlines are placed and drawn by glyph's
+second drawer, tools/pictures.py there, which shares nothing with glyph. Writes tests/scenes/goldens/, or with --check says whether those files are what would be written.
 """
 import struct
 import sys
@@ -20,6 +21,12 @@ DEPS = ROOT / ".deps/pigment"
 OUT = ROOT / "tests/scenes/goldens"
 sys.path.insert(0, str(DEPS / "tools"))
 from coverage import covered  # noqa: E402
+sys.path.insert(0, str(ROOT / ".deps/glyph/tools"))
+import lines  # noqa: E402
+import pictures  # noqa: E402
+import reader  # noqa: E402
+
+INTER = ROOT / ".deps/glyph/fonts/inter/Inter-Regular.ttf"
 
 
 def font():
@@ -53,9 +60,11 @@ def q(x):
     return (2 * x + 255) // 510
 
 
-def picture(scene, colours, scale, glyphs):
+def picture(scene, colours, scale, glyphs, under=None):
+    if "font" in scene:
+        return with_outlines(scene, colours, scale)
     wide, high = (n * scale for n in scene["size"])
-    px = [[(0, 0, 0)] * wide for _ in range(high)]
+    px = under or [[(0, 0, 0)] * wide for _ in range(high)]
 
     left, top, right, foot = 0, 0, wide, high
 
@@ -119,6 +128,76 @@ def picture(scene, colours, scale, glyphs):
     return px
 
 
+def with_outlines(scene, colours, scale):
+    """A window with letters from a font file. The boxes are the scene's, in points; how wide a text is, where it is cut and where
+    it stands in its box comes from the second drawer. A size is in 64ths of a pixel."""
+    at = lambda points: int(points * scale)
+    wide, high = (at(n) for n in scene["size"])
+    boxes = {"size": [wide, high]}
+    font = reader.Font(INTER.read_bytes())
+    pens = {name: pictures.Pictures(lines.Face(font, int(points * 64 * scale))) for name, points in (("body", 13), ("small", 11))}
+    for name, pen in pens.items():
+        pen.name = name
+    canvas = pictures.Canvas(wide, high, "BGRX", (255, 0, 0, 0), pictures.Shelf())
+
+    def boxed(steps):
+        under = [[p[1:] for p in line] for line in canvas.px]
+        canvas.px = [[(255, *p) for p in line] for line in picture({**boxes, "draw": steps}, colours, 1, {}, under)]
+
+    def write(pen, x, y, text, role, clip=None):
+        canvas.clip = clip or (0, 0, wide, high)
+        r, g, b, _ = colours[role]
+        canvas.text(pen, x, y + pen.face.ascent(), text, (255, r, g, b))
+        canvas.clip = (0, 0, wide, high)
+
+    last = [0, 0]
+
+    def spot(x, y):
+        """A place, where +N is N points behind the last thing drawn, or below it."""
+        return [last[i] + at(int(v)) if v[0] == "+" else at(int(v)) for i, v in enumerate((x, y))]
+
+    middle = lambda y, h, pen: y + max(0, h - pen.face.height()) // 2
+    for step in scene["draw"]:
+        what, rest = step.split(" ", 1)
+        if what == "flat":
+            *n, role = rest.split(" ")
+            boxed([" ".join(["flat", *(str(at(int(v))) for v in n), role])])
+        elif what in ("start", "end", "middle"):
+            x, y, w, h, size, role, text = rest.split(" ", 6)
+            (x, y), w, h, pen = spot(x, y), at(int(w)), at(int(h)), pens[size]
+            h = h or pen.face.height()
+            text = pen.face.shorten(text, w, what == "middle")
+            write(pen, x + (w - pen.face.width(text) if what == "end" else 0), middle(y, h, pen), text, role)
+            last[:] = x + w, y + h
+        elif what == "button":
+            x, y, h, round_, ground, role, text = rest.split(" ", 6)
+            (x, y), h, round_, pen = spot(x, y), at(int(h)), at(int(round_)), pens["body"]
+            boxed([f"round {x} {y} {pen.face.width(text) + 2 * at(12)} {h} {round_} {ground}"])
+            last[:] = x + pen.face.width(text) + 2 * at(12), y
+            write(pen, x + at(12), middle(y, h, pen), text, role)
+        elif what == "lines":
+            x, y, w, role, text = rest.split(" ", 4)
+            x, y, w, pen = at(int(x)), at(int(y)), at(int(w)), pens["body"]
+            for begin, end, _, _ in pen.face.lines(text, w, 0):
+                write(pen, x, y, text.encode()[begin:end].decode(), role)
+                y += pen.face.height()
+        elif what == "field":
+            # With the ring, and with the bytes from A to B selected.
+            x, y, w, h, a, b, text = rest.split(" ", 6)
+            x, y, w, h, pen = at(int(x)), at(int(y)), at(int(w)), at(int(h)), pens["body"]
+            boxed([f"round {x} {y} {w} {h} {at(6)} control"])
+            left, right = (x + at(8) + pen.face.caret(text, int(v)) for v in (a, b))
+            top, tall = middle(y, h, pen), pen.face.height()
+            boxed([f"flat {left} {top} {right - left} {tall} fill"])
+            for role, begin, end in (("text", x + at(8), left), ("on_fill", left, right), ("text", right, x + w - at(8))):
+                write(pen, x + at(8), top, text, role, (begin, y, end, y + h))
+            t = at(2)
+            boxed([f"frame {x - t} {y - t} {w + 2 * t} {h + 2 * t} {at(6) + t} {t} ring"])
+        else:
+            raise SystemExit(f"FAIL {scene['name']}: no such step: {step}")
+    return [[p[1:] for p in line] for line in canvas.px]
+
+
 def text_of(px):
     out = [f"size {len(px[0])} {len(px)}"]
     for line in px:
@@ -143,7 +222,7 @@ def main():
     glyphs, made = font(), {}
     for scene in tomllib.loads((ROOT / "tests/scenes/scenes.toml").read_text())["scene"]:
         for mode in ("dark", "light"):
-            for scale in (1, 2):
+            for scale in (1, 1.5, 2) if "font" in scene else (1, 2):
                 made[f"{scene['name']}-{mode}-{scale}"] = picture(scene, roles(mode), scale, glyphs)
     if sys.argv[1:2] == ["--look"]:
         Path(sys.argv[2]).mkdir(parents=True, exist_ok=True)

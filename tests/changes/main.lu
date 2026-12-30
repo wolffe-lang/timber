@@ -2,7 +2,8 @@
 //! be the one that drawing everything gives; nothing outside those parts may have changed; and each of two buffers that are
 //! given only what they owe must hold the picture too.
 //!
-//! With an argument it goes on for much longer.
+//! With an argument it goes on for much longer. A second one is a font file, whose letters are taken: they may reach over the ends
+//! of their line, and the four dots of U+20DC far over them.
 
 use pigment
 use timber.draw
@@ -33,7 +34,7 @@ fn pick(mut d: Dice, of: List[int]) -> int {
 }
 
 fn names() -> List[str] {
-    ["", "a", "folder", "日本", "one two", "\u{10ffff}", "x.jpg"]
+    ["", "a", "folder", "日本", "one two", "\u{10ffff}", "x.jpg", "j\u{c1}f", "\u{20dc}"]
 }
 
 // A box and what is in it, from a few numbers that make it: the same numbers make the same box.
@@ -103,7 +104,7 @@ struct Found {
     quiet: int,
 }
 
-fn turns(mut found: Found, count: int, seed: int) -> !int {
+fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
     var d = Dice { at: seed }
     var canvas = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
     var fresh = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
@@ -111,6 +112,7 @@ fn turns(mut found: Found, count: int, seed: int) -> !int {
     var one = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
     var two = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
     var f = letters.face(1, 1)?
+    if font != "" { assert(letters.take_font(mut f, font, [832, 704]) == "") }
     var k = draw.tools(16)?
     var s = marks.Style {
         theme: theme.usual(),
@@ -191,10 +193,12 @@ fn check(name: str, first: int) {
 }
 
 fn main() -> int {
-    let long = env_args().len > 0
+    let words = env_args()
+    let long = words.len > 0
+    let font = if words.len > 1 then copy words[1] else ""
     var found = Found { picture: -1, outside: -1, buffers: -1, quiet: -1 }
     for seed in 0..if long then 40 else 1 {
-        let _fine = turns(mut found, if long then 100 else 5, 7 + seed * 1000) else {
+        let _fine = turns(mut found, if long then 100 else 5, 7 + seed * 1000, font) else {
             print("FAIL changes.memory (got none)")
             return 1
         }

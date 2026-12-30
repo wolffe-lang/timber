@@ -1,5 +1,6 @@
 //! Whole small windows, printed pixel by pixel, for tools/check-rows to compare with the pictures tools/draw-goldens drew.
-//! The same windows are described there by hand. Each is shown in dark and in light, at scale 1 and 2.
+//! The same windows are described there by hand. Each is shown in dark and in light, at scale 1 and 2. With the name of a font
+//! file it shows one window instead, with letters from that file, at 1, 3/2 and 2.
 
 use pigment
 use timber.draw
@@ -275,24 +276,27 @@ fn frame(scale: int) -> Scene {
     Scene { v: v, wide: 120, high: 84, touch: touch }
 }
 
-fn show(name: str, scene: Scene, dark: bool, scale: int) -> !int {
+// With letters from a file, or with the console's if `font` is "".
+fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: str) -> !int {
     var c = copy scene
     let bad = page.finish(mut c.v)
     let mode = if dark then "dark" else "light"
-    print("scene {name}-{mode}-{scale}{if bad == "" then "" else " " + bad}")
-    var f = letters.face(scale, 1)?
+    print("scene {name}-{mode}-{label}{if bad == "" then "" else " " + bad}")
+    var f = letters.face(s.num, s.den)?
+    if font != "" {
+        let t = theme.usual()
+        let sizes = [lay.letter_size(t, s, page.BODY), lay.letter_size(t, s, page.SMALL)]
+        let why = letters.take_font(mut f, font, sizes)
+        if why != "" { print("no font: {why}") }
+    }
     var k = draw.tools(16)?
     var files = icons.none()
-    let s = marks.Style {
-        theme: theme.usual(),
-        dark: dark,
-        scale: lay.Scale { num: scale, den: 1 },
-    }
-    let wide = c.wide * scale
-    let high = c.high * scale
-    let places = lay.arrange(c.v, wide, high, s.scale, s.theme, f)
+    let style = marks.Style { theme: theme.usual(), dark: dark, scale: copy s }
+    let wide = lay.px(s, c.wide)
+    let high = lay.px(s, c.high)
+    let places = lay.arrange(c.v, wide, high, style.scale, style.theme, f)
     var p = marks.picture()
-    marks.build(mut p, c.v, places, s, c.touch, f, mut files)
+    marks.build(mut p, c.v, places, style, c.touch, f, mut files)
     var b = pigment.bitmap(wide, high, pigment.BGRX)?
     draw.paint(mut b, p, marks.changes(marks.picture(), p), mut k, mut f)
     print("size {wide} {high}")
@@ -320,7 +324,83 @@ fn show(name: str, scene: Scene, dark: bool, scale: int) -> !int {
     0
 }
 
+fn show(name: str, scene: Scene, dark: bool, scale: int) -> !int {
+    show_at(name, scene, dark, lay.Scale { num: scale, den: 1 }, "{scale}", "")?
+}
+
+// A line of the window: so high, with one text that fills it.
+fn line(mut v: page.Page, high: int, s: str, l: page.Look) {
+    var b = page.box(page.FILL, high)
+    b.across = page.CENTRE
+    page.row(mut v, "", b)
+    var wide = copy l
+    wide.wide = page.FILL
+    page.text(mut v, "", s, wide)
+    page.end(mut v)
+}
+
+fn outlines() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 4))
+    line(mut v, 20, "Documents", page.look(theme.TEXT))
+    var small = page.look(theme.QUIET)
+    small.style = page.SMALL
+    small.along = page.END
+    line(mut v, 20, "42 things, 1.5 GB", small)
+    page.row(mut v, "buttons", page.box(page.FILL, 28))
+    page.button(mut v, "save", "Save As", true, true)
+    page.end(mut v)
+    var cut = page.look(theme.TEXT)
+    cut.cut = page.CUT_MIDDLE
+    line(mut v, 20, "A rather long name of a picture.jpg", cut)
+    page.field(mut v, "name", "New name", "AV Åse, Tyr", 1, 0, "", page.FILL)
+    page.space(mut v, 4)
+    var p = page.look(theme.TEXT)
+    p.wide = page.FILL
+    page.paragraph(
+        mut v,
+        "",
+        "Nothing was deleted: the disk is full, and a well-known folder stays where it is.",
+        p,
+    )
+    page.end(mut v)
+    var t = marks.untouched()
+    t.focused = "/in/name"
+    Scene { v: v, wide: 200, high: 200, touch: t }
+}
+
 fn main() -> !int {
+    let words = env_args()
+    if words.len > 0 {
+        for dark in [true, false] {
+            let _1 = show_at(
+                "letters",
+                outlines(),
+                dark,
+                lay.Scale { num: 1, den: 1 },
+                "1",
+                words[0],
+            )?
+            let _2 = show_at(
+                "letters",
+                outlines(),
+                dark,
+                lay.Scale { num: 3, den: 2 },
+                "1.5",
+                words[0],
+            )?
+            let _3 = show_at(
+                "letters",
+                outlines(),
+                dark,
+                lay.Scale { num: 2, den: 1 },
+                "2",
+                words[0],
+            )?
+        }
+        print("DONE scenes")
+        return 0
+    }
     for scale in 1..3 {
         for dark in [true, false] {
             let _a = show("panel", panel(), dark, scale)?

@@ -331,6 +331,12 @@ scenes.frame-dark-1
 scenes.frame-dark-2
 scenes.frame-light-1
 scenes.frame-light-2
+scenes.letters-dark-1
+scenes.letters-dark-1.5
+scenes.letters-dark-2
+scenes.letters-light-1
+scenes.letters-light-1.5
+scenes.letters-light-2
 window.first
 window.picture
 window.hover

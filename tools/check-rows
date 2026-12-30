@@ -40,6 +40,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / ".wolf-bin" / "bin"
 WORK = ROOT / ".work" / "rows"
+# The font that the default theme names.
+INTER = ROOT / ".deps/glyph/fonts/inter/Inter-Regular.ttf"
 ENGINES = ("native", "checked", "lupin")
 SECONDS = 300
 
@@ -135,6 +137,9 @@ def plain(family, engines, wanted, failures):
     if family in ("changes", "lay") and "native" in engines:
         out, end = observe("native", home, ["long"])
         judge(f"native {family}, long", out, end, wanted, failures)
+    if family == "changes" and "native" in engines:
+        out, end = observe("native", home, ["long", INTER])
+        judge("native changes, with a font", out, end, wanted, failures)
 
 
 def scenes(wanted, failures):
@@ -142,11 +147,13 @@ def scenes(wanted, failures):
     build(home)
     out, end = observe("native", home, [])
     made = {}
-    for part in out.split("scene ")[1:]:
-        name, picture = part.split("\n", 1)
-        made["scenes." + name] = picture.split("end\n")[0]
-    if end != "exit 0" or "DONE scenes" not in out:
-        failures.append(f"native scenes: did not finish, {end}")
+    for words in ([], [INTER]):
+        out, end = observe("native", home, words)
+        for part in out.split("scene ")[1:]:
+            name, picture = part.split("\n", 1)
+            made["scenes." + name] = picture.split("end\n")[0]
+        if end != "exit 0" or "DONE scenes" not in out:
+            failures.append(f"native scenes: did not finish, {end}")
     for name in sorted(set(made) - set(wanted)):
         failures.append(f"native scenes: {name} is not a row")
     for name in wanted:

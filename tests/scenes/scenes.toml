@@ -368,3 +368,44 @@ draw = [
     "wash 60 20 51 41 48 accent",
     "frame 60 20 51 41 0 1 accent",
 ]
+
+# A window with letters from a font file, `font`, at 1, 3/2 and 2. Its steps are others: a box in points, and a text in it whose
+# width and place in the box the second drawer works out. SIZE is body or small, for the theme's 13 and 11 points.
+#
+#   flat X Y W H ROLE                       as above
+#   start X Y W H SIZE ROLE TEXT            at the box's left, cut at the end if it is too long
+#   end X Y W H SIZE ROLE TEXT              at its right
+#   middle X Y W H SIZE ROLE TEXT           at its left, and cut in the middle
+#   button X Y H R GROUND ROLE TEXT         as wide as its text and 12 at each side
+#   field X Y W H A B TEXT                  with the keyboard, and the bytes from A to B selected
+#   lines X Y W ROLE TEXT                   as many lines as it needs
+#
+# For X, +N is N points to the right of the last thing, and for Y below it, or at its height if that was a button. A height of 0
+# is that of a line.
+
+[[scene]]
+name = "letters"
+font = "Inter"
+size = [200, 200]
+draw = [
+    "flat 0 0 200 200 sheet",
+    "start 8 8 184 20 body text Documents",
+    "end 8 32 184 20 small quiet 42 things, 1.5 GB",
+    "button 8 56 28 6 fill on_fill Save As",
+    "middle 8 88 184 20 body text A rather long name of a picture.jpg",
+    "field 8 112 184 28 0 1 AV Åse, Tyr",
+    "lines 8 152 184 text Nothing was deleted: the disk is full, and a well-known folder stays where it is.",
+]
+
+# The window of tests/window/main.lu.
+[[scene]]
+name = "window-font"
+font = "Inter"
+size = [240, 120]
+draw = [
+    "flat 0 0 240 120 strip",
+    "start 12 12 216 0 body text Pressed 0 times",
+    "button 12 +8 28 6 control text One",
+    "button +8 +0 28 6 control text Two",
+    "button +8 +0 28 6 control off Off",
+]
