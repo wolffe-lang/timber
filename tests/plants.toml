@@ -261,7 +261,7 @@ file = "marks/marks.lu"
 within = "pub fn build("
 edits = [["    (mut p.bytes).reset()\n", ""]]
 families = ["window"]
-red = ["window.steady", "window.steady.used", "window.steady.own"]
+red = ["window.steady", "window.steady.used", "window.steady.own", "window.steady.font"]
 
 [[plant]]
 name = "take a wider border than before"
@@ -679,7 +679,7 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["    region part {\n", "    if true {\n"]]
 families = ["window"]
-red = ["window.steady.used"]
+red = ["window.steady.used", "window.steady.font"]
 
 [[plant]]
 name = "keep a little at every wake of a program's own wait"
@@ -1081,6 +1081,7 @@ red = [
     "window.steady",
     "window.steady.used",
     "window.steady.own",
+    "window.steady.font",
     "window.server.gone",
     "window.server.gone.list",
     "window.server.gone.lazy",

@@ -378,6 +378,7 @@ window.runner
 window.steady
 window.steady.used
 window.steady.own
+window.steady.font
 window.server.gone
 window.server.gone.list
 window.lazy
