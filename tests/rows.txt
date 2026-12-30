@@ -250,6 +250,7 @@ edit.turns
 edit.model
 field.keys
 field.letters
+field.clipboard
 field.ends
 field.pointer
 field.nearest
@@ -388,6 +389,11 @@ window.hold.again
 window.hold.down
 window.heads
 window.field
+window.field.copy
+window.field.cut
+window.field.paste
+window.field.paste.none
+window.field.copy.none
 window.field.turn
 window.frame
 window.idle

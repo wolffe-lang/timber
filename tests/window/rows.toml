@@ -742,6 +742,84 @@ key escape
 wait title still name
 '''
 
+# The clipboard, which the server keeps. The program hears of nothing but a changed text.
+[[row]]
+name = "window.field.copy"
+run = ["field"]
+steps = '''
+wait windows 1
+copy before
+key tab
+key ctrl+c
+wait clipboard name
+key enter
+wait title named name at /all/name
+'''
+
+# What is cut is on the clipboard before it is gone from the text.
+[[row]]
+name = "window.field.cut"
+run = ["field"]
+steps = '''
+wait windows 1
+key tab
+key ctrl+x
+type x
+wait clipboard name
+key ctrl+v
+key enter
+wait title named xname at /all/name
+'''
+
+# All of it at once: what comes after a paste waits until the text is there.
+[[row]]
+name = "window.field.paste"
+run = ["field"]
+steps = '''
+wait windows 1
+copy wölf 🐺
+key tab
+key ctrl+v
+type x
+key ctrl+v
+key backspace
+type y
+key enter
+wait title named wölf 🐺xwölf y at /all/name
+'''
+
+# An empty clipboard gives nothing, and what waited for it is told.
+[[row]]
+name = "window.field.paste.none"
+run = ["field"]
+steps = '''
+wait windows 1
+copy
+key tab
+key end
+key ctrl+v
+type z
+key enter
+wait title named namez at /all/name
+'''
+
+# With nothing selected nothing is copied, and what was copied before stays.
+[[row]]
+name = "window.field.copy.none"
+run = ["field"]
+steps = '''
+wait windows 1
+copy before
+key tab
+key end
+key ctrl+c
+key ctrl+x
+type z
+key enter
+wait title named namez at /all/name
+wait clipboard before
+'''
+
 # Several letters and Enter in one turn, while the program sleeps: none is lost, and Enter comes after all of them.
 [[row]]
 name = "window.field.turn"
