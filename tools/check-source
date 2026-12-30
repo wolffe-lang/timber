@@ -31,7 +31,7 @@ USES = {
     "page": set(),
     "pick": set(),
     "edit": {"timber.letters"},
-    "letters": {"pigment", "timber.unicode"},
+    "letters": {"glyph", "pigment", "timber.unicode"},
     "lay": {"pigment", "timber.letters", "timber.theme", "timber.page"},
     "marks": {"pigment", "timber.icons", "timber.lay", "timber.letters", "timber.theme", "timber.page"},
     "draw": {"pigment", "timber.letters", "timber.marks"},

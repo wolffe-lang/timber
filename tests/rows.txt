@@ -81,6 +81,7 @@ letters.widest
 letters.draw.twice
 letters.draw.missing
 letters.rescale
+letters.font.none
 letters.draw.again
 lay.px.nearest
 lay.px.known

@@ -45,7 +45,7 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 | `theme/` | the theme file, its parser, the names of colours and measures, and which file has the letters of a font |
 | `icons/` | from an icon's name to its file. `icons/set/` holds the pictures, and `names.txt` there says which there are |
 | `page/` | what a program says about its window |
-| `letters/` | widths, cutting, lines and the letters: for now the 8x16 font of [pigment](https://github.com/wolffe-lang/pigment) |
+| `letters/` | widths, cutting, lines and the letters: from a font file with [glyph](https://github.com/wolffe-lang/glyph), or the 8x16 font of [pigment](https://github.com/wolffe-lang/pigment) if there is none |
 | `lay/` | from the description to places in pixels |
 | `marks/` | from places to marks, and what differs between two lists of them |
 | `draw/` | from marks to pixels, through pigment |

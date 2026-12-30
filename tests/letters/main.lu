@@ -107,6 +107,12 @@ fn main() -> int {
     let before = drawn(mut f, "é", 8, 16)
     for cp in 0x2500..0x2540 { let _other = drawn(mut f, "{cp as char}", 8, 16) }
     check("letters.draw.again", drawn(mut f, "é", 8, 16) == before && before.contains("#"), before)
+    // What is no font changes nothing, and neither do its sizes.
+    let none = letters.take_font(mut f, "no-such-file", [832])
+    let text = letters.take_font(mut f, "main.lu", [832])
+    letters.resize(mut f, [1664])
+    let kept = "{none} {text} {letters.has_font(f)} {letters.width(f, "abc", 832)}"
+    check("letters.font.none", kept == "not_found bad_font false 24", kept)
     letters.end(take f)
     letters.end(take g)
     letters.end(take half)
