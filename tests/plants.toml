@@ -215,7 +215,7 @@ file = "ui/ui.lu"
 within = "fn put("
 edits = [["if parts.len == 0 && !u.is_owed_size then return", "if false then return"]]
 families = ["window"]
-red = ["window.alike", "window.different", "window.idle", "window.newest", "window.list.idle", "window.keys.nothing"]
+red = ["window.alike", "window.different", "window.idle", "window.newest", "window.list.idle", "window.keys.nothing", "window.turn"]
 
 [[plant]]
 name = "wake once a second to see whether something happened"
@@ -585,7 +585,7 @@ edits = [["        u.hurries = true\n", ""]]
 families = ["window"]
 red = ["window.hold.delete", "window.hold.sort", "window.hold.quiet", "window.focus.keys", "window.focus.press",
        "window.alike", "window.different", "window.light", "window.list.turn", "window.newest", "window.paced",
-       "window.wrong", "window.keys", "window.focus", "window.list.first", "window.steady", "window.field",
+       "window.wrong", "window.keys", "window.focus", "window.list.first", "window.steady", "window.turn", "window.field",
        "window.field.turn"]
 
 [[plant]]
@@ -1029,6 +1029,8 @@ red = [
     "window.press.taken.back",
     "window.keys",
     "window.own.wait",
+    "window.own.forgets",
+    "window.turn",
     "window.resize",
     "window.alike",
     "window.different",
