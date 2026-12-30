@@ -282,9 +282,10 @@ click
 wait title opened 1
 '''
 
+# The program describes its window only when it is given a reason, so what it shows is not put right by a later turn.
 [[row]]
 name = "window.list.first"
-run = ["list"]
+run = ["list", "sparing"]
 steps = '''
 wait windows 1
 pause 500
