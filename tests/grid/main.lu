@@ -196,7 +196,7 @@ fn main() -> int {
     ]
     var lines = ""
     for name in names {
-        for part in letters.few_lines(f, name, 13, 94, 2) { lines = lines + part + "|" }
+        for part in letters.few_lines(f, name, 832, 94, 2) { lines = lines + part + "|" }
     }
     check("grid.names", lines == "short.txt|a holiday|by th….jpeg|abcdefghijk|lmnop….jpeg|", lines)
 

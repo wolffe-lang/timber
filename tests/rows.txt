@@ -63,6 +63,7 @@ page.wrong.key
 letters.width
 letters.width.control
 letters.width.clusters
+letters.caret
 letters.fit.whole
 letters.fit.end
 letters.fit.middle

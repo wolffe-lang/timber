@@ -45,7 +45,7 @@ fn one(
     } else if m.kind == marks.FRAME {
         pigment.outline_round(mut b, a, mut k.shapes, pigment.round(m.at, m.size), m.thick, ink)
     } else if m.kind == marks.LETTERS {
-        letters.draw(mut b, a, m.at.x, m.at.y, p.bytes, m.from, m.to, mut f, ink)
+        letters.draw(mut b, a, m.at.x, m.at.y, p.bytes, m.from, m.to, m.size, mut f, ink)
     } else {
         // Until icons can be drawn, every one of them is the plain shape for one that is missing.
         let side = m.at.w

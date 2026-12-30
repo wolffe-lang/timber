@@ -665,7 +665,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
     out.frame = copy a.frame
     out.text = typed
     if kind == EDITED && a.how == edit.PLACE {
-        let size = lay.style_px(u.style.theme, u.style.scale, page.BODY)
+        let size = lay.letter_size(u.style.theme, u.style.scale, page.BODY)
         out.at = letters.nearest(u.face, hands.value(u.hands, a.path), size, a.x)
         // The pointer moved, but not as far as another character.
         if a.extends && out.at == hands.caret(u.hands, a.path) {

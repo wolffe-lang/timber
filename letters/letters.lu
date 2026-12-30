@@ -2,6 +2,8 @@
 //!
 //! Until there are fonts with outlines, everything is drawn with the console's font of 8 by 16 pixels, enlarged by whole
 //! steps. Every size of text looks the same then. What this module gives will stay as it is; what is in it will not.
+//!
+//! Sizes are in 64ths of a pixel, as `theme.letter_size` gives them. Every other length is in whole pixels.
 
 use pigment
 use timber.unicode
@@ -61,7 +63,7 @@ pub fn end(take f: Face) {
     pigment.end_font(take f.font)
 }
 
-/// How high a line is, in pixels, for text of this size in pixels.
+/// How high a line of text of this size is.
 pub fn height(f: Face, _size: int) -> int {
     pigment.CELL_H * f.step
 }
@@ -124,10 +126,16 @@ fn cells(b: List[byte], from: int, to: int) -> int {
     n
 }
 
-/// How wide a text of this size is, in pixels.
+/// How wide a text of this size is.
 pub fn width(f: Face, s: str, _size: int) -> int {
     let b = s.bytes()
     cells(b, 0, b.len) * cell(f)
+}
+
+/// How far from the beginning of a text a caret stands before the byte `at`, where a character begins, or at the end. It is not
+/// always the width of what is before it: with some fonts two letters stand closer together.
+pub fn caret(f: Face, s: str, _size: int, at: int) -> int {
+    cells(s.bytes(), 0, at) * cell(f)
 }
 
 /// Which place between two characters is the nearest to `x` pixels from the beginning of a text, in bytes.
@@ -272,7 +280,7 @@ fn put(mut f: Face, place: int, cp: int) -> bool {
     true
 }
 
-/// Draw the bytes `from` and up to before `to`, which are UTF-8, as one line with its corner at x, y. A letter that the font
+/// Draw the bytes `from` and up to before `to`, which are UTF-8, as one line of this size with its corner at x, y. A letter that the font
 /// lacks is a frame of its width.
 pub fn draw(
     mut dst: pigment.Bitmap,
@@ -282,6 +290,7 @@ pub fn draw(
     b: List[byte],
     from: int,
     to: int,
+    _size: int,
     mut f: Face,
     ink: pigment.Color,
 ) {

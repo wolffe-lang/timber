@@ -299,9 +299,10 @@ fn make_room(mut w: Side, v: page.Page, k: Kin, list: int, strip: int) {
     }
 }
 
-/// The size of a style of text, in pixels.
-pub fn style_px(t: theme.Theme, s: Scale, style: int) -> int {
-    px(s, theme.measure(t, if style == page.SMALL then theme.SMALL else theme.BODY))
+/// The size of a style of text, in 64ths of a pixel, as `letters` takes it.
+pub fn letter_size(t: theme.Theme, s: Scale, style: int) -> int {
+    let points = theme.measure(t, if style == page.SMALL then theme.SMALL else theme.BODY)
+    theme.letter_size(points, s.num, s.den)
 }
 
 /// The room at each side of a button's label, in points.
@@ -316,13 +317,13 @@ const FIELD_WIDE: int = 200
 // How wide a thing is by itself, if it holds no others.
 fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
     if n.kind == page.TEXT {
-        letters.width(f, n.text, style_px(t, s, n.style))
+        letters.width(f, n.text, letter_size(t, s, n.style))
     } else if n.kind == page.PARAGRAPH {
-        letters.widest(f, n.text, style_px(t, s, n.style))
+        letters.widest(f, n.text, letter_size(t, s, n.style))
     } else if n.kind == page.ICON || n.kind == page.DOT {
         px(s, n.points)
     } else if n.kind == page.BUTTON {
-        letters.width(f, n.text, style_px(t, s, page.BODY)) + 2 * px(s, LABEL_ROOM)
+        letters.width(f, n.text, letter_size(t, s, page.BODY)) + 2 * px(s, LABEL_ROOM)
     } else if n.kind == page.FIELD {
         px(s, FIELD_WIDE)
     } else {
@@ -336,19 +337,19 @@ pub const NAME_ROOM: int = 6
 
 /// The lines of a name in a grid.
 pub fn name_lines(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face) -> List[str] {
-    letters.few_lines(f, n.text, style_px(t, s, n.style), wide - 2 * px(s, NAME_ROOM), 2)
+    letters.few_lines(f, n.text, letter_size(t, s, n.style), wide - 2 * px(s, NAME_ROOM), 2)
 }
 
 fn own_height(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face) -> int {
     if n.kind == page.TEXT {
-        letters.height(f, style_px(t, s, n.style))
+        letters.height(f, letter_size(t, s, n.style))
     } else if n.kind == page.PARAGRAPH {
-        let size = style_px(t, s, n.style)
+        let size = letter_size(t, s, n.style)
         letters.lines(f, n.text, size, wide).len * letters.height(f, size)
     } else if n.kind == page.ICON || n.kind == page.DOT {
         px(s, n.points)
     } else if n.kind == page.NAME {
-        let size = style_px(t, s, n.style)
+        let size = letter_size(t, s, n.style)
         name_lines(n, wide, s, t, f).len * letters.height(f, size)
     } else if n.kind == page.BUTTON || n.kind == page.FIELD {
         px(s, theme.measure(t, theme.CONTROL_HIGH))
@@ -490,9 +491,9 @@ fn shifted(how: int, room: int, length: int) -> int {
 
 // The text of a field moves as little as brings its caret into sight, and never leaves room at its end that it could fill.
 fn field_shift(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face) -> int {
-    let size = style_px(t, s, page.BODY)
+    let size = letter_size(t, s, page.BODY)
     let room = larger(0, wide - 2 * px(s, FIELD_ROOM))
-    let caret = letters.width(f, n.value[0..n.caret], size)
+    let caret = letters.caret(f, n.value, size, n.caret)
     let most = larger(0, letters.width(f, n.value, size) + hair(s) - room)
     var shift = smaller(n.shift, most)
     if caret + hair(s) - shift > room { shift = caret + hair(s) - room }

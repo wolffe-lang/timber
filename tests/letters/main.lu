@@ -8,13 +8,13 @@ fn check(name: str, ok: bool, got: str) {
 }
 
 fn cuts(name: str, f: letters.Face, s: str, room: int, middle: bool, want: str) {
-    let got = letters.fit(f, s, 13, room, middle)
+    let got = letters.fit(f, s, 832, room, middle)
     check(name, got == want, got)
 }
 
 fn breaks(name: str, f: letters.Face, s: str, room: int, want: str) {
     var got = ""
-    for l in letters.lines(f, s, 13, room) { got = got + l + "|" }
+    for l in letters.lines(f, s, 832, room) { got = got + l + "|" }
     check(name, got == want, got)
 }
 
@@ -30,6 +30,7 @@ fn drawn(mut f: letters.Face, s: str, wide: int, high: int) -> str {
         bytes,
         0,
         bytes.len,
+        832,
         mut f,
         pigment.rgb(255, 255, 255),
     )
@@ -48,14 +49,19 @@ fn main() -> int {
     var f = letters.face(1, 1) else return 1
     var g = letters.face(2, 1) else return 1
     let half = letters.face(3, 2) else return 1
-    let sizes = "{letters.width(f, "abc", 13)} {letters.width(g, "abc", 26)} {letters.height(f, 13)} {letters.height(g, 26)} {letters.width(half, "a", 20)}"
+    let sizes = "{letters.width(f, "abc", 832)} {letters.width(g, "abc", 1664)} {letters.height(f, 832)} {letters.height(g, 1664)} {letters.width(half, "a", 1248)}"
     check("letters.width", sizes == "24 48 16 32 16", sizes)
     // A control character is a frame of two cells, so that no file name hides one.
-    let control = "{letters.width(f, "a\tb", 13)} {letters.width(f, "\u{1b}", 13)} {letters.width(f, "\u{e9}", 13)}"
+    let control = "{letters.width(f, "a\tb", 832)} {letters.width(f, "\u{1b}", 832)} {letters.width(f, "\u{e9}", 832)}"
     check("letters.width.control", control == "32 16 8", control)
     // Two that are wide, a letter with a mark on it, and a family of three that is one sign.
-    let wide = "{letters.width(f, "日本", 13)} {letters.width(f, "e\u{301}", 13)} {letters.width(f, "👨‍👩‍👧", 13)} {letters.width(f, "", 13)}"
+    let wide = "{letters.width(f, "日本", 832)} {letters.width(f, "e\u{301}", 832)} {letters.width(f, "👨‍👩‍👧", 832)} {letters.width(f, "", 832)}"
     check("letters.width.clusters", wide == "32 8 16 0", wide)
+
+    // Before a letter and its accent, behind them, and at the end; at twice the scale twice as far.
+    let s = "ae\u{301}日b"
+    let carets = "{letters.caret(f, s, 832, 0)} {letters.caret(f, s, 832, 1)} {letters.caret(f, s, 832, 4)} {letters.caret(f, s, 832, s.len)} {letters.caret(g, s, 1664, 4)}"
+    check("letters.caret", carets == "0 8 16 40 32", carets)
 
     cuts("letters.fit.whole", f, "folder", 48, false, "folder")
     cuts("letters.fit.end", f, "folder", 47, false, "fold…")
@@ -73,8 +79,8 @@ fn main() -> int {
     breaks("letters.lines.narrow", f, "ab", 3, "a|b|")
     check(
         "letters.widest",
-        letters.widest(f, "one\nthree\n", 13) == 40,
-        "{letters.widest(f, "one\nthree\n", 13)}",
+        letters.widest(f, "one\nthree\n", 832) == 40,
+        "{letters.widest(f, "one\nthree\n", 832)}",
     )
 
     // A dash from the font file, by hand: ENCODING 45 is one line of the sixteen.

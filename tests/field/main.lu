@@ -172,7 +172,7 @@ fn main() -> int {
     // One of 8 pixels and one of 16. From the middle of a letter on, the place behind it is nearer.
     var near = ""
     for x in [-5, 3, 4, 8, 15, 16, 27, 28, 99] {
-        near = near + "{letters.nearest(f, "a\u{65e5}b", 13, x)} "
+        near = near + "{letters.nearest(f, "a\u{65e5}b", 832, x)} "
     }
     check("field.nearest", near == "0 0 1 1 1 4 4 5 5 ", near)
 

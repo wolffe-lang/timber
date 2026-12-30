@@ -33,7 +33,7 @@ pub struct Mark {
     pub ink: int,
     /// An icon's second tone.
     pub second: int,
-    /// The radius of corners, or an icon's number.
+    /// The radius of corners, an icon's number, or the size of letters in 64ths of a pixel.
     pub size: int,
     /// The thickness of a frame, or the strength of an icon.
     pub thick: int,
@@ -161,6 +161,7 @@ fn write(
     if s == "" then return
     let at = pigment.rect(x, y, letters.width(f, s, size), letters.height(f, size))
     var m = mark(LETTERS, at, clip, ink)
+    m.size = size
     m.from = p.bytes.len
     m.to = keep(mut p, s)
     add(mut p, take m)
@@ -172,7 +173,7 @@ fn spare(room: int, length: int, how: int) -> int {
 }
 
 fn of_text(mut p: Picture, n: page.Node, o: lay.Place, s: Style, f: letters.Face) {
-    let size = lay.style_px(s.theme, s.scale, n.style)
+    let size = lay.letter_size(s.theme, s.scale, n.style)
     let ink = faded(colour(s, n.ink), n.strength)
     let high = letters.height(f, size)
     if n.kind == page.TEXT {
@@ -241,7 +242,7 @@ fn of_button(
     let ink = if !n.enabled then theme.OFF else if strong then theme.ON_FILL else theme.TEXT
     let radius = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
     shape(mut p, o.at, o.clip, radius, colour(s, ground))
-    let size = lay.style_px(s.theme, s.scale, page.BODY)
+    let size = lay.letter_size(s.theme, s.scale, page.BODY)
     let text = letters.fit(f, n.text, size, o.at.w, false)
     let x = o.at.x + spare(o.at.w, letters.width(f, text, size), page.CENTRE)
     let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
@@ -274,7 +275,7 @@ fn of_field(
 ) {
     let radius = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
     shape(mut p, o.at, o.clip, radius, colour(s, theme.CONTROL))
-    let size = lay.style_px(s.theme, s.scale, page.BODY)
+    let size = lay.letter_size(s.theme, s.scale, page.BODY)
     let high = letters.height(f, size)
     let pad = lay.px(s.scale, lay.FIELD_ROOM)
     let y = o.at.y + spare(o.at.h, high, page.CENTRE)
@@ -295,8 +296,8 @@ fn of_field(
     }
     let from = if n.caret < n.anchor then n.caret else n.anchor
     let to = if n.caret < n.anchor then n.anchor else n.caret
-    let left = x + letters.width(f, n.value[0..from], size)
-    let right = x + letters.width(f, n.value[0..to], size)
+    let left = x + letters.caret(f, n.value, size, from)
+    let right = x + letters.caret(f, n.value, size, to)
     // The selection stays in sight without the keyboard, but is not what the eye goes to.
     if from < to {
         let ground = if live then theme.FILL else theme.FILL_IDLE
@@ -438,7 +439,7 @@ fn of_name(
     touch: Touch,
     f: letters.Face,
 ) {
-    let size = lay.style_px(s.theme, s.scale, v.nodes[i].style)
+    let size = lay.letter_size(s.theme, s.scale, v.nodes[i].style)
     let high = letters.height(f, size)
     let parts = lay.name_lines(v.nodes[i], o.at.w, s.scale, s.theme, f)
     let up = v.nodes[i].up
@@ -518,7 +519,7 @@ fn of_head(
     let order = v.nodes[i].order
     let over = v.nodes[i].enabled && touch.hovered == path
     let ink = colour(s, if over || order != page.UNSORTED then theme.TEXT else theme.QUIET)
-    let size = lay.style_px(s.theme, s.scale, page.SMALL)
+    let size = lay.letter_size(s.theme, s.scale, page.SMALL)
     let dot = lay.hair(s.scale)
     let arrow = if order == page.UNSORTED then 0 else (ARROW_WIDE + ARROW_ROOM) * dot
     let room = if o.at.w > arrow then o.at.w - arrow else 0
