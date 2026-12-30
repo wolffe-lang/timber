@@ -385,6 +385,9 @@ window.server.gone.lazy
 window.server.gone.deaf
 window.no.server
 window.other.build
+window.font
+window.font.scale
+window.font.none
 window.keys.gone
 window.keys.nothing
 window.keys.alive

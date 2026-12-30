@@ -185,7 +185,7 @@ fn many(mut u: ui.Ui, name: str, n: int, times: int, alike: bool) {
 
 fn main() -> int {
     let wish = ui.Wish { name: "timber-rows", title: "ready", wide: 240, high: 120, dark: true }
-    var u = ui.open(wish) else |e| {
+    var u = ui.open_with(wish, env_get("FONTS") else "") else |e| {
         var err = fs.stderr()
         fs.write(mut err, "no window: {e}\n") else |_| {}
         return 1

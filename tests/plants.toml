@@ -692,7 +692,7 @@ red = ["window.steady.own"]
 [[plant]]
 name = "go on without windows when the server is of another build"
 file = "ui/ui.lu"
-within = "pub fn open("
+within = "pub fn open_with("
 edits = [["if desk.id == 0 {", "if false {"]]
 families = ["window"]
 red = ["window.other.build"]
@@ -1095,14 +1095,14 @@ red = [
 [[plant]]
 name = "compare the corners that the server cuts as well"
 file = "tools/check-rows"
-edits = [["        cut = CUT if y >= high - CUT else 0\n", "        cut = 0\n"]]
+edits = [["        cut = corner if y >= high - corner else 0\n", "        cut = 0\n"]]
 families = ["runner"]
 red = ["runner.pictures"]
 
 [[plant]]
 name = "leave out the lowest rows of a window with its corners"
 file = "tools/check-rows"
-edits = [["        cut = CUT if y >= high - CUT else 0\n", "        cut = CUT if y >= high - CUT else 0\n        if cut and y < high - 1:\n            continue\n"]]
+edits = [["        cut = corner if y >= high - corner else 0\n", "        cut = corner if y >= high - corner else 0\n        if cut and y < high - 1:\n            continue\n"]]
 families = ["runner"]
 red = ["runner.pictures"]
 

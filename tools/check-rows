@@ -145,7 +145,6 @@ def plain(family, engines, wanted, failures):
 def scenes(wanted, failures):
     home = stage("scenes")
     build(home)
-    out, end = observe("native", home, [])
     made = {}
     for words in ([], [INTER]):
         out, end = observe("native", home, words)
@@ -341,7 +340,7 @@ def pixels(text):
 CUT = int(re.search(r"^round = (\d+)$", (ROOT / "theme/default.theme").read_text(), re.M)[1])
 
 
-def lies(screen, golden, beside):
+def lies(screen, golden, beside, corner=CUT):
     """Whether the window on the screen is the golden picture, or how near it came. `beside` is not compared, nor are the squares
     that hold the round corners."""
     _, _, there = pixels(screen)
@@ -349,18 +348,18 @@ def lies(screen, golden, beside):
     x0, y0, w0, h0 = beside
     keep = []
     for y in range(high):
-        cut = CUT if y >= high - CUT else 0
+        cut = corner if y >= high - corner else 0
         for a, b in ([(cut, x0), (x0 + w0, wide - cut)] if y0 <= y < y0 + h0 else [(cut, wide - cut)]):
             if a < b:
                 keep.append((y, a, b, want[y][a:b]))
     # The lowest row between the corners tells where the window may be. Around it much may have the colour of that row: then the line with the most
     # colours decides, so it is compared first.
     keep.sort(key=lambda some: -len(set(some[3])))
-    foot, places = want[high - 1][CUT:wide - CUT], []
+    foot, places = want[high - 1][corner:wide - corner], []
     for y in range(len(there) - high + 1):
         line = there[y + high - 1]
         for x in range(len(line) - wide + 1):
-            if line[x + CUT] == foot[0] and line[x + CUT:x + wide - CUT] == foot:
+            if line[x + corner] == foot[0] and line[x + corner:x + wide - corner] == foot:
                 if all(there[y + n][x + a:x + b] == part for n, a, b, part in keep):
                     return ""
                 places.append((x, y))
@@ -476,6 +475,8 @@ def window(server, wanted, quiet, failures):
         (at / "server").mkdir(mode=0o700)
         return at
 
+    fonts = ROOT / ".deps/glyph/fonts"
+
     def variables(at):
         return {"PATH": "/usr/bin:/bin", "HOME": f"{at}/home", "LANG": "C.UTF-8"}
 
@@ -484,11 +485,12 @@ def window(server, wanted, quiet, failures):
         if wrong:
             failures.append(f"native window: {name} (got {str(wrong).strip()[-700:]!r})")
 
-    def play(at, steps, *more, through=None):
+    def play(at, steps, *more, through=None, fonts="", scale="1/1"):
         """Starts the server with the steps to play, and the program in it, if need be `through` a relay that listens there."""
         (at / "steps").write_text(steps)
-        guest = [*(["/usr/bin/env", f"HORIZON_SOCKET={through}"] if through else []), program, *more]
-        args = [server, "--scenario", at / "steps", at / "server", "--", *noting(at / "guest", guest)]
+        told = [f"HORIZON_SOCKET={through}"] * bool(through) + [f"FONTS={fonts}"] * bool(fonts)
+        guest = [*(["/usr/bin/env", *told] if told else []), program, *more]
+        args = [server, "--scale", scale, "--scenario", at / "steps", at / "server", "--", *noting(at / "guest", guest)]
         with (at / "said").open("w") as said:
             host = start(args, noted=at / "guest", cwd=at / "home", env=variables(at), stdout=said, stderr=subprocess.STDOUT)
         return host
@@ -619,16 +621,16 @@ def window(server, wanted, quiet, failures):
     judge_memory("window.steady", host, read)
     shutil.rmtree(at, ignore_errors=True)
 
-    # Nor does a window that is used, with the wait of ui and with one of the program's own: the pointer goes from one button to
-    # the other 1600 times, and each time the program wakes and may send a picture. It says how often it woke after 400 of them
-    # and in the end.
+    # Nor does a window that is used: with the wait of ui and with one of the program's own. The pointer
+    # goes from one button to the other 1600 times, and each time the program wakes and may send a picture. It says how often it woke
+    # after 400 of them and in the end.
     moves = [f"point {(20, 80)[n % 2]} 45\npause 4\n" for n in range(1600)]
     steps = "limit 60000\nwait windows 1\npause 500\n" + large + "".join(moves[:400]) + stand(1) + "".join(moves[400:]) + stand(2)
     used = []
-    for name, more in (("window.steady.used", []), ("window.steady.own", ["poll"])):
+    for name, more, there in (("window.steady.used", [], ""), ("window.steady.own", ["poll"], "")):
         at = place()
         os.mkfifo(at / "home" / "gate")
-        used.append((name, at, play(at, steps, *more), []))
+        used.append((name, at, play(at, steps, *more, fonts=there), []))
     for n in (1, 2):
         for _, at, _, read in used:
             read += look(at, n)
@@ -710,6 +712,28 @@ def window(server, wanted, quiet, failures):
     say("window.other.build", "" if fine else f"exit {code} {said}, changed {len(changed)} times")
     finish(host)
     shutil.rmtree(at, ignore_errors=True)
+
+    # With the theme's font on the whole way: the file, the letters of the window and the server's screen. Without it the window has
+    # the console's letters, and the program says why.
+    for name, there, shown, times, said in (
+            ("window.font", fonts, "window-font-dark-1", 1, ""), ("window.font.scale", fonts, "window-font-dark-1.5", 1.5, ""),
+            ("window.font.none", "nowhere", "window-dark-1", 1, "the font Inter is not used: nowhere/inter/Inter-Regular.ttf not_found\n")):
+        at = place()
+        size = f"{int(240 * times)} {int(120 * times)}"
+        steps = f"wait windows 1\nscreen 1279 799\nresize {size}\nwait size {size}\npause 500\nsave shown\n"
+        host = play(at, steps, fonts=there, scale="3/2" if times > 1 else "1/1")
+        try:
+            code = host.wait(timeout=60)
+            wrong = "" if code == 0 else f"exit {code} {(at / 'said').read_text()}"
+        except subprocess.TimeoutExpired:
+            wrong = "no end after 60 s"
+        finish(host)
+        if not wrong:
+            wrong = lies((at / "home/shown").read_text(), (ROOT / f"tests/scenes/goldens/{shown}.px").read_text(), [0, 0, 0, 0],
+                         int(CUT * times))
+        told = "".join(x + "\n" for x in (at / "said").read_text().splitlines() if "font" in x)
+        say(name, wrong or ("" if told == said else f"it says {told!r}"))
+        shutil.rmtree(at, ignore_errors=True)
 
     # Another window takes the keyboard and gives it back. A selection shows that, also one that came by a click, when there is no
     # ring; and a window in which nothing looks different is not even asked for a picture. The first program describes its window

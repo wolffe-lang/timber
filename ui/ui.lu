@@ -23,6 +23,7 @@
 //! without describing the window once more.
 
 use pigment
+use std.fs
 use std.poll
 use std.time
 use timber.draw
@@ -230,8 +231,15 @@ fn empty_slot() -> Slot {
     Slot { buffer: horizon.BufferId { id: 0 }, wide: 0, high: 0, held: false }
 }
 
-/// Open a window. It is shown once `show` has been called after the server gave it a size.
+/// Open a window with the letters of the theme's font, from the directory where a system keeps fonts. It is shown once `show` has
+/// been called after the server gave it a size.
 pub fn open(wish: Wish) -> Ui ! OpenErrors {
+    open_with(wish, theme.FONTS)?
+}
+
+/// The same with fonts from another directory, or with the console's letters if `fonts` is "". Those are also taken if the theme's
+/// font is not there or cannot be used, and then the error output says why.
+pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
     let face = letters.face(1, 1)?
     let tools = draw.tools(CORNERS)?
     let canvas = pigment.bitmap(1, 1, pigment.BGRX) else |_| { return no_memory }
@@ -295,7 +303,31 @@ pub fn open(wish: Wish) -> Ui ! OpenErrors {
     behind(mut u)
     let _open = horizon.window_open(mut u.k.client, u.window)
     horizon.write_ready(mut u.k)
+    // While the server thinks about the size.
+    if fonts != "" { take_font(mut u, fonts) }
     u
+}
+
+// The sizes in which there is text, for the scale that the window has.
+fn letter_sizes(u: Ui) -> List[int] {
+    [
+        lay.letter_size(u.style.theme, u.style.scale, page.BODY),
+        lay.letter_size(u.style.theme, u.style.scale, page.SMALL),
+    ]
+}
+
+fn take_font(mut u: Ui, fonts: str) {
+    let name = copy u.style.theme.interface
+    let path = theme.font_file(name, theme.REGULAR, fonts)
+    let sizes = letter_sizes(u)
+    let why = if path == "" {
+        "nobody knows its file"
+    } else {
+        letters.take_font(mut u.face, path, sizes)
+    }
+    if why == "" then return
+    var err = fs.stderr()
+    fs.write(mut err, "the font {name} is not used: {path} {why}\n") else |_| {}
 }
 
 /// Close the window and give everything back.
@@ -552,6 +584,8 @@ fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
         hands.rescale(mut u.hands, m.scale_num * u.style.scale.den, m.scale_den * u.style.scale.num)
         u.style.scale.num = m.scale_num
         u.style.scale.den = m.scale_den
+        let sizes = letter_sizes(u)
+        letters.resize(mut u.face, sizes)
     }
     let wide = if m.width > 0 then m.width else lay.px(s, u.usual_wide)
     let high = if m.height > 0 then m.height else lay.px(s, u.usual_high)
