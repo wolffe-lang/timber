@@ -1121,3 +1121,107 @@ within = "fn put_up("
 edits = [["    u.wants = false\n    \"\"", "    u.wants = false\n    send_newest(mut u)\n    \"\""]]
 families = ["window"]
 red = ["window.turn", "window.own.forgets"]
+
+[[plant]]
+name = "stand letters of a font on the top of their line"
+file = "letters/letters.lu"
+within = "pub fn draw("
+edits = [["let base = y + glyph.ascent(f.book, o)", "let base = y"]]
+families = ["scenes"]
+red = [
+    "scenes.letters-dark-1",
+    "scenes.letters-dark-1.5",
+    "scenes.letters-dark-2",
+    "scenes.letters-light-1",
+    "scenes.letters-light-1.5",
+    "scenes.letters-light-2",
+]
+
+[[plant]]
+name = "put the caret behind the width of what is before it"
+file = "letters/letters.lu"
+within = "pub fn caret("
+edits = [["glyph.caret_at(f.book, o, s, at)", "glyph.measure(f.book, o, s[0..at])"]]
+families = ["scenes"]
+red = [
+    "scenes.letters-dark-1",
+    "scenes.letters-dark-1.5",
+    "scenes.letters-dark-2",
+    "scenes.letters-light-1",
+    "scenes.letters-light-1.5",
+    "scenes.letters-light-2",
+]
+
+[[plant]]
+name = "cut every text of a font at its end"
+file = "letters/letters.lu"
+within = "pub fn fit("
+edits = [["if in_middle then glyph.MIDDLE else glyph.END", "glyph.END"]]
+families = ["scenes"]
+red = [
+    "scenes.letters-dark-1",
+    "scenes.letters-dark-1.5",
+    "scenes.letters-dark-2",
+    "scenes.letters-light-1",
+    "scenes.letters-light-1.5",
+    "scenes.letters-light-2",
+]
+
+[[plant]]
+name = "draw letters also where they reach out of their place"
+file = "draw/draw.lu"
+within = "pub fn paint("
+edits = [["let is_text = p.marks[i].kind == marks.LETTERS", "let is_text = false"]]
+families = ["changes"]
+red = ["changes.picture"]
+
+[[plant]]
+name = "keep the sizes of letters when the scale changes"
+file = "ui/ui.lu"
+within = "fn size("
+edits = [["        letters.resize(mut u.face, sizes)\n", ""]]
+families = ["window"]
+red = ["window.font.scale"]
+
+[[plant]]
+name = "do not say why a font is not used"
+file = "ui/ui.lu"
+within = "fn take_font("
+edits = [["if why == \"\" then return", "if why == why then return"]]
+families = ["window"]
+red = ["window.font.none"]
+
+[[plant]]
+name = "cut letters off below their line"
+file = "marks/marks.lu"
+within = "fn write("
+edits = [["letters.height(f, size) + 2 * more", "letters.height(f, size) + more"]]
+families = ["scenes"]
+red = [
+    "scenes.letters-dark-1",
+    "scenes.letters-light-1",
+]
+
+[[plant]]
+name = "cut the letters of a field off at their line"
+file = "marks/marks.lu"
+within = "fn of_field("
+edits = [["pigment.rect(right, o.at.y, o.at.x + o.at.w - right, o.at.h)", "pigment.rect(right, y, o.at.x + o.at.w - right, high)"]]
+families = ["scenes"]
+red = [
+    "scenes.letters-dark-1.5",
+    "scenes.letters-dark-2",
+    "scenes.letters-light-1.5",
+    "scenes.letters-light-2",
+]
+
+[[plant]]
+name = "cut a text off at its place"
+file = "marks/marks.lu"
+within = "fn of_text("
+edits = [["let clip = sight(o, around, letters.reach(f, size))", "let clip = copy o.clip"]]
+families = ["scenes"]
+red = [
+    "scenes.letters-dark-1",
+    "scenes.letters-light-1",
+]
