@@ -58,6 +58,15 @@ pub const AWAITS: int = 11
 /// A frame is drawn around rows: `frame` says which it touches.
 pub const FRAMED: int = 15
 
+/// What is selected in a field is to be copied: `selected` says it.
+pub const COPIES: int = 16
+
+/// And then to be taken out of the text.
+pub const CUTS: int = 17
+
+/// What was copied is wanted in a field.
+pub const PASTES: int = 18
+
 /// The key Home.
 pub const HOME: int = 1114186
 
@@ -145,6 +154,7 @@ struct Spot {
     value_from: int,
     value_to: int,
     caret: int,
+    anchor: int,
     start: int,
     // Of a grid: how many cells stand side by side, and how wide they are. A list has 1 and 0.
     across: int,
@@ -553,6 +563,7 @@ pub fn learn(
             value_from: to,
             value_to: to + v.nodes[i].value.len,
             caret: v.nodes[i].caret,
+            anchor: v.nodes[i].anchor,
             start: places[i].at.x + lay.px(s, lay.FIELD_ROOM) - places[i].shift,
             across: places[of].across,
             cell: places[of].cell,
@@ -829,6 +840,14 @@ fn field_key(h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
             -1
         }
         if how >= 0 then return edited(h, i, how, extends)
+        // C, X and V. A key that is held down pastes again, but there is nothing more to copy.
+        if word && !extends && symbol == 118 {
+            return on(PASTES, path_at(h, i), -1, -1)
+        }
+        if word && !extends && (symbol == 99 || symbol == 120) {
+            if again || h.spots[i].caret == h.spots[i].anchor then return act(NOTHING)
+            return on(if symbol == 99 then COPIES else CUTS, path_at(h, i), -1, -1)
+        }
         // A letter: no shortcut of the window may take it.
         if !word && symbol < NO_LETTER {
             return act(AWAITS)
@@ -849,6 +868,20 @@ pub fn value(h: Hands, path: str) -> str {
     for i in 0..h.spots.len {
         if h.spots[i].kind == page.FIELD && path_at(h, i) == path {
             return text(h.bytes[h.spots[i].value_from..h.spots[i].value_to])
+        }
+    }
+    ""
+}
+
+/// What was selected in it.
+pub fn selected(h: Hands, path: str) -> str {
+    for i in 0..h.spots.len {
+        if h.spots[i].kind == page.FIELD && path_at(h, i) == path {
+            let caret = h.spots[i].caret
+            let anchor = h.spots[i].anchor
+            let from = h.spots[i].value_from + (if caret < anchor then caret else anchor)
+            let to = h.spots[i].value_from + (if caret < anchor then anchor else caret)
+            return text(h.bytes[from..to])
         }
     }
     ""
