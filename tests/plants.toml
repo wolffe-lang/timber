@@ -1071,6 +1071,7 @@ red = [
     "window.hold.delete.poll",
     "window.hold.sort",
     "window.hold.quiet",
+    "window.hold.again",
     "window.hold.down",
     "window.heads",
     "window.field",
@@ -1115,7 +1116,7 @@ name = "do not tell the server that the program is alive"
 file = "horizon/app.lu"
 edits = [["            write_link_pong(mut c.out, 1, token)\n", ""]]
 families = ["window"]
-red = ["window.keys.alive"]
+red = ["window.keys.alive", "window.hold.again"]
 
 [[plant]]
 name = "draw during a program's turn"
