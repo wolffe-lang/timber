@@ -93,7 +93,7 @@ fn told(a: hands.Act) -> str {
     if a.kind == hands.SUBMITTED then return "submitted"
     if a.kind == hands.CANCELLED then return "cancelled"
     let names = ["nothing", "looks", "pressed", "unused", "picked", "opened"]
-    names[a.kind]
+    if a.kind < names.len then copy names[a.kind] else "{a.kind}"
 }
 
 // Where the text begins, as a press at 18 says: it is there if the text is not scrolled.
@@ -137,15 +137,33 @@ fn main() -> int {
     let want = "{edit.LEFT} +{edit.RIGHT} {edit.WORD_LEFT} +{edit.WORD_RIGHT} {edit.HOME} +{edit.END} {edit.BACK} {edit.DELETE} {edit.WORD_BACK} {edit.WORD_DELETE} {edit.ALL} {edit.UNDO} +{edit.REDO} {edit.REDO} "
     check("field.keys", keys == want, keys)
 
-    // A letter is for the field, and no shortcut of the window. A copy, a key with Alt and F2 are the program's.
+    // A letter is for the field, and no shortcut of the window. Ctrl+D, a key with Alt and F2 are the program's.
     let letter = "{told(hands.key(mut d.hands, 100, 0, false))} {told(hands.key(mut d.hands, 100, hands.SHIFT, false))} {told(hands.key(mut d.hands, 32, 0, false))} {told(hands.types(d.hands))}"
-    let others = "{told(hands.key(mut d.hands, 99, hands.CTRL, false))} {told(hands.key(mut d.hands, 100, hands.ALT, false))} {told(hands.key(mut d.hands, 1114171, 0, false))}"
+    let others = "{told(hands.key(mut d.hands, 100, hands.CTRL, false))} {told(hands.key(mut d.hands, 100, hands.ALT, false))} {told(hands.key(mut d.hands, 1114171, 0, false))}"
     check(
         "field.letters",
         before == "unused" &&
             letter == "awaits awaits awaits {edit.INSERT}" &&
             others == "unused unused unused",
         "{before}; {letter}; {others}",
+    )
+    // C, X and V with Ctrl, and what they are for: everything, nothing, and the two letters before the caret. Held down, only V does
+    // it again.
+    var clip = ""
+    for (caret, anchor) in [(3, 0), (3, 3), (1, 3)] {
+        edit.span(mut d.text, anchor, caret)
+        show(mut d, f, t)
+        for symbol in [99, 120, 118] {
+            clip = clip + told(hands.key(mut d.hands, symbol, hands.CTRL, false)) + " "
+        }
+    }
+    for symbol in [99, 120, 118] {
+        clip = clip + told(hands.key(mut d.hands, symbol, hands.CTRL, true)) + " "
+    }
+    check(
+        "field.clipboard",
+        clip == "16 17 18 nothing nothing 18 16 17 18 nothing nothing 18 ",
+        clip,
     )
     let ends = "{told(hands.key(mut d.hands, hands.ENTER, 0, false))} {told(hands.key(mut d.hands, hands.ENTER, 0, true))} {told(hands.key(mut d.hands, hands.ESCAPE, 0, false))}"
     check("field.ends", ends == "submitted nothing cancelled", ends)
