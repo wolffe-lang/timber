@@ -429,6 +429,20 @@ key enter
 wait title opened b
 '''
 
+# The letter e makes the program show its window a thousand times before it waits again. With the letter came the server's question
+# whether the program is alive, and it is answered all the same: a program that does not answer for three seconds is marked.
+# The pause is for what follows the first picture: anything that comes later wakes the program, and then it answers.
+[[row]]
+name = "window.hold.again"
+steps = '''
+wait windows 1
+pause 200
+type a
+wait answered
+type e
+wait answered
+'''
+
 # Down 200 times at once, while the program sleeps at the first: it describes its list a few times at most, as the bytes
 # arrive, and not 200 times.
 [[row]]

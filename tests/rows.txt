@@ -367,6 +367,7 @@ window.hold.delete
 window.hold.delete.poll
 window.hold.sort
 window.hold.quiet
+window.hold.again
 window.hold.down
 window.heads
 window.field
