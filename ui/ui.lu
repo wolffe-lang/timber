@@ -86,6 +86,9 @@ pub const FRAMED: int = 14
 /// window out of it now: the line to a server that is gone is ready for ever.
 pub const OVER: int = 5
 
+/// The text that `paste_text` asked for is here: `text`, or "" if there is none, or it is longer than MOST_COPIED.
+pub const PASTED: int = 15
+
 // Corners of up to so many pixels are drawn as they are.
 const CORNERS: int = 48
 
@@ -99,6 +102,22 @@ const PAGE: int = 65536
 const PARTS: int = 256
 
 const NOBODY: int = -1
+
+// How much of a text one message to the clipboard may hold.
+const PIECE: int = 65512
+
+/// The longest text that `copy_text` takes and that a paste gives, in bytes.
+pub const MOST_COPIED: int = 1048576
+
+// What the window waits for from the clipboard: nothing, a text for the field, one for the program, or the word that what is to be
+// cut out of the field is kept.
+const FREE: int = 0
+
+const FOR_FIELD: int = 1
+
+const FOR_PROGRAM: int = 2
+
+const FOR_CUT: int = 3
 
 /// Why there is no window.
 pub error OpenErrors = {
@@ -216,6 +235,21 @@ pub struct Ui {
     hands: hands.Hands,
     // The key that a control used last: the text that comes of it is nobody's.
     used: u64,
+    // The clipboard, with the id 0 if the server has none for us. The key or button that went down last: the server asks for it.
+    clip: horizon.ClipboardId,
+    pressed: u64,
+    // What is awaited of it, by which object, and for the field at which path; how long the text will be, and what has come.
+    awaits: int,
+    awaited: int,
+    awaits_at: List[byte],
+    length: int,
+    came: List[byte],
+    // What the user did meanwhile, to be told after that: three numbers for each event, its kind, its object and how many bytes it
+    // has, and the bytes of all of them. Told are those before `kept_from` and `kept_at`. An event as such would end with the turn.
+    kept: List[int],
+    kept_bytes: List[byte],
+    kept_from: int,
+    kept_at: int,
     // What fingers scrolled that is not a whole pixel yet.
     parts: int,
     title: List[byte],
@@ -245,13 +279,14 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
     let face = letters.face(1, 1)?
     let tools = draw.tools(CORNERS)?
     let canvas = pigment.bitmap(1, 1, pigment.BGRX) else |_| { return no_memory }
-    var k = horizon.connect(wish.name, ["core"])?
+    var k = horizon.connect(wish.name, ["core", "clipboard"])?
     let desk = horizon.root_desk(k.client)
     // Refused. Every server has `core`, and everybody may use it, so it can only be a different one.
     if desk.id == 0 {
         horizon.close(take k)
         return other_build
     }
+    let clip = horizon.root_clipboard(k.client)
     let surface = horizon.desk_make_surface(mut k.client, desk)
     let window = horizon.desk_make_window(mut k.client, desk, surface)
     let _id = horizon.window_app_id(mut k.client, window, wish.name)
@@ -294,6 +329,17 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
         icons: icons.none(),
         hands: hands.hands(),
         used: 0,
+        clip: clip,
+        pressed: 0,
+        awaits: FREE,
+        awaited: 0,
+        awaits_at: List[byte](),
+        length: 0,
+        came: List[byte](),
+        kept: List[int](),
+        kept_bytes: List[byte](),
+        kept_from: 0,
+        kept_at: 0,
         parts: 0,
         title: List[byte](),
         is_over: false,
@@ -395,7 +441,7 @@ pub fn wants_page(u: Ui) -> bool {
 
 // Whether something has arrived that `next` has not answered yet.
 fn waits_inside(u: Ui) -> bool {
-    u.k.client.inbox.len > u.k.client.start
+    u.k.client.inbox.len > u.k.client.start || u.awaits == FREE && u.kept_from < u.kept.len
 }
 
 // Whether the program may change its rows because of this, so that their numbers would mean others from then on.
@@ -407,7 +453,8 @@ fn may_change(kind: int) -> bool {
         kind == SORTED ||
         kind == EDITED ||
         kind == SUBMITTED ||
-        kind == CANCELLED
+        kind == CANCELLED ||
+        kind == PASTED
 }
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
@@ -523,17 +570,174 @@ pub fn next(mut u: Ui) -> Event {
     if u.holds then return plain(NOTHING)
     u.held = false
     while !u.is_over {
-        let e = horizon.next(mut u.k.client)
+        let e = upcoming(mut u)
         if e.kind == horizon.NOTHING {
             if horizon.is_open(u.k) then return plain(NOTHING)
             fail(mut u, "the display server is gone")
             break
+        }
+        if u.awaits != FREE && is_of_user(e.kind) {
+            keep(mut u, e)
+            continue
         }
         let said = heed(mut u, e)
         if may_change(said.kind) { u.holds = true }
         if said.kind != NOTHING then return said
     }
     ending(mut u)
+}
+
+fn keep(mut u: Ui, e: horizon.Event) {
+    (mut u.kept).push(e.kind)
+    (mut u.kept).push(e.object)
+    (mut u.kept).push(e.bytes.len)
+    for b in e.bytes { (mut u.kept_bytes).push(b) }
+}
+
+// What the user did while a text was awaited comes before what the server says next.
+fn upcoming(mut u: Ui) -> horizon.Event {
+    if u.awaits != FREE || u.kept_from >= u.kept.len then return horizon.next(mut u.k.client)
+    let from = u.kept_at
+    let to = from + u.kept[u.kept_from + 2]
+    let e = horizon.Event {
+        kind: u.kept[u.kept_from],
+        object: u.kept[u.kept_from + 1],
+        bytes: copy u.kept_bytes[from..to],
+    }
+    u.kept_from += 3
+    u.kept_at = to
+    if u.kept_from == u.kept.len {
+        (mut u.kept).reset()
+        (mut u.kept_bytes).reset()
+        u.kept_from = 0
+        u.kept_at = 0
+    }
+    e
+}
+
+// Whether this has to wait for the text that was asked for before it.
+fn is_of_user(kind: int) -> bool {
+    kind == horizon.KEYBOARD_KEY ||
+        kind == horizon.KEYBOARD_TEXT ||
+        kind == horizon.KEYBOARD_ENTER ||
+        kind == horizon.KEYBOARD_LEAVE ||
+        kind == horizon.POINTER_ENTER ||
+        kind == horizon.POINTER_LEAVE ||
+        kind == horizon.POINTER_MOTION ||
+        kind == horizon.POINTER_BUTTON ||
+        kind == horizon.POINTER_SCROLL
+}
+
+fn is_of_clipboard(kind: int) -> bool {
+    kind == horizon.OFFER_KEPT ||
+        kind == horizon.OFFER_REFUSED ||
+        kind == horizon.OFFER_GONE ||
+        kind == horizon.PASTE_STARTS ||
+        kind == horizon.PASTE_PART ||
+        kind == horizon.PASTE_ENDED
+}
+
+// ---- the clipboard
+
+/// Put a text on the clipboard, because of the last key or button that the user pressed. The server keeps it, also when this
+/// program has ended. False if nothing was sent: there is no clipboard, nobody pressed anything, or the text is empty or longer
+/// than MOST_COPIED. A field does this by itself.
+pub fn copy_text(mut u: Ui, s: str) -> bool {
+    offer(mut u, s) != 0
+}
+
+// The number of the offer, or 0.
+fn offer(mut u: Ui, s: str) -> int {
+    if u.is_over || u.clip.id == 0 || u.pressed == 0 || s.len == 0 || s.len > MOST_COPIED then return 0
+    let one = horizon.clipboard_offer(mut u.k.client, u.clip, u.pressed, s.len)
+    if one.id == 0 then return 0
+    let b = s.bytes()
+    var from = 0
+    while from < b.len {
+        var to = if b.len - from > PIECE then from + PIECE else b.len
+        // Not in the middle of a character.
+        while to < b.len && b[to] as int & 0xc0 == 0x80 { to -= 1 }
+        let _sent = horizon.offer_add(mut u.k.client, one, s[from..to])
+        from = to
+    }
+    let _done = horizon.offer_done(mut u.k.client, one)
+    one.id
+}
+
+/// Ask for the text on the clipboard, because of the last key or button that the user pressed. It comes as PASTED, and what the
+/// user does meanwhile is told after it. False if nothing was sent, and then nothing comes. A field does this by itself.
+pub fn paste_text(mut u: Ui) -> bool {
+    ask(mut u, FOR_PROGRAM, "")
+}
+
+fn ask(mut u: Ui, what: int, path: str) -> bool {
+    if u.is_over || u.clip.id == 0 || u.pressed == 0 || u.awaits != FREE then return false
+    let one = horizon.clipboard_paste(mut u.k.client, u.clip, u.pressed)
+    if one.id == 0 then return false
+    await(mut u, what, one.id, path)
+    true
+}
+
+fn await(mut u: Ui, what: int, id: int, path: str) {
+    u.awaits = what
+    u.awaited = id
+    u.length = 0
+    (mut u.came).reset()
+    (mut u.awaits_at).reset()
+    for b in path.bytes() { (mut u.awaits_at).push(b) }
+}
+
+// What the clipboard says.
+fn clipped(mut u: Ui, e: horizon.Event) -> Event {
+    if e.kind == horizon.OFFER_KEPT ||
+        e.kind == horizon.OFFER_REFUSED ||
+        e.kind == horizon.OFFER_GONE {
+        // What was kept stays there.
+        let _end = horizon.offer_end(mut u.k.client, horizon.OfferId { id: e.object })
+        if u.awaits != FOR_CUT || e.object != u.awaited then return plain(NOTHING)
+        u.awaits = FREE
+        if e.kind != horizon.OFFER_KEPT then return plain(NOTHING)
+        return changed(mut u, edit.CUT, "")
+    }
+    if u.awaits == FREE || u.awaits == FOR_CUT || e.object != u.awaited then return plain(NOTHING)
+    let one = horizon.PasteId { id: e.object }
+    if e.kind == horizon.PASTE_STARTS {
+        let m = horizon.as_paste_starts(e) else return plain(NOTHING)
+        u.length = m.bytes
+        if m.bytes <= MOST_COPIED then return plain(NOTHING)
+    } else if e.kind == horizon.PASTE_PART {
+        let m = horizon.as_paste_part(e) else return plain(NOTHING)
+        for b in m.text.bytes() { (mut u.came).push(b) }
+        if u.came.len < u.length {
+            let _more = horizon.paste_more(mut u.k.client, one)
+            return plain(NOTHING)
+        }
+    } else if e.kind != horizon.PASTE_ENDED {
+        return plain(NOTHING)
+    }
+    // It is whole, or there is none.
+    let _end = horizon.paste_end(mut u.k.client, one)
+    let whole = u.length > 0 && u.came.len == u.length
+    let s = if whole then (str_from_utf8(u.came) else "") else ""
+    let what = u.awaits
+    u.awaits = FREE
+    (mut u.came).reset()
+    if what == FOR_FIELD then return if s == "" then plain(NOTHING) else changed(mut u, edit.INSERT, s)
+    var out = plain(PASTED)
+    out.text = s
+    out
+}
+
+// The change to the field that waited for it, if that is still there and has the keyboard.
+fn changed(mut u: Ui, how: int, s: str) -> Event {
+    let path = str_from_utf8(u.awaits_at) else return plain(NOTHING)
+    if path != hands.focused(u.hands) then return plain(NOTHING)
+    u.wants = true
+    var out = plain(EDITED)
+    out.path = path
+    out.how = how
+    out.text = s
+    out
 }
 
 fn heed(mut u: Ui, e: horizon.Event) -> Event {
@@ -560,6 +764,8 @@ fn heed(mut u: Ui, e: horizon.Event) -> Event {
         fail(mut u, "the display server ended the connection: {m.text}")
     } else if e.kind == horizon.BROKEN {
         fail(mut u, "the display server said something that this program does not understand")
+    } else if is_of_clipboard(e.kind) {
+        return clipped(mut u, e)
     } else {
         return felt(mut u, e)
     }
@@ -652,6 +858,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_pointer_button(e) else return plain(NOTHING)
         if m.button != horizon.BUTTON_LEFT then return plain(NOTHING)
         if m.down {
+            u.pressed = m.serial
             a = hands.press(mut u.hands, m.modifiers, m.time as int)
         } else {
             a = hands.release(mut u.hands)
@@ -670,6 +877,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
     } else if e.kind == horizon.KEYBOARD_KEY {
         let m = horizon.as_keyboard_key(e) else return plain(NOTHING)
         if m.press == horizon.PRESS_RELEASED then return plain(NOTHING)
+        if m.press == horizon.PRESS_PRESSED { u.pressed = m.serial }
         a = hands.key(mut u.hands, m.symbol, m.modifiers, m.press == horizon.PRESS_REPEATED)
         if a.kind == hands.AWAITS then return plain(NOTHING)
         if a.kind == hands.UNUSED {
@@ -680,6 +888,16 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
             return out
         }
         u.used = m.serial
+        // Nothing looks different yet.
+        if a.kind == hands.COPIES || a.kind == hands.CUTS {
+            let one = offer(mut u, hands.selected(u.hands, a.path))
+            if one != 0 && a.kind == hands.CUTS { await(mut u, FOR_CUT, one, a.path) }
+            return plain(NOTHING)
+        }
+        if a.kind == hands.PASTES {
+            let _asked = ask(mut u, FOR_FIELD, a.path)
+            return plain(NOTHING)
+        }
     } else if e.kind == horizon.KEYBOARD_TEXT {
         let m = horizon.as_keyboard_text(e) else return plain(NOTHING)
         if m.cause != 0 && m.cause == u.used then return plain(NOTHING)
