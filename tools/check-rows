@@ -720,7 +720,7 @@ def window(server, wanted, quiet, failures):
             ("window.font.none", "nowhere", "window-dark-1", 1, "the font Inter is not used: nowhere/inter/Inter-Regular.ttf not_found\n")):
         at = place()
         size = f"{int(240 * times)} {int(120 * times)}"
-        steps = f"wait windows 1\nscreen 1279 799\nresize {size}\nwait size {size}\npause 500\nsave shown\n"
+        steps = f"wait windows 1\nscreen 1279 799\nresize {size}\nwait size {size}\nsave shown\n"
         host = play(at, steps, fonts=there, scale="3/2" if times > 1 else "1/1")
         try:
             code = host.wait(timeout=60)
@@ -756,8 +756,8 @@ def window(server, wanted, quiet, failures):
 
     # A row of a list looks the same under the pointer, so the new picture after the click is the one with the selection.
     away = "say now\nwait windows 2\npause 300\n{}close 2\nwait windows 1\npause 300\n"
-    at, wrong = beside("wait windows 1\npoint 50 50\nclick\nwait title picked 1 of 1\nwait picture\nscreen 1279 799\nsave with\n"
-                       + away.format("save without\n") + "save again\n", "names", "sparing")
+    at, wrong = beside("wait windows 1\npoint 50 50\nclick\nwait title picked 1 of 1\nwait picture\nscreen 1279 799\npause 100\nsave with\n"
+                       + away.format("save without\n") + "wait picture\npause 100\nsave again\n", "names", "sparing")
     seen = [] if wrong else [selection((at / "home" / name).read_text()) for name in ("with", "without", "again")]
     say("window.keys.gone", wrong or ("" if seen == ["fill", "idle", "fill"] else seen))
     shutil.rmtree(at, ignore_errors=True)

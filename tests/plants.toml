@@ -1116,7 +1116,24 @@ name = "do not tell the server that the program is alive"
 file = "horizon/app.lu"
 edits = [["            write_link_pong(mut c.out, 1, token)\n", ""]]
 families = ["window"]
-red = ["window.keys.alive", "window.hold.again"]
+red = [
+    "window.alike",
+    "window.field.turn",
+    "window.focus.keys",
+    "window.focus.press",
+    "window.heads",
+    "window.hold.again",
+    "window.hold.delete",
+    "window.hold.delete.poll",
+    "window.hold.down",
+    "window.hold.quiet",
+    "window.hold.sort",
+    "window.keys",
+    "window.list",
+    "window.list.turn",
+    "window.turn",
+    "window.keys.alive",
+]
 
 [[plant]]
 name = "draw during a program's turn"
@@ -1236,4 +1253,4 @@ file = "ui/ui.lu"
 within = "pub fn show("
 edits = [["    if u.holds { u.held = true }\n", "    u.held = u.holds\n"]]
 families = ["window"]
-red = ["window.hold.again"]
+red = ["window.hold.again", "window.alike"]

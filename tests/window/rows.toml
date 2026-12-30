@@ -3,6 +3,12 @@
 # `light` where NAME ends in it; it lies on the screen wherever the server put it. `beside` is a rectangle of the window that
 # is not compared, since the pointer's arrow is on it. What is saved as `signal` is not compared at all: the program waits for
 # that file.
+#
+# A step waits for what is due, and not for some time. `wait size`: the picture of that size. `wait picture`: the next one, where
+# exactly one is due; a short pause follows for a program that a planted fault makes send others too. `wait answered`: the end of the
+# turn in which the last key was told, since a program answers the server between its turns; a short pause follows where nothing more
+# may wake the program, for the server still has to say that the last picture was shown. A longer `pause` is there only where nothing
+# may happen, or where nobody can say that all has settled.
 
 [[row]]
 name = "window.first"
@@ -19,7 +25,6 @@ wait windows 1
 screen 1279 799
 resize 240 120
 wait size 240 120
-pause 500
 save window
 '''
 
@@ -31,7 +36,8 @@ wait windows 1
 resize 240 120
 wait size 240 120
 point 20 45
-pause 500
+wait picture
+pause 100
 save window-hover
 '''
 
@@ -43,8 +49,10 @@ screen 1279 799
 resize 240 120
 wait size 240 120
 key tab
+wait picture
 key tab
-pause 500
+wait picture
+pause 100
 save window-ring
 '''
 
@@ -56,10 +64,12 @@ screen 1279 799
 resize 240 120
 wait size 240 120
 type l
-pause 500
+wait picture
+pause 100
 save window-light
 type l
-pause 500
+wait picture
+pause 100
 save window
 '''
 
@@ -103,8 +113,9 @@ key tab
 key enter
 wait title pressed /in/row/two
 # A space that pressed a button is not typed as well. The server asks after a key whether the program is alive, and once more
-# for keys that came meanwhile. The pause lets that pass, for it would wake a program that sleeps over the letter.
-pause 200
+# for keys that came meanwhile. When it is answered nothing more comes, for that would wake a program that sleeps over the letter.
+wait answered
+pause 100
 type z
 wait title typed z
 '''
@@ -150,7 +161,6 @@ resize 901 701
 wait size 901 701
 resize 240 120
 wait size 240 120
-pause 500
 save window
 '''
 
@@ -160,8 +170,10 @@ steps = '''
 wait windows 1
 pause 200
 type a
-pause 200
+wait answered
 type e
+wait answered
+# In this time a picture would come that nobody needs.
 pause 200
 type i
 wait title sent 0
@@ -184,7 +196,7 @@ steps = '''
 wait windows 1
 pause 200
 type a
-pause 200
+wait answered
 type t
 wait title 0 during the turn
 pause 200
@@ -257,16 +269,17 @@ wait title picked 4 of 1
 key down
 wait title picked 5 of 1
 key shift+down
-# Shift is a key too, and holds back what comes with it. This wakes a program that would sleep over that.
-pause 200
+# Shift is a key too, and holds back what comes with it. The next step wakes a program that would sleep over that.
+wait answered
 point 50 51
 wait title picked 6 of 2
 key end
 wait title picked 999 of 1
+wait picture
 key enter
 wait title opened 999
 screen 1279 799
-pause 500
+pause 100
 save window-list
 '''
 
@@ -303,7 +316,8 @@ key tab
 key down
 wait title picked 0 of 1
 # As in window.keys: the server's last question is to be answered before.
-pause 200
+wait answered
+pause 100
 type s
 key down
 key down
@@ -324,7 +338,7 @@ wait title pressed /in/row/two
 
 # The left list has the keyboard, and `s`, which is 115, sends the program to sleep. Meanwhile come, all at once: to the right
 # list, Delete, which is 0x110000 + 76, and back to the left one. At the Delete the right list has the keyboard, and it still has
-# when that turn ends, for the way back is told only after the next description. The pause gives it a turn of its own, so that the
+# when that turn ends, for the way back is told only after the next description. The wait gives it a turn of its own, so that the
 # second Delete finds it done.
 [[row]]
 name = "window.focus.keys"
@@ -332,13 +346,14 @@ run = ["panes"]
 steps = '''
 wait windows 1
 key tab
+wait answered
 pause 100
 type s
 key tab
 key delete
 key tab
 wait title left, 1114188 right, right
-pause 100
+wait answered
 key delete
 wait title left, 1114188 left, left
 '''
@@ -352,6 +367,7 @@ wait windows 1
 resize 240 120
 wait size 240 120
 key tab
+wait answered
 pause 100
 type s
 point 200 60
@@ -359,7 +375,7 @@ click
 key delete
 key tab
 wait title left, press right, 1114188 right, right
-pause 100
+wait answered
 key delete
 wait title left, 1114188 left, left
 '''
@@ -372,6 +388,7 @@ steps = '''
 wait windows 1
 key tab
 key end
+wait answered
 pause 100
 type s
 key delete
@@ -387,6 +404,7 @@ steps = '''
 wait windows 1
 key tab
 key end
+wait answered
 pause 100
 type s
 key delete
@@ -404,6 +422,7 @@ wait windows 1
 key tab
 key down
 key down
+wait answered
 pause 100
 type s
 type r
@@ -419,6 +438,7 @@ steps = '''
 wait windows 1
 key tab
 key down
+wait answered
 pause 100
 type s
 key left
@@ -451,7 +471,7 @@ run = ["list", "doze"]
 steps = '''
 wait windows 1
 key tab
-pause 100
+wait answered
 key down
 key down
 key down
@@ -677,8 +697,8 @@ release left
 key tab
 key right
 key ctrl+right
-# Ctrl is a key too, and holds back what comes with it. This wakes a program that would sleep over that.
-pause 200
+# Ctrl is a key too, and holds back what comes with it. The next step wakes a program that would sleep over that.
+wait answered
 point 175 10
 wait title wide 1 52
 key enter
@@ -729,6 +749,7 @@ run = ["field", "doze"]
 steps = '''
 wait windows 1
 key tab
+wait answered
 pause 100
 key delete
 type abcdefgh
