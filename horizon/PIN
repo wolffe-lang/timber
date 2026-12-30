@@ -1,6 +1,6 @@
 # Copied unchanged from github.com/wolffe-lang/horizon, client/ and gen/client/app.lu, at the commit on the next line.
 # The rows run against the server of the line after it.
-commit f9a42ce2305ee080a16f05fe04fa83b5ef6276e5
-server f9a42ce2305ee080a16f05fe04fa83b5ef6276e5
-256a30446cfa825493a45757941fe5ef5ec45793c123c62aed731584a40f3d2d  app.lu
+commit 805dc2b98a34cd2d625ce531beaff85518826962
+server 805dc2b98a34cd2d625ce531beaff85518826962
+df39035c63f30ee28f3b105688e333c731dcbd7ac2bf8de03ffd1aba4ce4df29  app.lu
 9def9a0126d601dfe17850adba9655801399e4eb43d444363be372383d663e30  conn.lu
