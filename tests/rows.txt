@@ -248,6 +248,14 @@ edit.give.up
 edit.place
 edit.turns
 edit.model
+secret.count
+secret.caret
+secret.delete
+secret.words
+secret.paste
+secret.stays
+secret.full
+secret.room
 field.keys
 field.letters
 field.clipboard
