@@ -289,6 +289,15 @@ fn of_icon(mut p: Picture, n: page.Node, o: lay.Place, s: Style, mut k: icons.Ic
         m.plain = m.ink
     } else {
         m.plain = m.ink
+        // A program's icon has colours of its own. One that brings none is asked for as `unknown`, and has those.
+        let named = theme.program(n.icon)
+        let program = if named >= 0 then named else theme.program(n.other)
+        if program >= 0 {
+            m.ink = theme.program_colour(program, s.dark, false)
+            m.second = theme.program_colour(program, s.dark, true)
+            add(mut p, take m)
+            return
+        }
         m.ink = colour(s, theme.TONE_1)
         m.second = colour(s, theme.TONE_2)
     }

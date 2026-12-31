@@ -3,10 +3,40 @@
 
 /// The number of a program's colours, or -1 for a name that is none of them.
 pub fn program(name: str) -> int {
-    -1
+    match name {
+        "terminal" => 0,
+        "files" => 1,
+        "trailhead" => 2,
+        "grove" => 3,
+        "settings" => 4,
+        "editor" => 5,
+        "viewer" => 6,
+        "calculator" => 7,
+        "monitor" => 8,
+        "downloads" => 9,
+        "trash.app" => 10,
+        "unknown" => 11,
+        _ => -1,
+    }
 }
 
-/// The colour of a program's sign, or with `body` of the plate it stands on, as 0xAARRGGBB.
+/// The colour of a program's sign, or with `body` of the plate it stands on, as 0xAARRGGBB. `program` is a number that
+/// `program` answered.
 pub fn program_colour(program: int, dark: bool, body: bool) -> int {
-    0
+    // The sign and the plate in light, then both in dark.
+    let four = match program {
+        0 => [0xffe6efff, 0xff243862, 0xffeff5ff, 0xff354976],
+        1 => [0xffedf9ff, 0xff205887, 0xfff0faff, 0xff266998],
+        2 => [0xfffff2d0, 0xff87570d, 0xfffff5da, 0xff956419],
+        3 => [0xfff5eaff, 0xff613981, 0xfff8efff, 0xff754c96],
+        4 => [0xfff0f2f7, 0xff4e5767, 0xfff3f6ff, 0xff5d677b],
+        5 => [0xffffeff5, 0xff913653, 0xfffff3f9, 0xffa34661],
+        6 => [0xffeafff1, 0xff166145, 0xffeffff5, 0xff247054],
+        7 => [0xfffff0de, 0xff874622, 0xfffff4e6, 0xff9c532c],
+        8 => [0xffebe9ff, 0xff42488d, 0xfff0efff, 0xff535ba0],
+        9 => [0xffe6fcff, 0xff166a78, 0xffeeffff, 0xff227d88],
+        10 => [0xfffff0ee, 0xff9a382c, 0xfffff2ec, 0xffae463d],
+        _ => [0xffffefe8, 0xff59473f, 0xfffff5ee, 0xff6c574c],
+    }
+    four[(if dark then 2 else 0) + (if body then 1 else 0)]
 }
