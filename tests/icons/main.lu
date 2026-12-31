@@ -78,6 +78,8 @@ fn check_lazy() {
     say("work/mine/file.svg", FINE)
     say("work/theirs/file.svg", "<svg><oops")
     say("work/mine/long.svg", FINE)
+    // The engines run one after the other in the same directory, and one of the rows below leaves a file behind.
+    fs.remove("work/mine/whale.svg") else |_| {}
     var long = FINE
     while long.len <= icons.LARGEST_FILE { long = long + long }
     say("work/mine/huge.svg", long)
