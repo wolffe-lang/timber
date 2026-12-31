@@ -7,7 +7,8 @@ the one theme that every program shares, and draws again only what changed.
 **Status: early.** A program can open one window at the display server of [horizon](https://github.com/wolffe-lang/horizon),
 with boxes, text, icons, buttons, fields, progress bars, and lists and grids in dark or light. A list may have millions of
 rows, since only those in sight are described. Lists can have column headings. Text and files can be copied, cut and pasted.
-A password can be typed without being shown. There are no menus yet. An icon asked for by name is drawn from its file.
+A password can be typed without being shown. Menus with submenus open over the window; there is no menu bar yet. An icon
+asked for by name is drawn from its file.
 Nothing has run on PAX. Names will change, so do not depend on it yet.
 
 ```wolf
@@ -32,6 +33,13 @@ A `page.check` sends `PRESSED` when clicked or when its user presses Space; Ente
 there. The program keeps the checked value. For a `page.choice`, say each `page.option` then `page.end`. Tab gives the
 group one stop; arrows and clicks choose an available option. `PRESSED` names the group in `path` and the zero-based
 option in `index`; a button or check reports `index == -1`.
+
+The other mouse button, the menu key and Shift+F10 come as `MENU`, with what they are about in `path` and `index`. Answer with
+`ui.open_menu` in the same turn. What the user chooses comes as `CHOSE` with the item's name in `text`, and `CLOSED` says that
+it was nothing. Say the items with `menu.item`, `menu.check`, `menu.choice`, `menu.line`, and `menu.begin` to `menu.end` for
+a submenu.
+
+`page.danger` is a button for what cannot be undone. Enter presses it only while it has the keyboard.
 
 ## How it works
 
@@ -65,6 +73,7 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 | `marks/` | from places to marks, and what differs between two lists of them |
 | `draw/` | from marks to pixels, through pigment |
 | `hands/` | what the pointer and the keyboard do to controls, and how far each list is scrolled |
+| `menu/` | what a program says about a menu, and what the pointer and the keys do to an open one |
 | `pick/` | which rows of a list are selected, for the program to keep |
 | `edit/` | the text of a field, its caret and what can be undone, for the program to keep; and the text of a field that does not show it |
 | `ui/` | the window: what the display server says, two shared pictures, and when one is sent |
