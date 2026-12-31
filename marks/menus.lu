@@ -1,0 +1,109 @@
+use pigment
+use timber.lay
+use timber.letters
+use timber.menu
+use timber.page
+use timber.theme
+
+/// Fill a picture with one level of an open menu. The surface is as large as the level, and the display server cuts its corners.
+/// Only the rows in sight are in it.
+pub fn build_menu(mut p: Picture, o: menu.Open, depth: int, s: Style, f: letters.Face) {
+    (mut p.marks).reset()
+    (mut p.bytes).reset()
+    (mut p.owners).reset()
+    p.minds_keys = false
+    let wide = o.levels[depth].wide
+    let seen = o.levels[depth].seen
+    let all = pigment.rect(0, 0, wide, seen)
+    shape(mut p, all, all, 0, colour(s, theme.MENU))
+    owned(mut p, "", 0)
+    let pad = lay.px(s.scale, theme.measure(s.theme, theme.MENU_PAD))
+    for i in 0..o.levels[depth].rows.len {
+        let y = o.levels[depth].tops[i] - o.levels[depth].from
+        let high = o.levels[depth].tops[i + 1] - o.levels[depth].tops[i]
+        if y + high <= 0 || y >= seen { continue }
+        let first = p.marks.len
+        let n = o.levels[depth].rows[i]
+        let at = pigment.rect(pad, y, wide - 2 * pad, high)
+        if o.menu.items[n].kind == menu.LINE {
+            let thin = lay.hair(s.scale)
+            let middle = pigment.rect(at.x, y + (high - thin) / 2, at.w, thin)
+            shape(mut p, middle, all, 0, colour(s, theme.LINE))
+        } else {
+            of_choice(mut p, o, depth, i, at, all, s, f)
+        }
+        owned(mut p, "{n}", first)
+    }
+}
+
+fn owned(mut p: Picture, path: str, first: int) {
+    let from = p.bytes.len
+    let to = keep(mut p, path)
+    (mut p.owners).push(Owner { from: from, to: to, first: first, end: p.marks.len })
+}
+
+fn of_choice(
+    mut p: Picture,
+    o: menu.Open,
+    depth: int,
+    i: int,
+    at: pigment.Rect,
+    all: pigment.Rect,
+    s: Style,
+    f: letters.Face,
+) {
+    let n = o.levels[depth].rows[i]
+    let item = copy o.menu.items[n]
+    let chosen = o.levels[depth].at == i
+    if chosen {
+        let radius = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
+        shape(mut p, at, all, radius, colour(s, theme.FILL))
+    }
+    let ink = colour(
+        s,
+        if chosen {
+            theme.ON_FILL
+        } else if !item.enabled {
+            theme.OFF
+        } else if item.danger {
+            theme.DANGER
+        } else {
+            theme.TEXT
+        },
+    )
+    let size = lay.letter_size(s.theme, s.scale, page.BODY)
+    let room = lay.px(s.scale, menu.ROOM)
+    let y = at.y + spare(at.h, letters.height(f, size), page.CENTRE)
+    var x = at.x + room
+    if o.levels[depth].signs {
+        if item.checked && item.kind == menu.CHECK {
+            tick(mut p, x, at.y + spare(at.h, lay.px(s.scale, 16), page.CENTRE), all, s, ink)
+        } else if item.checked {
+            let dot = lay.px(s.scale, 6)
+            let left = x + lay.px(s.scale, 5)
+            let r = pigment.rect(left, at.y + spare(at.h, dot, page.CENTRE), dot, dot)
+            shape(mut p, r, all, dot / 2, ink)
+        }
+        x += lay.px(s.scale, menu.SIGNS)
+    }
+    write(mut p, f, item.label, size, x, y, all, ink)
+    let end = at.x + at.w - room
+    if item.kind == menu.SUBMENU {
+        // An arrow to the right, of columns that get shorter.
+        let dot = lay.hair(s.scale)
+        for step in 0..4 {
+            let high = (8 - 2 * step) * dot
+            let r = pigment.rect(
+                end - (4 - step) * dot,
+                at.y + spare(at.h, high, page.CENTRE),
+                dot,
+                high,
+            )
+            shape(mut p, r, all, 0, ink)
+        }
+    } else if item.shortcut != "" {
+        let quiet = if chosen || !item.enabled then ink else colour(s, theme.QUIET)
+        let left = end - letters.width(f, item.shortcut, size)
+        write(mut p, f, item.shortcut, size, left, y, all, quiet)
+    }
+}

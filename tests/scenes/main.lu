@@ -4,10 +4,12 @@
 
 use pigment
 use timber.draw
+use timber.hands
 use timber.icons
 use timber.lay
 use timber.letters
 use timber.marks
+use timber.menu
 use timber.theme
 use timber.page
 
@@ -412,6 +414,40 @@ fn frame(scale: int) -> Scene {
     Scene { v: v, wide: 120, high: 84, touch: touch }
 }
 
+// The picture with these marks, line by line.
+fn print_out(
+    p: marks.Picture,
+    wide: int,
+    high: int,
+    mut k: draw.Tools,
+    mut f: letters.Face,
+    mut files: icons.Icons,
+) -> () ! pigment.BitmapError {
+    var b = pigment.bitmap(wide, high, pigment.BGRX)?
+    icons.load(mut files)
+    draw.paint_with(mut b, p, marks.changes(marks.picture(), p), mut k, mut f, mut files)
+    print("size {wide} {high}")
+    for y in 0..high {
+        region row {
+            var line = ""
+            var x: int = 0
+            while x < wide {
+                let here = pigment.pixel(b, x, y) & 0xffffff
+                var n: int = 1
+                while x + n < wide && pigment.pixel(b, x + n, y) & 0xffffff == here { n += 1 }
+                line = line +
+                    (if x == 0 then "" else " ") +
+                    (if n == 1 then "" else "{n}*") +
+                    hex(here)
+                x += n
+            }
+            print(line)
+        }
+    }
+    print("end")
+    pigment.end_bitmap(take b)
+}
+
 // With letters from a file, or with the console's if `font` is "".
 fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: str) -> !int {
     var c = copy scene
@@ -438,29 +474,7 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     let places = lay.arrange(c.v, wide, high, style.scale, style.theme, f)
     var p = marks.picture()
     marks.build(mut p, c.v, places, style, c.touch, f, mut files)
-    var b = pigment.bitmap(wide, high, pigment.BGRX)?
-    icons.load(mut files)
-    draw.paint_with(mut b, p, marks.changes(marks.picture(), p), mut k, mut f, mut files)
-    print("size {wide} {high}")
-    for y in 0..high {
-        region row {
-            var line = ""
-            var x: int = 0
-            while x < wide {
-                let here = pigment.pixel(b, x, y) & 0xffffff
-                var n: int = 1
-                while x + n < wide && pigment.pixel(b, x + n, y) & 0xffffff == here { n += 1 }
-                line = line +
-                    (if x == 0 then "" else " ") +
-                    (if n == 1 then "" else "{n}*") +
-                    hex(here)
-                x += n
-            }
-            print(line)
-        }
-    }
-    print("end")
-    pigment.end_bitmap(take b)
+    print_out(p, wide, high, mut k, mut f, mut files)?
     draw.end(take k)
     letters.end(take f)
     0
@@ -572,6 +586,34 @@ fn options() -> Scene {
     Scene { v: v, wide: 232, high: 70, touch: t }
 }
 
+fn show_menu(dark: bool, scale: int) -> !int {
+    let s = lay.Scale { num: scale, den: 1 }
+    print("scene menu-{if dark then "dark" else "light"}-{scale}")
+    var m = menu.menu()
+    menu.item(mut m, "open", "Open", "Ctrl+O", true)
+    menu.begin(mut m, "with", "Open With", true)
+    menu.item(mut m, "with.a", "A", "", true)
+    menu.end(mut m)
+    menu.line(mut m)
+    menu.check(mut m, "hidden", "Show Hidden", "Ctrl+H", true, true)
+    menu.choice(mut m, "name", "By Name", true, true)
+    menu.item(mut m, "paste", "Paste", "Ctrl+V", false)
+    menu.danger(mut m, "erase", "Erase", "", true)
+    var f = letters.face(scale, 1)?
+    var k = draw.tools(48)?
+    let style = marks.Style { theme: theme.usual(), dark: dark, scale: copy s }
+    var o = menu.open(m, true, s, style.theme, f)
+    let _down = menu.key(mut o, hands.DOWN, s, style.theme, f)
+    var p = marks.picture()
+    marks.build_menu(mut p, o, 0, style, f)
+    var files = icons.none()
+    print_out(p, o.levels[0].wide, o.levels[0].seen, mut k, mut f, mut files)?
+    icons.end(take files)
+    draw.end(take k)
+    letters.end(take f)
+    0
+}
+
 fn main() -> !int {
     let words = env_args()
     if words.len > 0 {
@@ -622,6 +664,7 @@ fn main() -> !int {
             let _installer = show("installer", installer(), dark, scale)?
             let _options = show("options", options(), dark, scale)?
             let _danger = show("danger", danger(), dark, scale)?
+            let _menu = show_menu(dark, scale)?
             let _c = show("pressed", pressed(), dark, scale)?
             let _d = show("texts", texts(), dark, scale)?
             let _e = show("paragraph", paragraph(), dark, scale)?
