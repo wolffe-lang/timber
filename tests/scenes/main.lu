@@ -388,6 +388,46 @@ fn secret() -> Scene {
     Scene { v: v, wide: 140, high: 44, touch: t }
 }
 
+fn installer() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "page", inner(8, 8))
+    page.text(mut v, "disk-label", "Choose a disk", page.look(theme.TEXT))
+    page.list(mut v, "disks", "Disk", 2, 0, 28, page.box(page.FILL, 56))
+    for i in 0..2 {
+        page.item(mut v, i, i == 0, 0)
+        page.space(mut v, 8)
+        let label = if i == 0 then "Disk 1 (64 GB)" else "Disk 2 (128 GB)"
+        page.text(mut v, "", label, page.look(theme.TEXT))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    page.text(mut v, "name-label", "User name", page.look(theme.TEXT))
+    page.field(mut v, "name", "User name", "sam", 3, 3, "", page.FILL)
+    page.progress(mut v, "installing", "Installation progress", "0 / 8", 0, 8, page.FILL)
+    page.button(mut v, "install", "Install", true, true)
+    page.end(mut v)
+    var dialog = page.box(200, page.NATURAL)
+    dialog.pad = 12
+    dialog.gap = 8
+    dialog.ground = theme.MENU
+    dialog.round = 6
+    page.column(mut v, "confirm", dialog)
+    page.text(mut v, "title", "Confirm install", page.look(theme.TEXT))
+    page.text(mut v, "ask", "Use this disk?", page.look(theme.TEXT))
+    var buttons = page.box(page.FILL, page.NATURAL)
+    buttons.gap = 8
+    page.row(mut v, "actions", buttons)
+    page.space(mut v, page.FILL)
+    page.button(mut v, "cancel", "Cancel", true, false)
+    page.button(mut v, "install", "Install", true, true)
+    page.end(mut v)
+    page.end(mut v)
+    var t = marks.untouched()
+    t.focused = "/confirm/actions/cancel"
+    t.ringed = true
+    Scene { v: v, wide: 280, high: 250, touch: t }
+}
+
 fn main() -> !int {
     let words = env_args()
     if words.len > 0 {
@@ -435,6 +475,7 @@ fn main() -> !int {
             let _a = show("panel", panel(), dark, scale)?
             let _b = show("buttons", buttons(), dark, scale)?
             let _progress = show("progress", progress(), dark, scale)?
+            let _installer = show("installer", installer(), dark, scale)?
             let _c = show("pressed", pressed(), dark, scale)?
             let _d = show("texts", texts(), dark, scale)?
             let _e = show("paragraph", paragraph(), dark, scale)?
