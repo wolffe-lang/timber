@@ -106,6 +106,111 @@ fn danger() -> Scene {
     Scene { v: v, wide: 160, high: 80, touch: t }
 }
 
+fn drawing() -> Scene {
+    let curve = [
+        0,
+        2048,
+        256,
+        1748,
+        512,
+        1460,
+        768,
+        1195,
+        1024,
+        962,
+        1280,
+        771,
+        1536,
+        629,
+        1792,
+        542,
+        2048,
+        512,
+        2304,
+        542,
+        2560,
+        629,
+        2816,
+        771,
+        3072,
+        962,
+        3328,
+        1195,
+        3584,
+        1460,
+        3840,
+        1748,
+        4096,
+        2048,
+        4352,
+        2348,
+        4608,
+        2636,
+        4864,
+        2901,
+        5120,
+        3134,
+        5376,
+        3325,
+        5632,
+        3467,
+        5888,
+        3554,
+        6144,
+        3584,
+        6400,
+        3554,
+        6656,
+        3467,
+        6912,
+        3325,
+        7168,
+        3134,
+        7424,
+        2901,
+        7680,
+        2636,
+        7936,
+        2348,
+        8192,
+        2048,
+    ]
+    var under = [0, 64 * 32]
+    for i in 0..34 { (mut under).push(curve[i]) }
+    (mut under).push(64 * 64)
+    (mut under).push(64 * 32)
+    var v = page.page(theme.SHEET)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 8
+    page.row(mut v, "in", b)
+    page.space(mut v, 2)
+    page.drawing(mut v, "graph", "Graph", 128, 64)
+    page.filled(mut v, "under", under, theme.TILE)
+    page.shape(mut v, "x", 0, 64 * 32, 64 * 128, 64, 0, theme.QUIET)
+    page.shape(mut v, "y", 0, 0, 64, 64 * 64, 0, theme.QUIET)
+    page.stroke(mut v, "curve", curve, 96, theme.ACCENT)
+    page.stroke(mut v, "dot", [1024, 512], 384, theme.TEXT)
+    page.end(mut v)
+    page.end(mut v)
+    Scene { v: v, wide: 148, high: 80, touch: marks.untouched() }
+}
+
+// What reaches beyond the area.
+fn drawing_cut() -> Scene {
+    var v = page.page(theme.SHEET)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 8
+    page.row(mut v, "in", b)
+    page.space(mut v, 2)
+    page.drawing(mut v, "area", "Area", 40, 28)
+    page.filled(mut v, "corner", [-640, -640, 1600, -640, -640, 1600], theme.TILE)
+    page.stroke(mut v, "line", [640, 896, 3840, 896], 128, theme.ACCENT)
+    page.stroke(mut v, "dot", [2560, 448], 512, theme.DANGER)
+    page.end(mut v)
+    page.end(mut v)
+    Scene { v: v, wide: 60, high: 44, touch: marks.untouched() }
+}
+
 fn pressed() -> Scene {
     var v = page.page(theme.MENU)
     page.row(mut v, "in", inner(8, 8))
@@ -665,6 +770,8 @@ fn main() -> !int {
             let _options = show("options", options(), dark, scale)?
             let _danger = show("danger", danger(), dark, scale)?
             let _menu = show_menu(dark, scale)?
+            let _drawing = show("drawing", drawing(), dark, scale)?
+            let _cut = show("drawing-cut", drawing_cut(), dark, scale)?
             let _c = show("pressed", pressed(), dark, scale)?
             let _d = show("texts", texts(), dark, scale)?
             let _e = show("paragraph", paragraph(), dark, scale)?

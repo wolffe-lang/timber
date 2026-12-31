@@ -465,6 +465,14 @@ scenes.menu-dark-1
 scenes.menu-dark-2
 scenes.menu-light-1
 scenes.menu-light-2
+scenes.drawing-dark-1
+scenes.drawing-dark-2
+scenes.drawing-light-1
+scenes.drawing-light-2
+scenes.drawing-cut-dark-1
+scenes.drawing-cut-dark-2
+scenes.drawing-cut-light-1
+scenes.drawing-cut-light-2
 scenes.pressed-dark-1
 scenes.pressed-dark-2
 scenes.pressed-light-1
