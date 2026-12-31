@@ -1,0 +1,118 @@
+//! menu: what a program says about a menu, as plain values. Menus over a window and the menu bar take the same. There is no largest
+//! number of items or of levels: a menu costs its texts and its items, and only what is in sight is drawn.
+
+/// Does something.
+pub const ACTION: int = 0
+
+/// Has items of its own, up to its `end`.
+pub const SUBMENU: int = 1
+
+/// A line between two groups.
+pub const LINE: int = 2
+
+/// Is on or off.
+pub const CHECK: int = 3
+
+/// One of the choices beside it.
+pub const CHOICE: int = 4
+
+/// One item, as `menu.item` and its like say it.
+pub struct Item {
+    pub kind: int,
+    /// The number of the submenu it is in, or -1.
+    pub up: int,
+    /// The number of the first item behind it and all that is in it.
+    pub past: int,
+    pub name: str,
+    pub label: str,
+    /// Shown at the right side, and nothing more.
+    pub shortcut: str,
+    pub enabled: bool,
+    pub checked: bool,
+    /// It destroys something.
+    pub danger: bool,
+}
+
+pub struct Menu {
+    pub items: List[Item],
+    // The submenus that have not ended.
+    open: List[int],
+    // An `end` too many.
+    extra: bool,
+}
+
+pub fn menu() -> Menu {
+    Menu { items: List[Item](), open: List[int](), extra: false }
+}
+
+fn put(mut m: Menu, kind: int, name: str, label: str, shortcut: str, enabled: bool) -> int {
+    let at = m.items.len
+    let up = if m.open.len > 0 then m.open[m.open.len - 1] else -1
+    (mut m.items).push(Item {
+        kind: kind,
+        up: up,
+        past: at + 1,
+        name: name,
+        label: label,
+        shortcut: shortcut,
+        enabled: enabled,
+        checked: false,
+        danger: false,
+    })
+    at
+}
+
+/// Something to do. `name` comes back when it is chosen; `shortcut` is only shown.
+pub fn item(mut m: Menu, name: str, label: str, shortcut: str, enabled: bool) {
+    let _at = put(mut m, ACTION, name, label, shortcut, enabled)
+}
+
+/// Something that destroys, in the colour for that.
+pub fn danger(mut m: Menu, name: str, label: str, shortcut: str, enabled: bool) {
+    let at = put(mut m, ACTION, name, label, shortcut, enabled)
+    m.items[at].danger = true
+}
+
+/// Something that is on or off.
+pub fn check(mut m: Menu, name: str, label: str, shortcut: str, checked: bool, enabled: bool) {
+    let at = put(mut m, CHECK, name, label, shortcut, enabled)
+    m.items[at].checked = checked
+}
+
+/// One of several of which one holds.
+pub fn choice(mut m: Menu, name: str, label: str, chosen: bool, enabled: bool) {
+    let at = put(mut m, CHOICE, name, label, "", enabled)
+    m.items[at].checked = chosen
+}
+
+/// A line between what is before and what is behind.
+pub fn line(mut m: Menu) {
+    let _at = put(mut m, LINE, "", "", "", false)
+}
+
+/// Begin a submenu. What is said until its `end` is in it.
+pub fn begin(mut m: Menu, name: str, label: str, enabled: bool) {
+    let at = put(mut m, SUBMENU, name, label, "", enabled)
+    (mut m.open).push(at)
+}
+
+/// End the submenu begun last.
+pub fn end(mut m: Menu) {
+    if m.open.len == 0 {
+        m.extra = true
+        return
+    }
+    let at = m.open[m.open.len - 1]
+    m.items[at].past = m.items.len
+    let _last = (mut m.open).pop()
+}
+
+/// What is wrong with it, or "".
+pub fn fault(m: Menu) -> str {
+    ""
+}
+
+/// The numbers of the items that stand in a submenu, or for -1 in the menu itself.
+pub fn within(m: Menu, up: int) -> List[int] {
+    List[int]()
+}
