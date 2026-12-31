@@ -1,0 +1,543 @@
+// Menus over the window. Each open level is a popup of the display server with a sheet of its own. The program says a menu in its
+// turn; between the turns the popups are made to be what the menu is, and drawn.
+
+use pigment
+use timber.hands
+use timber.horizon
+use timber.lay
+use timber.marks
+use timber.menu
+use timber.theme
+
+// How far a menu is: there is none, one was said, or it is on the screen.
+const NO_MENU: int = 0
+
+const SAID: int = 1
+
+const OPEN: int = 2
+
+// How many numbers of a plan there are for a level: its submenu, how wide and high it is, and the four of where it opens beside.
+const PLANNED: int = 7
+
+// A press that opened a menu may be held and let go over an item. It is a choice if it lasted so long, in milliseconds, or if the
+// pointer went so far, in points. Otherwise it was a click, and the menu stays.
+const HELD: int = 300
+
+const WENT: int = 4
+
+// One level on the screen.
+struct Shown {
+    sheet: Sheet,
+    popup: horizon.PopupId,
+    up: int,
+    // Where it is on the one that it belongs to.
+    x: int,
+    y: int,
+}
+
+// All of this is numbers, bytes and what is used again, so that it can be kept from turn to turn.
+struct Menus {
+    is: int,
+    // The menu, and which levels are open.
+    numbers: List[int],
+    bytes: List[byte],
+    levels: List[int],
+    // What it was asked for, with the place on the window, and by which press. Whether by a key.
+    path: List[byte],
+    index: int,
+    x: int,
+    y: int,
+    wide: int,
+    high: int,
+    serial: u64,
+    by_key: bool,
+    // The program is to be told that a menu is wanted, after it was told that the row for it is selected.
+    is_due: bool,
+    // It is to be told that the menu was closed by us.
+    is_ended: bool,
+    // Those on the screen are the first `count` of these. The others wait to be used again.
+    shown: List[Shown],
+    count: int,
+    plan: List[int],
+    // Something looks different.
+    wants: bool,
+    // The level that the pointer is on, or NOBODY, and where on it. Whether it is on the window, and where there.
+    on: int,
+    at: int,
+    is_on_window: bool,
+    over_x: int,
+    over_y: int,
+    // The press that opened it: when, and whether the pointer was somewhere since and went on from there.
+    since: int,
+    is_met: bool,
+    from_x: int,
+    from_y: int,
+    has_gone: bool,
+    // The button that went down on the window is still down. Until it is let go the server tells only the window of the pointer.
+    holds: bool,
+    // A button went down on the menu.
+    is_down: bool,
+    // The window lost the keyboard while a menu had it, and does not show that.
+    is_lent: bool,
+}
+
+fn empty_shown() -> Shown {
+    Shown {
+        sheet: sheet(horizon.SurfaceId { id: 0 }),
+        popup: horizon.PopupId { id: 0 },
+        up: 0,
+        x: 0,
+        y: 0,
+    }
+}
+
+fn no_menus() -> Menus {
+    Menus {
+        is: NO_MENU,
+        numbers: List[int](),
+        bytes: List[byte](),
+        levels: List[int](),
+        path: List[byte](),
+        index: -1,
+        x: 0,
+        y: 0,
+        wide: 0,
+        high: 0,
+        serial: 0,
+        by_key: false,
+        is_due: false,
+        is_ended: false,
+        shown: List[Shown](),
+        count: 0,
+        plan: List[int](),
+        wants: false,
+        on: NOBODY,
+        at: 0,
+        is_on_window: false,
+        over_x: 0,
+        over_y: 0,
+        since: 0,
+        is_met: false,
+        from_x: 0,
+        from_y: 0,
+        has_gone: false,
+        holds: false,
+        is_down: false,
+        is_lent: false,
+    }
+}
+
+/// Open this menu where the last MENU asked for it: at the pointer, or by a key beside the row or the control. What the user chooses
+/// comes as CHOSE, and CLOSED comes if it was nothing. Answers what is wrong with the menu, or "".
+pub fn open_menu(mut u: Ui, m: menu.Menu) -> str {
+    let wrong = menu.fault(m)
+    if wrong != "" || u.is_over then return wrong
+    menu.pack(m, mut u.menus.numbers, mut u.menus.bytes)
+    (mut u.menus.levels).reset()
+    u.menus.is = SAID
+    ""
+}
+
+/// Open this menu under the control of this path, because of the press that it was just told of.
+pub fn open_menu_under(mut u: Ui, path: str, m: menu.Menu) -> str {
+    asked_at(mut u, path, -1, hands.place_of(u.hands, path, -1))
+    u.menus.is_due = false
+    open_menu(mut u, m)
+}
+
+/// Whether a menu is open.
+pub fn has_menu(u: Ui) -> bool {
+    u.menus.is != NO_MENU
+}
+
+// Remember what a menu is asked for.
+fn asked_at(mut u: Ui, path: str, index: int, r: pigment.Rect) {
+    (mut u.menus.path).reset()
+    for b in path.bytes() { (mut u.menus.path).push(b) }
+    u.menus.index = index
+    u.menus.x = r.x
+    u.menus.y = r.y
+    u.menus.wide = r.w
+    u.menus.high = r.h
+    u.menus.serial = u.pressed
+    u.menus.by_key = u.pressed_by_key
+}
+
+// The other button or a key asked for a menu. The program is told of the selection first, if that changed.
+fn asked(mut u: Ui, a: hands.Act) {
+    let r = if u.pressed_by_key {
+        hands.place_of(u.hands, a.path, a.index)
+    } else {
+        pigment.rect(u.menus.over_x, u.menus.over_y, 0, 0)
+    }
+    asked_at(mut u, a.path, a.index, r)
+    u.menus.is_due = true
+}
+
+// The MENU or the CLOSED that is due.
+fn wanted(mut u: Ui) -> Event {
+    if u.menus.is_ended {
+        u.menus.is_ended = false
+        return over(mut u, CLOSED, -1)
+    }
+    u.menus.is_due = false
+    var out = plain(MENU)
+    out.path = str_from_utf8(u.menus.path) else ""
+    out.index = u.menus.index
+    out
+}
+
+fn as_open(u: Ui) -> menu.Open {
+    let m = menu.unpack(u.menus.numbers, u.menus.bytes)
+    if u.menus.levels.len == 0 then return menu.open(m, u.menus.by_key, u.style.scale, u.style.theme, u.face)
+    menu.reopen(m, u.menus.levels, u.style.scale, u.style.theme, u.face)
+}
+
+// Between the turns: make the popups what the menu is, and draw them. The plan is made in a region of its own, and the popups outside
+// of it, for they must outlive it.
+fn tend(mut u: Ui) {
+    if u.is_over then return
+    if u.menus.is == NO_MENU {
+        close_from(mut u, 0)
+        // The menu was dismissed, and the server gave the keyboard to somebody else.
+        if u.menus.is_lent {
+            u.menus.is_lent = false
+            keys(mut u, false)
+        }
+        return
+    }
+    if u.menus.is == SAID {
+        close_from(mut u, 0)
+        u.menus.is = OPEN
+        u.menus.wants = true
+        u.menus.on = NOBODY
+        u.menus.is_met = false
+        u.menus.has_gone = false
+        u.menus.is_down = false
+    }
+    region look { plan(mut u) }
+    var same: int = 0
+    while same < u.menus.count &&
+        same * PLANNED < u.menus.plan.len &&
+        u.menus.shown[same].up == u.menus.plan[same * PLANNED] {
+        same += 1
+    }
+    close_from(mut u, same)
+    // The server ends a program that opens something on what has no picture yet. The next level waits for that.
+    while u.menus.count * PLANNED < u.menus.plan.len && !u.is_over {
+        let under = if u.menus.count == 0 {
+            u.sheet.sent
+        } else {
+            u.menus.shown[u.menus.count - 1].sheet.sent
+        }
+        if under == 0 { break }
+        put_popup(mut u)
+    }
+    for i in 0..u.menus.count {
+        let wrong = make_canvas(mut u.menus.shown[i].sheet)
+        if wrong != "" { fail(mut u, wrong) }
+    }
+    region drawing { draw_menus(mut u) }
+}
+
+// Which levels there are to be, how large, and beside what.
+fn plan(mut u: Ui) {
+    (mut u.menus.plan).reset()
+    let o = as_open(u)
+    if u.menus.levels.len == 0 { menu.note(o, mut u.menus.levels) }
+    let pad = lay.px(u.style.scale, theme.measure(u.style.theme, theme.MENU_PAD))
+    for i in 0..o.levels.len {
+        (mut u.menus.plan).push(o.levels[i].up)
+        (mut u.menus.plan).push(o.levels[i].wide)
+        (mut u.menus.plan).push(o.levels[i].high)
+        if i == 0 {
+            (mut u.menus.plan).push(u.menus.x)
+            (mut u.menus.plan).push(u.menus.y)
+            (mut u.menus.plan).push(u.menus.wide)
+            (mut u.menus.plan).push(u.menus.high)
+            continue
+        }
+        // So that the first item of a submenu stands beside the one that it belongs to.
+        let row = o.levels[i - 1].at
+        let top = if row < 0 then 0 else o.levels[i - 1].tops[row] - o.levels[i - 1].from
+        (mut u.menus.plan).push(0)
+        (mut u.menus.plan).push(top - pad)
+        (mut u.menus.plan).push(o.levels[i - 1].wide)
+        (mut u.menus.plan).push(1)
+    }
+}
+
+// One more popup, for the next level of the plan.
+fn put_popup(mut u: Ui) {
+    let n = u.menus.count
+    let from = n * PLANNED
+    let desk = horizon.root_desk(u.k.client)
+    let surface = horizon.desk_make_surface(mut u.k.client, desk)
+    if n == u.menus.shown.len {
+        // This may run in a turn of the program. What is made here would end with that, but not what is copied into the list.
+        let fresh = empty_shown()
+        (mut u.menus.shown).push(copy fresh)
+    }
+    u.menus.shown[n].sheet.surface.id = surface.id
+    let parent = horizon.SurfaceId {
+        id: if n == 0 then u.sheet.surface.id else u.menus.shown[n - 1].sheet.surface.id,
+    }
+    let place = horizon.Placement {
+        anchor: horizon.Rect {
+            x: u.menus.plan[from + 3],
+            y: u.menus.plan[from + 4],
+            width: u.menus.plan[from + 5],
+            height: u.menus.plan[from + 6],
+        },
+        side: if n == 0 then horizon.SIDE_BELOW else horizon.SIDE_RIGHT,
+        align: horizon.ALIGN_START,
+        gap: 0,
+        width: u.menus.plan[from + 1],
+        height: u.menus.plan[from + 2],
+    }
+    let popup = horizon.desk_make_popup(
+        mut u.k.client,
+        desk,
+        surface,
+        parent,
+        horizon.POPUP_KIND_MENU,
+        place,
+        u.menus.serial,
+    )
+    u.menus.shown[n].popup.id = popup.id
+    u.menus.shown[n].up = u.menus.plan[from]
+    u.menus.count += 1
+    u.menus.wants = true
+    if popup.id == 0 { fail(mut u, "a menu could not be opened") }
+}
+
+// The levels from this one on leave the screen, the newest first.
+fn close_from(mut u: Ui, n: int) {
+    while u.menus.count > n {
+        let i = u.menus.count - 1
+        let _popup = horizon.popup_end(mut u.k.client, u.menus.shown[i].popup)
+        let old = horizon.SurfaceId { id: u.menus.shown[i].sheet.surface.id }
+        let _surface = horizon.surface_end(mut u.k.client, old)
+        renew(mut u.k, mut u.menus.shown[i].sheet)
+        u.menus.count = i
+        if u.menus.on >= i { u.menus.on = NOBODY }
+    }
+}
+
+fn draw_menus(mut u: Ui) {
+    if u.menus.wants {
+        u.menus.wants = false
+        var o = as_open(u)
+        for i in 0..u.menus.count {
+            if i >= o.levels.len || !u.menus.shown[i].sheet.is_sized { continue }
+            menu.given(mut o, i, u.menus.shown[i].sheet.asked.high)
+            o.levels[i].wide = u.menus.shown[i].sheet.asked.wide
+            let next = 1 - u.menus.shown[i].sheet.shown
+            marks.build_menu(mut u.menus.shown[i].sheet.pictures[next], o, i, u.style, u.face)
+            u.menus.shown[i].sheet.is_new = true
+        }
+        menu.note(o, mut u.menus.levels)
+    }
+    for i in 0..u.menus.count {
+        let wrong = put(mut u.k, mut u.menus.shown[i].sheet, mut u.tools, mut u.face, mut u.icons)
+        if wrong != "" { fail(mut u, wrong) }
+    }
+}
+
+// The level that this word of the server is about, or NOBODY.
+fn level_of(u: Ui, e: horizon.Event) -> int {
+    for i in 0..u.menus.count {
+        let id = if e.kind == horizon.POPUP_DISMISSED || e.kind == horizon.POPUP_PLACED {
+            u.menus.shown[i].popup.id
+        } else if e.kind == horizon.POOL_READY || e.kind == horizon.POOL_REFUSED {
+            u.menus.shown[i].sheet.pool.id
+        } else if e.kind == horizon.SURFACE_FRAME || e.kind == horizon.SURFACE_CONFIGURE {
+            u.menus.shown[i].sheet.surface.id
+        } else {
+            0
+        }
+        if id != 0 && id == e.object then return i
+        if e.kind == horizon.BUFFER_RELEASE {
+            for k in 0..2 {
+                if u.menus.shown[i].sheet.slots[k].wide != 0 &&
+                    u.menus.shown[i].sheet.slots[k].buffer.id == e.object {
+                    return i
+                }
+            }
+        }
+    }
+    NOBODY
+}
+
+fn heed_menu(mut u: Ui, n: int, e: horizon.Event) -> Event {
+    if e.kind == horizon.SURFACE_FRAME {
+        u.menus.shown[n].sheet.waits_for_frame = false
+    } else if e.kind == horizon.BUFFER_RELEASE {
+        for k in 0..2 {
+            if u.menus.shown[n].sheet.slots[k].buffer.id == e.object {
+                u.menus.shown[n].sheet.slots[k].held = false
+            }
+        }
+    } else if e.kind == horizon.POOL_READY {
+        let m = horizon.as_pool_ready(e) else return plain(NOTHING)
+        let wrong = pool_came(mut u.k, mut u.menus.shown[n].sheet, m.memory.path)
+        if wrong != "" { fail(mut u, wrong) }
+    } else if e.kind == horizon.POOL_REFUSED {
+        fail(mut u, "the display server has no memory for a menu")
+    } else if e.kind == horizon.SURFACE_CONFIGURE {
+        let m = horizon.as_surface_configure(e) else return plain(NOTHING)
+        u.menus.shown[n].sheet.asked.serial = m.serial
+        u.menus.shown[n].sheet.asked.wide = m.width
+        u.menus.shown[n].sheet.asked.high = m.height
+        u.menus.shown[n].sheet.is_sized = true
+        u.menus.shown[n].sheet.is_owed_size = true
+        u.menus.wants = true
+    } else if e.kind == horizon.POPUP_PLACED {
+        let m = horizon.as_popup_placed(e) else return plain(NOTHING)
+        u.menus.shown[n].x = m.x
+        u.menus.shown[n].y = m.y
+    } else if e.kind == horizon.POPUP_DISMISSED {
+        if n == 0 {
+            return over(mut u, CLOSED, -1)
+        }
+        while u.menus.levels.len > n * menu.STATES { let _last = (mut u.menus.levels).pop() }
+        u.menus.wants = true
+    }
+    plain(NOTHING)
+}
+
+// The menu is over, by a choice or without one.
+fn over(mut u: Ui, kind: int, item: int) -> Event {
+    var out = plain(kind)
+    out.path = str_from_utf8(u.menus.path) else ""
+    out.index = u.menus.index
+    if item >= 0 {
+        let m = menu.unpack(u.menus.numbers, u.menus.bytes)
+        out.text = copy m.items[item].name
+    }
+    u.menus.is = NO_MENU
+    out
+}
+
+// What the user did to the open menu. An event that is not for it is PASSED, and goes to the window.
+fn felt_menu(mut u: Ui, e: horizon.Event) -> Event {
+    var o = as_open(u)
+    var a = menu.Act { kind: menu.NOTHING, item: -1 }
+    let s = copy u.style.scale
+    if e.kind == horizon.POINTER_ENTER {
+        let m = horizon.as_pointer_enter(e) else return plain(NOTHING)
+        u.menus.on = NOBODY
+        for i in 0..u.menus.count {
+            if u.menus.shown[i].sheet.surface.id == m.surface.id { u.menus.on = i }
+        }
+        if u.menus.on == NOBODY then return plain(PASSED)
+        a = pointed(mut u, mut o, m.x / PARTS, m.y / PARTS)
+    } else if e.kind == horizon.POINTER_MOTION {
+        let m = horizon.as_pointer_motion(e) else return plain(NOTHING)
+        if u.menus.holds {
+            a = held_at(mut u, mut o, m.x / PARTS, m.y / PARTS)
+        } else {
+            if u.menus.on == NOBODY then return plain(PASSED)
+            a = pointed(mut u, mut o, m.x / PARTS, m.y / PARTS)
+        }
+    } else if e.kind == horizon.POINTER_LEAVE {
+        if u.menus.on == NOBODY then return plain(PASSED)
+        u.menus.on = NOBODY
+        a = menu.leave(mut o)
+    } else if e.kind == horizon.POINTER_BUTTON {
+        let m = horizon.as_pointer_button(e) else return plain(NOTHING)
+        if m.down { u.menus.is_down = u.menus.on != NOBODY }
+        let long = m.time as int - u.menus.since >= HELD
+        if !m.down && u.menus.on != NOBODY && (u.menus.is_down || long || u.menus.has_gone) {
+            a = menu.release(o, u.menus.on, u.menus.at)
+        }
+    } else if e.kind == horizon.POINTER_SCROLL {
+        if u.menus.on == NOBODY then return plain(PASSED)
+        let m = horizon.as_pointer_scroll(e) else return plain(NOTHING)
+        let row = lay.px(s, theme.measure(u.style.theme, theme.ROW))
+        let by = if m.kind == horizon.SCROLL_KIND_WHEEL then m.notches_y * row * 3 else m.y / PARTS
+        if menu.scroll(mut o, u.menus.on, by) {
+            let _under = menu.point(mut o, u.menus.on, u.menus.at, s, u.style.theme, u.face)
+            a.kind = menu.LOOKS
+        }
+    } else if e.kind == horizon.KEYBOARD_KEY {
+        let m = horizon.as_keyboard_key(e) else return plain(NOTHING)
+        if m.press == horizon.PRESS_RELEASED then return plain(NOTHING)
+        u.used = m.serial
+        let held = m.modifiers & (hands.SHIFT | hands.CTRL | hands.ALT | hands.SUPER)
+        if held == 0 { a = menu.key(mut o, m.symbol, s, u.style.theme, u.face) }
+        // A letter still comes as text.
+        if a.kind == menu.NOTHING { u.used = 0 }
+    } else if e.kind == horizon.KEYBOARD_TEXT {
+        let m = horizon.as_keyboard_text(e) else return plain(NOTHING)
+        if m.cause != 0 && m.cause == u.used then return plain(NOTHING)
+        a = menu.types(mut o, m.text)
+    } else if e.kind == horizon.KEYBOARD_LEAVE {
+        let m = horizon.as_keyboard_leave(e) else return plain(NOTHING)
+        if m.surface.id == u.sheet.surface.id { u.menus.is_lent = true }
+        return plain(NOTHING)
+    } else if e.kind == horizon.KEYBOARD_ENTER {
+        let m = horizon.as_keyboard_enter(e) else return plain(NOTHING)
+        if m.surface.id == u.sheet.surface.id { u.menus.is_lent = false }
+        return plain(NOTHING)
+    }
+    if a.kind == menu.CHOSE || a.kind == menu.CLOSED {
+        // The window gets the keyboard back when the popups end.
+        u.menus.is_lent = false
+        return over(mut u, if a.kind == menu.CHOSE then CHOSE else CLOSED, a.item)
+    }
+    if a.kind == menu.LOOKS {
+        menu.note(o, mut u.menus.levels)
+        u.menus.wants = true
+    }
+    plain(NOTHING)
+}
+
+// The pointer is at this place of the window, with the button down that asked for the menu.
+fn held_at(mut u: Ui, mut o: menu.Open, x: int, y: int) -> menu.Act {
+    if is_far(u, x - u.menus.x, y - u.menus.y) { u.menus.has_gone = true }
+    // The newest is in front.
+    var n = u.menus.count - 1
+    while n >= 0 {
+        var left: int = 0
+        var top: int = 0
+        for i in 0..n + 1 {
+            left += u.menus.shown[i].x
+            top += u.menus.shown[i].y
+        }
+        let own = pigment.rect(
+            left,
+            top,
+            u.menus.shown[n].sheet.asked.wide,
+            u.menus.shown[n].sheet.asked.high,
+        )
+        if u.menus.shown[n].sheet.is_sized && pigment.contains(own, x, y) {
+            u.menus.on = n
+            u.menus.at = y - top
+            return menu.point(mut o, n, y - top, u.style.scale, u.style.theme, u.face)
+        }
+        n -= 1
+    }
+    if u.menus.on == NOBODY then return menu.Act { kind: menu.NOTHING, item: -1 }
+    u.menus.on = NOBODY
+    menu.leave(mut o)
+}
+
+fn is_far(u: Ui, dx: int, dy: int) -> bool {
+    let far = lay.px(u.style.scale, WENT)
+    dx >= far || -dx >= far || dy >= far || -dy >= far
+}
+
+// The pointer is at this place of the level that it is on.
+fn pointed(mut u: Ui, mut o: menu.Open, x: int, y: int) -> menu.Act {
+    u.menus.at = y
+    if !u.menus.is_met {
+        u.menus.is_met = true
+        u.menus.from_x = x
+        u.menus.from_y = y
+    }
+    if u.menus.on > 0 || is_far(u, x - u.menus.from_x, y - u.menus.from_y) {
+        u.menus.has_gone = true
+    }
+    menu.point(mut o, u.menus.on, y, u.style.scale, u.style.theme, u.face)
+}

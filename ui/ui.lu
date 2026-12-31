@@ -97,6 +97,20 @@ pub const FILES: int = 16
 /// was copied, or the display server refused them. They need not look cut any longer.
 pub const UNCUT: int = 17
 
+/// A menu is asked for, by the other button or by a key: about the row `index` of the list at `path`, about the control at `path`
+/// if that is -1, or about the window if `path` is "". Answer with `open_menu`, or not at all. A row that was not selected is
+/// selected first, told by a PICKED before this.
+pub const MENU: int = 18
+
+/// The item with the name `text` was chosen in the menu that was opened for `path` and `index`.
+pub const CHOSE: int = 19
+
+/// The menu that was opened for `path` and `index` is gone, and nothing was chosen.
+pub const CLOSED: int = 20
+
+// An event that is not for the open menu.
+const PASSED: int = -2
+
 // Corners of up to so many pixels are drawn as they are.
 const CORNERS: int = 48
 
@@ -209,9 +223,11 @@ pub struct Ui {
     hands: hands.Hands,
     // The key that a control used last: the text that comes of it is nobody's.
     used: u64,
+    menus: Menus,
     // The clipboard, with the id 0 if the server has none for us. The key or button that went down last: the server asks for it.
     clip: horizon.ClipboardId,
     pressed: u64,
+    pressed_by_key: bool,
     // What is awaited of it, by which object, and for the field at which path; how long the text will be, and what has come.
     awaits: int,
     awaited: int,
@@ -293,6 +309,8 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
         used: 0,
         clip: clip,
         pressed: 0,
+        pressed_by_key: false,
+        menus: no_menus(),
         awaits: FREE,
         awaited: 0,
         awaits_at: List[byte](),
@@ -357,6 +375,11 @@ fn take_font(mut u: Ui, fonts: str) {
 /// Close the window and give everything back.
 pub fn end(take u: Ui) {
     var own = u
+    close_from(mut own, 0)
+    while own.menus.shown.len > 0 {
+        let one = (mut own.menus.shown).pop() else break
+        end_sheet(take one.sheet)
+    }
     let _window = horizon.window_end(mut own.k.client, own.window)
     let _surface = horizon.surface_end(mut own.k.client, own.sheet.surface)
     horizon.write_ready(mut own.k)
@@ -400,6 +423,7 @@ fn paint_dark(mut u: Ui, dark: bool) {
     if u.style.dark == dark then return
     u.style.dark = dark
     u.wants = true
+    u.menus.wants = true
     behind(mut u)
 }
 
@@ -418,7 +442,10 @@ pub fn wants_page(u: Ui) -> bool {
 
 // Whether something has arrived that `next` has not answered yet.
 fn waits_inside(u: Ui) -> bool {
-    u.k.client.inbox.len > u.k.client.start || u.awaits == FREE && u.kept_from < u.kept.len
+    u.k.client.inbox.len > u.k.client.start ||
+        u.awaits == FREE && u.kept_from < u.kept.len ||
+        u.menus.is_due ||
+        u.menus.is_ended
 }
 
 // Whether the program may change its rows because of this, so that their numbers would mean others from then on.
@@ -433,7 +460,8 @@ fn may_change(kind: int) -> bool {
         kind == CANCELLED ||
         kind == PASTED ||
         kind == FILES ||
-        kind == UNCUT
+        kind == UNCUT ||
+        kind == CHOSE
 }
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
@@ -556,6 +584,7 @@ pub fn next(mut u: Ui) -> Event {
     if u.holds then return plain(NOTHING)
     u.held = false
     while !u.is_over {
+        if u.menus.is_due || u.menus.is_ended then return wanted(mut u)
         let e = upcoming(mut u)
         if e.kind == horizon.NOTHING {
             if horizon.is_open(u.k) then return plain(NOTHING)
@@ -842,6 +871,16 @@ fn changed(mut u: Ui, how: int, s: str) -> Event {
 }
 
 fn heed(mut u: Ui, e: horizon.Event) -> Event {
+    let level = level_of(u, e)
+    if level != NOBODY then return heed_menu(mut u, level, e)
+    if e.kind == horizon.POINTER_BUTTON {
+        let m = horizon.as_pointer_button(e) else return plain(NOTHING)
+        u.menus.holds = m.down && u.menus.is != OPEN
+    }
+    if u.menus.is == OPEN && is_of_user(e.kind) {
+        let said = felt_menu(mut u, e)
+        if said.kind != PASSED then return said
+    }
     if e.kind == horizon.SURFACE_FRAME {
         u.sheet.waits_for_frame = false
         // The server gives a new window the keyboard before this, or not at all.
@@ -908,6 +947,8 @@ fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
     let dark = u.said == horizon.SCHEME_DARK
     let turned = u.follows && u.said != NOBODY && dark != u.style.dark
     if turned { paint_dark(mut u, dark) }
+    // Its places were for the other scale.
+    if rescaled && u.menus.is != NO_MENU { u.menus.is_ended = true }
     let wide = if m.width > 0 then m.width else lay.px(s, u.usual_wide)
     let high = if m.height > 0 then m.height else lay.px(s, u.usual_high)
     u.sheet.asked.serial = m.serial
@@ -958,18 +999,40 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
     }
     if e.kind == horizon.POINTER_ENTER {
         let m = horizon.as_pointer_enter(e) else return plain(NOTHING)
+        // It may be on a menu that has just closed.
+        u.menus.is_on_window = m.surface.id == u.sheet.surface.id
+        if !u.menus.is_on_window then return plain(NOTHING)
+        u.menus.over_x = m.x / PARTS
+        u.menus.over_y = m.y / PARTS
         if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
     } else if e.kind == horizon.POINTER_MOTION {
         let m = horizon.as_pointer_motion(e) else return plain(NOTHING)
+        if !u.menus.is_on_window then return plain(NOTHING)
+        u.menus.over_x = m.x / PARTS
+        u.menus.over_y = m.y / PARTS
         if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
         a = hands.drag(mut u.hands)
     } else if e.kind == horizon.POINTER_LEAVE {
+        let m = horizon.as_pointer_leave(e) else return plain(NOTHING)
+        if m.surface.id != u.sheet.surface.id then return plain(NOTHING)
+        u.menus.is_on_window = false
         if hands.leave(mut u.hands) { u.wants = true }
     } else if e.kind == horizon.POINTER_BUTTON {
         let m = horizon.as_pointer_button(e) else return plain(NOTHING)
-        if m.button != horizon.BUTTON_LEFT then return plain(NOTHING)
-        if m.down {
+        if m.button == horizon.BUTTON_RIGHT && m.down {
             u.pressed = m.serial
+            u.pressed_by_key = false
+            u.menus.since = m.time as int
+            a = hands.press_other(mut u.hands)
+            if a.kind == hands.NOTHING then return plain(NOTHING)
+            asked(mut u, a)
+            u.wants = true
+            if a.kind == hands.ASKED then return plain(NOTHING)
+        } else if m.button != horizon.BUTTON_LEFT {
+            return plain(NOTHING)
+        } else if m.down {
+            u.pressed = m.serial
+            u.pressed_by_key = false
             a = hands.press(mut u.hands, m.modifiers, m.time as int)
         } else {
             a = hands.release(mut u.hands)
@@ -983,12 +1046,22 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         if hands.scroll(mut u.hands, if wheel then m.notches_y else 0, parts / PARTS) {
             u.wants = true
         }
-    } else if e.kind == horizon.KEYBOARD_ENTER || e.kind == horizon.KEYBOARD_LEAVE {
-        keys(mut u, e.kind == horizon.KEYBOARD_ENTER)
+    } else if e.kind == horizon.KEYBOARD_ENTER {
+        let m = horizon.as_keyboard_enter(e) else return plain(NOTHING)
+        if m.surface.id != u.sheet.surface.id then return plain(NOTHING)
+        u.menus.is_lent = false
+        keys(mut u, true)
+    } else if e.kind == horizon.KEYBOARD_LEAVE {
+        // It may be that of a menu that has just closed.
+        let m = horizon.as_keyboard_leave(e) else return plain(NOTHING)
+        if m.surface.id == u.sheet.surface.id { keys(mut u, false) }
     } else if e.kind == horizon.KEYBOARD_KEY {
         let m = horizon.as_keyboard_key(e) else return plain(NOTHING)
         if m.press == horizon.PRESS_RELEASED then return plain(NOTHING)
-        if m.press == horizon.PRESS_PRESSED { u.pressed = m.serial }
+        if m.press == horizon.PRESS_PRESSED {
+            u.pressed = m.serial
+            u.pressed_by_key = true
+        }
         a = hands.key(mut u.hands, m.symbol, m.modifiers, m.press == horizon.PRESS_REPEATED)
         if a.kind == hands.AWAITS then return plain(NOTHING)
         if a.kind == hands.UNUSED {
@@ -999,6 +1072,10 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
             return out
         }
         u.used = m.serial
+        if a.kind == hands.ASKED {
+            asked(mut u, a)
+            return plain(NOTHING)
+        }
         // Nothing looks different yet.
         if a.kind == hands.COPIES || a.kind == hands.CUTS {
             let one = offer(mut u, hands.selected(u.hands, a.path))
@@ -1127,6 +1204,7 @@ fn send_newest(mut u: Ui) {
             if wrong != "" { fail(mut u, wrong) }
         }
     }
+    tend(mut u)
     u.sent = u.sheet.sent
     horizon.write_ready(mut u.k)
 }

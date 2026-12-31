@@ -1501,7 +1501,7 @@ red = ["window.field.cut.refused"]
 name = "ask for the clipboard without a key"
 file = "ui/ui.lu"
 within = "fn felt("
-edits = [["        if m.press == horizon.PRESS_PRESSED { u.pressed = m.serial }\n", ""]]
+edits = [["            u.pressed = m.serial\n            u.pressed_by_key = true\n", ""]]
 families = ["window"]
 red = [
     "window.field.copy",
