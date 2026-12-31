@@ -1755,6 +1755,10 @@ red = [
     "scenes.programs-dark-2",
     "scenes.programs-light-1",
     "scenes.programs-light-2",
+    "scenes.badges-dark-1",
+    "scenes.badges-dark-2",
+    "scenes.badges-light-1",
+    "scenes.badges-light-2",
 ]
 
 [[plant]]
