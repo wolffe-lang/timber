@@ -2155,3 +2155,76 @@ within = "pub fn command_of("
 edits = [["    if e.kind == CHOSE then return command.named(c, e.text)\n", ""]]
 families = ["window"]
 red = ["window.command", "window.command.field"]
+
+[[plant]]
+name = "do not see that a point of a stroke moved"
+file = "marks/marks.lu"
+within = "fn join_strokes("
+edits = [["let end = if past < long then past else long", "let end = at"], ["let foot = if past < wide then past else wide", "let foot = at"]]
+families = ["drawing", "changes"]
+red = ["drawing.piece", "drawing.longer", "changes.picture"]
+
+[[plant]]
+name = "forget the point where two pieces of a stroke meet"
+file = "marks/marks.lu"
+within = "fn piece_of("
+edits = [["(PIECE + 1) * 8", "PIECE * 8"]]
+families = ["drawing"]
+red = ["drawing.piece"]
+
+[[plant]]
+name = "draw a whole stroke again for one point"
+file = "marks/marks.lu"
+within = "fn are_strokes("
+edits = [["a.marks[i].kind == STROKE", "a.marks[i].kind == REGION"]]
+families = ["drawing"]
+red = ["drawing.piece", "drawing.longer"]
+
+[[plant]]
+name = "leave the pen out of what a stroke touches"
+file = "marks/marks.lu"
+within = "fn reach_of("
+edits = [["let more = thick / 2 + 2", "let more: int = 0"]]
+families = ["drawing", "scenes"]
+red = ["drawing.piece", "drawing.longer", "drawing.thicker", "scenes.drawing-dark-1", "scenes.drawing-dark-2", "scenes.drawing-light-1", "scenes.drawing-light-2", "scenes.drawing-cut-dark-1", "scenes.drawing-cut-dark-2", "scenes.drawing-cut-light-1", "scenes.drawing-cut-light-2"]
+
+[[plant]]
+name = "take the places of a stroke from the corner of the window"
+file = "marks/marks.lu"
+within = "fn of_drawn("
+edits = [["corner * 256 + fine", "0 * corner + fine"]]
+families = ["drawing", "scenes"]
+red = ["drawing.places", "drawing.below.zero", "drawing.piece", "drawing.longer", "drawing.thicker", "scenes.drawing-dark-1", "scenes.drawing-dark-2", "scenes.drawing-light-1", "scenes.drawing-light-2", "scenes.drawing-cut-dark-1", "scenes.drawing-cut-dark-2", "scenes.drawing-cut-light-1", "scenes.drawing-cut-light-2"]
+
+[[plant]]
+name = "let anything stand in a drawing"
+file = "page/page.lu"
+within = "pub fn finish("
+edits = [["if !drawn && v.nodes[up].kind == DRAWING then", "if false then"]]
+families = ["area"]
+red = ["area.place"]
+
+[[plant]]
+name = "let a drawing reach beyond its area"
+file = "lay/lay.lu"
+within = "fn places("
+edits = [["            let area = copy out[up]\n", "            var area = copy out[up]\n            area.clip = copy out[0].clip\n"]]
+families = ["scenes"]
+red = [
+    "scenes.drawing-cut-dark-1",
+    "scenes.drawing-cut-dark-2",
+    "scenes.drawing-cut-light-1",
+    "scenes.drawing-cut-light-2",
+    "scenes.drawing-dark-1",
+    "scenes.drawing-dark-2",
+    "scenes.drawing-light-1",
+    "scenes.drawing-light-2",
+]
+
+[[plant]]
+name = "leave out a line of which only the pen reaches in"
+file = "draw/draw.lu"
+within = "fn comes_near("
+edits = [["high + pen >= from && low - pen <= past", "high >= from && low <= past"]]
+families = ["changes"]
+red = ["changes.picture"]
