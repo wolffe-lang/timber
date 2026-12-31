@@ -150,6 +150,11 @@ fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
             var again = Dice { at: made }
             var v = page.page(theme.STRIP)
             grow(mut again, mut v, 0)
+            if roll(mut again, 4) == 0 {
+                page.dialog(mut v, "modal", "Confirm", "cancel", 46, false)
+                page.button(mut v, "cancel", "No", true, false)
+                page.end(mut v)
+            }
             assert(page.finish(mut v) == "")
             touch.hovered = if hovered < v.paths.len then copy v.paths[hovered] else ""
             touch.focused = if focused < v.paths.len then copy v.paths[focused] else ""
