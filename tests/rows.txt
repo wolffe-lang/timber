@@ -470,6 +470,9 @@ window.no.server
 window.other.build
 window.copy
 window.copy.long
+window.files.copy
+window.files.cut
+window.files.move
 window.copy.most
 window.copy.without
 window.field.cut.refused
