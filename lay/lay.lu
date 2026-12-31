@@ -40,7 +40,8 @@ pub fn hair(s: Scale) -> int {
 pub struct Place {
     pub at: pigment.Rect,
     pub clip: pigment.Rect,
-    /// How far the text of a field is scrolled to the left, in pixels, so that its caret is in sight.
+    /// How far the text of a field is scrolled to the left, in pixels, so that its caret is in sight. Of a dialog higher than
+    /// its window: how far what it holds is scrolled up, `cell` how far it can be, and `inked` where it is seen.
     pub shift: int,
     /// How many cells of a grid stand side by side, and how wide each is, in pixels. A list has 1 and 0. The scroll bar has the
     /// numbers of its list.
@@ -570,7 +571,9 @@ pub fn arrange(
         for i in 0..n {
             let kind = v.nodes[i].kind
             if !holds(kind) { continue }
-            let inner = h.out[i] - 2 * above(v.nodes[i], s)
+            // What a dialog holds keeps its height, also where the window is lower than the dialog.
+            let room = if i == v.modal then larger(h.natural[i], h.out[i]) else h.out[i]
+            let inner = room - 2 * above(v.nodes[i], s)
             if kind == page.COLUMN || kind == page.TILE || kind == page.DIALOG {
                 along(mut h, k, i, least, px(s, v.nodes[i].gap), inner)
             } else {
@@ -609,6 +612,30 @@ fn field_shift(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Fac
     shift
 }
 
+/// The row at the foot of the dialog, which stays there while the rest is scrolled: its last part, if that is a row. Or -1.
+pub fn footer(v: page.Page) -> int {
+    if v.modal < 0 then return -1
+    var last = -1
+    for i in v.modal + 1..v.nodes.len { if v.nodes[i].up == v.modal { last = i } }
+    if last >= 0 && v.nodes[last].kind == page.ROW then last else -1
+}
+
+/// Whether this thing is in the part of a dialog that is scrolled: the dialog is higher than the window, and the thing is not
+/// in the row at its foot.
+pub fn scrolls(v: page.Page, places: List[Place], i: int) -> bool {
+    if v.modal < 0 || i <= v.modal || places[v.modal].cell == 0 then return false
+    let foot = footer(v)
+    var at = i
+    while v.nodes[at].up > v.modal { at = v.nodes[at].up }
+    at != foot
+}
+
+/// Where a thing that is drawn in the box `holder` may be seen at all.
+pub fn within(v: page.Page, places: List[Place], holder: int, i: int) -> pigment.Rect {
+    if holder != v.modal || !scrolls(v, places, i) then return copy places[holder].clip
+    pigment.meet(places[holder].clip, places[holder].inked)
+}
+
 fn places(
     v: page.Page,
     k: Kin,
@@ -625,6 +652,11 @@ fn places(
         (mut x).push(0)
         (mut y).push(0)
     }
+    // How far a dialog higher than its window can be scrolled, how far it is, its foot, and where the rest is seen.
+    let over = if v.modal < 0 then 0 else larger(h.natural[v.modal] - h.out[v.modal], 0)
+    let foot = if over > 0 then footer(v) else -1
+    var scrolled: int = 0
+    var body = pigment.rect(0, 0, 0, 0)
     for i in 0..v.nodes.len {
         let up = v.nodes[i].up
         // What is drawn in an area has its places there, and the area is all that it is seen in.
@@ -636,6 +668,13 @@ fn places(
         if i == v.modal {
             x[i] = shifted(page.CENTRE, w.out[0], w.out[i])
             y[i] = shifted(page.CENTRE, h.out[0], h.out[i])
+            scrolled = smaller(larger(v.nodes[i].shift, 0), over)
+            let under = if foot < 0 {
+                0
+            } else {
+                h.out[foot] + px(s, v.nodes[i].gap) + above(v.nodes[i], s)
+            }
+            body = pigment.rect(x[i], y[i], w.out[i], larger(h.out[i] - under, 0))
         }
         let of = if v.nodes[i].kind == page.BAR then up else i
         let (across, cell) = cells(v.nodes[of], w.out[of], s, t)
@@ -650,7 +689,13 @@ fn places(
             if full then 0 else w.out[i],
             if full then 0 else h.out[i],
         )
-        let clip = if up < 0 then copy at else pigment.meet(at, out[up].clip)
+        let clip = if up < 0 {
+            copy at
+        } else if up == v.modal && over > 0 && i != foot {
+            pigment.meet(at, pigment.meet(out[up].clip, body))
+        } else {
+            pigment.meet(at, out[up].clip)
+        }
         let is_text = v.nodes[i].kind == page.TEXT
         let letters_wide = if is_text then smaller(w.natural[i], w.out[i]) else w.out[i]
         let inked = pigment.rect(
@@ -664,12 +709,14 @@ fn places(
             clip: copy clip,
             shift: if v.nodes[i].kind == page.FIELD {
                 field_shift(v.nodes[i], at.w, s, t, f)
+            } else if i == v.modal {
+                scrolled
             } else {
                 0
             },
             across: across,
-            cell: cell,
-            inked: inked,
+            cell: if i == v.modal then over else cell,
+            inked: if i == v.modal then copy body else inked,
         })
         if !holds(v.nodes[i].kind) { continue }
         if v.nodes[i].kind == page.LIST {
@@ -697,7 +744,13 @@ fn places(
                 y[child] = y[i] + top + shifted(how, h.out[i] - 2 * top, h.out[child])
                 next += w.out[child] + gap
             } else {
-                y[child] = y[i] + next
+                y[child] = if child == foot {
+                    y[i] + h.out[i] - top - h.out[child]
+                } else if i == v.modal {
+                    y[i] + next - scrolled
+                } else {
+                    y[i] + next
+                }
                 x[child] = x[i] + pad + shifted(how, w.out[i] - 2 * pad, w.out[child])
                 next += h.out[child] + gap
             }
