@@ -95,6 +95,24 @@ pub const CENTRE: int = 1
 /// At the end.
 pub const END: int = 2
 
+/// An area that holds only what the program draws in it.
+pub const DRAWING: int = 22
+
+/// A line through points.
+pub const STROKE: int = 23
+
+/// What lies within a closed line.
+pub const REGION: int = 24
+
+/// A rectangle, perhaps with round corners, at a place in the area.
+pub const SHAPE: int = 25
+
+/// How many points all strokes and regions of a window may have together.
+pub const MOST_POINTS: int = 16384
+
+// How far from its corner something in an area may be, in 64ths of a point.
+const FARTHEST: int = 1048576
+
 /// A text that does not fit is cut at its end.
 pub const CUT_END: int = 0
 
@@ -252,6 +270,9 @@ pub struct Node {
     pub anchor: int,
     /// The field does not show its text, and nobody told it here: `value` has a mark for each character.
     pub secret: bool,
+    /// Where the places of a part of an area are in the numbers of the page.
+    pub from: int,
+    pub to: int,
 }
 
 /// All that was said.
@@ -261,6 +282,8 @@ pub struct Page {
     pub paths: List[str],
     /// The dialog node after `finish`, or -1.
     pub modal: int,
+    /// The places of what is drawn in areas, in 64ths of a point from the left upper corner of the area: x and y in turn.
+    pub numbers: List[int],
     // The numbers of the boxes that have not ended.
     open: List[int],
     // An `end` too many.
@@ -275,6 +298,7 @@ pub fn page(ground: int) -> Page {
         nodes: List[Node](),
         paths: List[str](),
         modal: -1,
+        numbers: List[int](),
         open: List[int](),
         extra: false,
         stray: false,
@@ -324,6 +348,8 @@ fn plain(kind: int, key: str) -> Node {
         caret: 0,
         anchor: 0,
         secret: false,
+        from: 0,
+        to: 0,
     }
 }
 
@@ -573,6 +599,39 @@ pub fn danger(mut v: Page, key: str, label: str, enabled: bool) {
     v.nodes[at].dangerous = true
 }
 
+/// Begin an area in which the program draws: it says strokes, regions and shapes with places in it, up to `end`. All places and
+/// lengths in it are in 64ths of a point, from its left upper corner. What lies outside of it is not seen.
+pub fn drawing(mut v: Page, key: str, name: str, wide: int, high: int) {
+    let at = v.nodes.len
+    begin(mut v, DRAWING, key, box(wide, high))
+    v.nodes[at].text = name
+}
+
+fn part(mut v: Page, kind: int, key: str, places: List[int], thick: int, ink: int) {
+    var n = plain(kind, key)
+    n.from = v.numbers.len
+    for p in places { (mut v.numbers).push(p) }
+    n.to = v.numbers.len
+    n.points = thick
+    n.ink = ink
+    put(mut v, take n)
+}
+
+/// A line through these points, x and y in turn, with round ends and corners. One point is a dot.
+pub fn stroke(mut v: Page, key: str, points: List[int], thick: int, ink: int) {
+    part(mut v, STROKE, key, points, thick, ink)
+}
+
+/// All that lies within a line through these points and back to the first.
+pub fn filled(mut v: Page, key: str, points: List[int], ink: int) {
+    part(mut v, REGION, key, points, 0, ink)
+}
+
+/// A rectangle with corners of this radius. Its edges are put on whole pixels.
+pub fn shape(mut v: Page, key: str, x: int, y: int, wide: int, high: int, round: int, ink: int) {
+    part(mut v, SHAPE, key, [x, y, wide, high], round, ink)
+}
+
 /// A check box. The program keeps `checked`: a press on the box or its label, or Space, asks the program to toggle it.
 pub fn check(mut v: Page, key: str, label: str, checked: bool, enabled: bool) {
     var n = plain(CHECK, key)
@@ -678,6 +737,21 @@ pub fn secret(
     v.nodes[at].secret = true
 }
 
+fn fault_of_part(v: Page, i: int) -> str {
+    let n = copy v.nodes[i]
+    for at in n.from..n.to {
+        if v.numbers[at] > FARTHEST || v.numbers[at] < -FARTHEST then return "a place too far away"
+    }
+    if n.kind == SHAPE {
+        if v.numbers[n.from + 2] < 0 || v.numbers[n.from + 3] < 0 || n.points < 0 then return "a length below 0"
+        return ""
+    }
+    if (n.to - n.from) % 2 != 0 then return "an x without a y"
+    if n.to == n.from then return "no points"
+    if n.kind == STROKE && (n.points < 1 || n.points > 4096) then return "a line is 1 to 4096 thick"
+    ""
+}
+
 /// Nothing more will be said. Answers what is wrong with it, beginning with the place, or "".
 pub fn finish(mut v: Page) -> str {
     (mut v.paths).reset()
@@ -686,6 +760,8 @@ pub fn finish(mut v: Page) -> str {
     var cancel = ""
     var found_cancel = false
     var usual = false
+    // How many points were said so far.
+    var points: int = 0
     // How many things each box holds so far, to name those without a key.
     var inside = List[int]()
     for i in 0..v.nodes.len {
@@ -726,6 +802,15 @@ pub fn finish(mut v: Page) -> str {
                 }
             }
         }
+        let drawn = kind == STROKE || kind == REGION || kind == SHAPE
+        if drawn && v.nodes[up].kind != DRAWING then return "{path}: this belongs in a drawing"
+        if !drawn && v.nodes[up].kind == DRAWING then return "{path}: a drawing holds only what is drawn"
+        if drawn {
+            if kind != SHAPE { points += (v.nodes[i].to - v.nodes[i].from) / 2 }
+            if points > MOST_POINTS then return "{path}: a window may have {MOST_POINTS} points"
+            let wrong = fault_of_part(v, i)
+            if wrong != "" then return "{path}: {wrong}"
+        }
         if kind == OPTION && v.nodes[up].kind != CHOICE then return "{path}: an option outside a choice"
         if kind != OPTION && v.nodes[up].kind == CHOICE then return "{path}: a choice holds only options"
         if kind == CHOICE && (v.nodes[i].lead < -1 || v.nodes[i].lead >= v.nodes[i].count) {
@@ -747,7 +832,8 @@ pub fn finish(mut v: Page) -> str {
             kind == FIELD ||
             kind == CHECK ||
             kind == CHOICE ||
-            kind == OPTION {
+            kind == OPTION ||
+            kind == DRAWING {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }

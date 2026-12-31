@@ -24,6 +24,15 @@ pub const LETTERS: int = 3
 /// An icon.
 pub const ICON: int = 4
 
+/// A line through points. They are in the picture's bytes, `from` to `to`: x and y in turn, in 256ths of a pixel, four bytes each.
+pub const STROKE: int = 5
+
+/// What lies within a closed line through such points.
+pub const REGION: int = 6
+
+// How many points of a stroke are compared together. Where two such pieces are the same, nothing is drawn again.
+const PIECE: int = 64
+
 /// One thing to draw. Colours are 0xAARRGGBB, not multiplied by alpha.
 pub struct Mark {
     pub kind: int,
@@ -35,7 +44,7 @@ pub struct Mark {
     pub second: int,
     /// The radius of corners, an icon's number, or the size of letters in 64ths of a pixel.
     pub size: int,
-    /// The thickness of a frame, or the strength of an icon.
+    /// The thickness of a frame, or of a stroke in 256ths of a pixel, or the strength of an icon.
     pub thick: int,
     /// The colour of the shape that is drawn for an icon that has no picture.
     pub plain: int,
@@ -784,6 +793,79 @@ fn ground_of(v: page.Page, i: int) -> int {
     at
 }
 
+// 64ths of a point in 256ths of a pixel.
+fn fine(s: lay.Scale, n: int) -> int {
+    let doubled = 8 * n * s.num + s.den
+    let near = doubled / (2 * s.den)
+    if doubled < 0 && near * 2 * s.den != doubled then near - 1 else near
+}
+
+// The whole pixel nearest to this many 256ths.
+fn whole(n: int) -> int {
+    n + 128 >> 8
+}
+
+fn keep_number(mut p: Picture, n: int) {
+    for i in 0..4 { (mut p.bytes).push((n >> 8 * i & 255) as byte) }
+}
+
+/// The number that begins at this byte.
+pub fn number_at(p: Picture, at: int) -> int {
+    var n: int = 0
+    for i in 0..4 { n = n | p.bytes[at + i] as int << 8 * i }
+    if n < 2147483648 then n else n - 4294967296
+}
+
+// All that points, from the first to before the end, can touch with a pen of this thickness.
+fn reach_of(p: Picture, from: int, to: int, thick: int) -> pigment.Rect {
+    var left = number_at(p, from)
+    var top = number_at(p, from + 4)
+    var right = left
+    var foot = top
+    var at = from + 8
+    while at < to {
+        let x = number_at(p, at)
+        let y = number_at(p, at + 4)
+        if x < left { left = x }
+        if x > right { right = x }
+        if y < top { top = y }
+        if y > foot { foot = y }
+        at += 8
+    }
+    // The pen is as round as curves can make it, which is a little more than round.
+    let more = thick / 2 + 2
+    let x = left - more >> 8
+    let y = top - more >> 8
+    pigment.rect(x, y, (right + more >> 8) + 1 - x, (foot + more >> 8) + 1 - y)
+}
+
+fn of_drawn(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style) {
+    let n = copy v.nodes[i]
+    let ink = colour(s, n.ink)
+    if n.kind == page.SHAPE {
+        let x = whole(fine(s.scale, v.numbers[n.from]))
+        let y = whole(fine(s.scale, v.numbers[n.from + 1]))
+        let right = whole(fine(s.scale, v.numbers[n.from] + v.numbers[n.from + 2]))
+        let foot = whole(fine(s.scale, v.numbers[n.from + 1] + v.numbers[n.from + 3]))
+        let at = pigment.rect(o.at.x + x, o.at.y + y, right - x, foot - y)
+        shape(mut p, at, o.clip, whole(fine(s.scale, n.points)), ink)
+        return
+    }
+    let from = p.bytes.len
+    for k in n.from..n.to {
+        let corner = if (k - n.from) % 2 == 0 then o.at.x else o.at.y
+        keep_number(mut p, corner * 256 + fine(s.scale, v.numbers[k]))
+    }
+    var thick = if n.kind == page.STROKE then fine(s.scale, n.points) else 0
+    if n.kind == page.STROKE && thick < 1 { thick = 1 }
+    let at = reach_of(p, from, p.bytes.len, thick)
+    var m = mark(if n.kind == page.STROKE then STROKE else REGION, at, o.clip, ink)
+    m.thick = thick
+    m.from = from
+    m.to = p.bytes.len
+    add(mut p, take m)
+}
+
 /// Fill `p` with the marks of a window.
 pub fn build(
     mut p: Picture,
@@ -891,6 +973,8 @@ pub fn build(
         } else if kind == page.LINE {
             let m = mark(FLAT, places[i].at, places[i].clip, colour(s, v.nodes[i].ink))
             add(mut p, take m)
+        } else if kind == page.STROKE || kind == page.REGION || kind == page.SHAPE {
+            of_drawn(mut p, v, i, places[i], s)
         } else if kind == page.BUTTON {
             let sheet = ground_of(v, i)
             of_button(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
@@ -922,6 +1006,57 @@ fn same(a: Picture, i: int, b: Picture, j: int) -> bool {
         a.marks[i].thick == b.marks[j].thick &&
         a.marks[i].plain == b.marks[j].plain &&
         same_bytes(a, a.marks[i].from, a.marks[i].to, b, b.marks[j].from, b.marks[j].to)
+}
+
+// Two strokes that differ only in where they go.
+fn are_strokes(a: Picture, i: int, b: Picture, j: int) -> bool {
+    a.marks[i].kind == STROKE &&
+        b.marks[j].kind == STROKE &&
+        a.marks[i].ink == b.marks[j].ink &&
+        a.marks[i].thick == b.marks[j].thick &&
+        same_rect(a.marks[i].clip, b.marks[j].clip)
+}
+
+// What of a stroke a piece of it can touch, where it is seen. Each piece ends at the point at which the next one begins.
+fn piece_of(p: Picture, i: int, n: int) -> pigment.Rect {
+    let from = p.marks[i].from + n * PIECE * 8
+    let past = from + (PIECE + 1) * 8
+    let to = if past < p.marks[i].to then past else p.marks[i].to
+    pigment.meet(reach_of(p, from, to, p.marks[i].thick), p.marks[i].clip)
+}
+
+fn pieces(p: Picture, i: int) -> int {
+    let points = (p.marks[i].to - p.marks[i].from) / 8
+    if points < 2 then 1 else (points - 2) / PIECE + 1
+}
+
+// What differs between two strokes: the pieces that do.
+fn join_strokes(mut parts: List[pigment.Rect], a: Picture, i: int, b: Picture, j: int) {
+    let old = pieces(a, i)
+    let new = pieces(b, j)
+    let most = if old > new then old else new
+    for n in 0..most {
+        if n < old && n < new {
+            let at = n * PIECE * 8
+            let past = at + (PIECE + 1) * 8
+            let long = a.marks[i].to - a.marks[i].from
+            let wide = b.marks[j].to - b.marks[j].from
+            let end = if past < long then past else long
+            let foot = if past < wide then past else wide
+            if same_bytes(
+                a,
+                a.marks[i].from + at,
+                a.marks[i].from + end,
+                b,
+                b.marks[j].from + at,
+                b.marks[j].from + foot,
+            ) {
+                continue
+            }
+        }
+        if n < old { join(mut parts, piece_of(a, i, n)) }
+        if n < new { join(mut parts, piece_of(b, j, n)) }
+    }
 }
 
 fn pixels(r: pigment.Rect) -> int {
@@ -999,7 +1134,10 @@ pub fn changes(old: Picture, new: Picture) -> List[pigment.Rect] {
         last = i
         let both = if end - first < was_end - was then end - first else was_end - was
         for n in 0..both {
-            if !same(old, was + n, new, first + n) {
+            if same(old, was + n, new, first + n) { continue }
+            if are_strokes(old, was + n, new, first + n) {
+                join_strokes(mut parts, old, was + n, new, first + n)
+            } else {
                 join(mut parts, seen(old, was + n))
                 join(mut parts, seen(new, first + n))
             }
@@ -1038,6 +1176,10 @@ fn kind_name(kind: int) -> str {
         "check",
         "choice",
         "option",
+        "drawing",
+        "stroke",
+        "region",
+        "shape",
     ]
     copy names[kind]
 }

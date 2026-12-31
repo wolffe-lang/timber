@@ -42,6 +42,7 @@ fn one(
     mut k: Tools,
     mut f: letters.Face,
     mut files: icons.Icons,
+    seen: pigment.Rect,
 ) {
     let m = copy p.marks[i]
     let ink = ink_of(m.ink)
@@ -65,6 +66,8 @@ fn one(
             mut f,
             ink,
         )
+    } else if m.kind == marks.STROKE || m.kind == marks.REGION {
+        along(mut b, a, p, m, seen, ink)
     } else if !picture(mut b, a, m, mut files) {
         // The plain shape for a picture that is not there.
         let side = m.at.w
@@ -73,6 +76,69 @@ fn one(
         let round = pigment.round(shape, side / 8)
         pigment.outline_round(mut b, a, mut k.shapes, round, thick, ink_of(faded(m.plain, m.thick)))
     }
+}
+
+fn add_all(mut line: pigment.Path, p: marks.Picture, m: marks.Mark) {
+    pigment.move_to(mut line, marks.number_at(p, m.from), marks.number_at(p, m.from + 4))
+    var at = m.from + 8
+    while at < m.to {
+        pigment.line_to(mut line, marks.number_at(p, at), marks.number_at(p, at + 4))
+        at += 8
+    }
+}
+
+// Whether a line from a to b, with the pen around it, comes between these two.
+fn comes_near(a: int, b: int, pen: int, from: int, past: int) -> bool {
+    let low = if a < b then a else b
+    let high = if a < b then b else a
+    high + pen >= from && low - pen <= past
+}
+
+// The lines of a stroke that can touch what is seen. The others change no pixel there, and each costs as much as one that does.
+fn add_near(mut line: pigment.Path, p: marks.Picture, m: marks.Mark, seen: pigment.Rect) {
+    let pen = m.thick / 2 + 2
+    var x = marks.number_at(p, m.from)
+    var y = marks.number_at(p, m.from + 4)
+    // One point is a line to itself.
+    var at = if m.to - m.from > 8 then m.from + 8 else m.from
+    var goes_on = false
+    while at < m.to {
+        let next_x = marks.number_at(p, at)
+        let next_y = marks.number_at(p, at + 4)
+        if comes_near(x, next_x, pen, seen.x * 256, (seen.x + seen.w) * 256) &&
+            comes_near(y, next_y, pen, seen.y * 256, (seen.y + seen.h) * 256) {
+            if !goes_on { pigment.move_to(mut line, x, y) }
+            pigment.line_to(mut line, next_x, next_y)
+            goes_on = true
+        } else {
+            goes_on = false
+        }
+        x = next_x
+        y = next_y
+        at += 8
+    }
+}
+
+// Draw a stroke or a region where it is seen. Its places are the window's.
+fn along(
+    mut b: pigment.Bitmap,
+    a: pigment.Area,
+    p: marks.Picture,
+    m: marks.Mark,
+    seen: pigment.Rect,
+    ink: pigment.Color,
+) {
+    var cover = pigment.mask(seen.w, seen.h) else |_| { return }
+    var line = pigment.path()
+    if m.kind == marks.STROKE { add_near(mut line, p, m, seen) } else { add_all(mut line, p, m) }
+    let window = pigment.rect(-seen.x, -seen.y, seen.x + seen.w, seen.y + seen.h)
+    if m.kind == marks.STROKE {
+        pigment.stroke_path(mut cover, window, line, m.thick)
+    } else {
+        pigment.fill_path(mut cover, window, line, false)
+    }
+    pigment.stamp(mut b, a, seen.x, seen.y, cover, pigment.rect(0, 0, seen.w, seen.h), ink)
+    pigment.end_mask(take cover)
 }
 
 // Draw an icon's picture in the tones of its mark. Answers whether there was one to draw.
@@ -141,8 +207,9 @@ pub fn paint_with(
                 p.marks[i].clip,
                 if is_text then pigment.meet(part, p.marks[i].at) else copy part,
             )
-            if pigment.is_empty(pigment.meet(clip, p.marks[i].at)) { continue }
-            one(mut b, pigment.clipped(all, clip), p, i, mut k, mut f, mut files)
+            let seen = pigment.meet(clip, p.marks[i].at)
+            if pigment.is_empty(seen) { continue }
+            one(mut b, pigment.clipped(all, clip), p, i, mut k, mut f, mut files, seen)
         }
     }
 }
