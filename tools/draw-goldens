@@ -47,7 +47,7 @@ def font():
 
 
 def roles(mode):
-    out, section = {}, ""
+    out, section = {"mode": mode}, ""
     for line in (ROOT / "theme/default.theme").read_text().splitlines():
         if line.startswith("["):
             section = line[1:-1]
@@ -112,8 +112,14 @@ def picture(scene, colours, scale, glyphs, under=None):
             x, y, side, name, one, two, strength = rest.split(" ")
             x, y, side, strength = int(x) * scale, int(y) * scale, int(side) * scale, int(strength)
             icon = iconfile.read((ROOT / "icons/set" / f"{name}.svg").read_bytes())
-            tones = [colours[one][:3], colours[two][:3]]
-            much = q(colours[one][3] * strength)
+            # A role of the theme, or a program's own colour as #light/dark, which is opaque.
+            def tone(word):
+                if word[0] != "#":
+                    return colours[word]
+                of = word[1:].split("/")[colours["mode"] == "dark"]
+                return (*(int(of[i:i + 2], 16) for i in (0, 2, 4)), 255)
+            tones = [tone(one)[:3], tone(two)[:3]]
+            much = q(tone(one)[3] * strength)
             for j, line in enumerate(icondraw.draw(icon, side, tones)):
                 for i, (a, *rgb) in enumerate(line):
                     rest_ = 255 - q(a * much)

@@ -64,6 +64,36 @@ fn colour_of(text: str) -> int {
     if r.taken then theme.colour(r.theme, true, theme.TEXT) else -1
 }
 
+// Worked out from the accepted drawings: each program's sign and plate, light and then dark.
+fn program_row(name: str, want: str) {
+    let n = theme.program(name)
+    var got = "{n >= 0}"
+    for dark in [false, true] {
+        for body in [false, true] {
+            let c = theme.program_colour(n, dark, body)
+            got = "{got} {c}"
+        }
+    }
+    check("theme.program.{name}", got == want, got)
+}
+
+fn check_programs() {
+    program_row("terminal", "true 4293324799 4280563810 4293916159 4281682294")
+    program_row("files", "true 4293786111 4280309895 4293982975 4280707480")
+    program_row("trailhead", "true 4294963920 4287059725 4294964698 4287980569")
+    program_row("grove", "true 4294306559 4284561793 4294504447 4285877398")
+    program_row("settings", "true 4293980919 4283324263 4294178559 4284311419")
+    program_row("editor", "true 4294963189 4287706707 4294964217 4288890465")
+    program_row("viewer", "true 4293591025 4279656773 4293918709 4280578132")
+    program_row("calculator", "true 4294963422 4287055394 4294964454 4288434988")
+    program_row("monitor", "true 4293650943 4282534029 4293980159 4283653024")
+    program_row("downloads", "true 4293328127 4279659128 4293853183 4280450440")
+    program_row("trash.app", "true 4294963438 4288297004 4294963948 4289611325")
+    program_row("unknown", "true 4294963176 4284041023 4294964718 4285290316")
+    let none = "{theme.program("nobody")} {theme.program("file")} {theme.program("")}"
+    check("theme.program.none", none == "-1 -1 -1", none)
+}
+
 fn main() {
     let t = theme.usual()
     check("theme.usual.whole", theme.is_whole(t), "something missing")
@@ -215,5 +245,6 @@ fn main() {
     }
     // 832 and 704 are whole pixels; 832 * 4 / 3 is 1109 and a third; 64 / 128 is a half, and 64 / 129 less than that.
     check("theme.letter.size", sizes == "832 704 1664 1248 1109 880 1 0 ", sizes)
+    check_programs()
     print("DONE theme")
 }

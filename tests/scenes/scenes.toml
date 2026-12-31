@@ -520,3 +520,40 @@ draw = [
     "picture 8 8 16 check-16 text text 255",
     "picture 32 8 16 chevron.right-16 quiet quiet 255",
 ]
+
+# The programs' icons in their own colours, which are the same words here as in the sheet of the drawings; at 16 points
+# the outline in the colour of the text.
+
+[[scene]]
+name = "programs"
+size = [252, 164]
+draw = [
+    "flat 0 0 252 164 sheet",
+    "picture 8 8 32 terminal #e6efff/eff5ff #243862/354976 255",
+    "picture 44 8 32 files #edf9ff/f0faff #205887/266998 255",
+    "picture 80 8 32 trailhead #fff2d0/fff5da #87570d/956419 255",
+    "picture 116 8 32 grove #f5eaff/f8efff #613981/754c96 255",
+    "picture 152 8 32 settings #f0f2f7/f3f6ff #4e5767/5d677b 255",
+    "picture 188 8 32 editor #ffeff5/fff3f9 #913653/a34661 255",
+    "picture 8 44 32 viewer #eafff1/effff5 #166145/247054 255",
+    "picture 44 44 32 calculator #fff0de/fff4e6 #874622/9c532c 255",
+    "picture 80 44 32 monitor #ebe9ff/f0efff #42488d/535ba0 255",
+    "picture 116 44 32 downloads #e6fcff/eeffff #166a78/227d88 255",
+    "picture 152 44 32 trash.app #fff0ee/fff2ec #9a382c/ae463d 255",
+    "picture 188 44 32 unknown #ffefe8/fff5ee #59473f/6c574c 255",
+    "picture 8 80 16 terminal-16 text text 255",
+    "picture 28 80 16 files-16 text text 255",
+    "picture 48 80 16 trailhead-16 text text 255",
+    "picture 68 80 16 grove-16 text text 255",
+    "picture 88 80 16 settings-16 text text 255",
+    "picture 108 80 16 editor-16 text text 255",
+    "picture 128 80 16 viewer-16 text text 255",
+    "picture 148 80 16 calculator-16 text text 255",
+    "picture 168 80 16 monitor-16 text text 255",
+    "picture 188 80 16 downloads-16 text text 255",
+    "picture 208 80 16 trash.app-16 text text 255",
+    "picture 228 80 16 unknown-16 text text 255",
+    "picture 8 100 64 terminal #e6efff/eff5ff #243862/354976 255",
+    "picture 76 100 64 trash.app #fff0ee/fff2ec #9a382c/ae463d 255",
+    "picture 144 100 64 unknown #ffefe8/fff5ee #59473f/6c574c 255",
+]

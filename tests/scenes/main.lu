@@ -300,6 +300,44 @@ fn signs() -> Scene {
     Scene { v: v, wide: 56, high: 32, touch: marks.untouched() }
 }
 
+// The icons of the desktop's programs: large, small in the colour of a text, and what a program without one gets.
+fn programs() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 4))
+    var row = page.box(page.FILL, page.NATURAL)
+    row.gap = 4
+    let names = [
+        "terminal",
+        "files",
+        "trailhead",
+        "grove",
+        "settings",
+        "editor",
+        "viewer",
+        "calculator",
+        "monitor",
+        "downloads",
+        "trash.app",
+        "unknown",
+    ]
+    page.row(mut v, "first", row)
+    for i in 0..6 { page.icon(mut v, "{i}", names[i], "unknown", 32, page.look(theme.TEXT)) }
+    page.end(mut v)
+    page.row(mut v, "second", row)
+    for i in 6..12 { page.icon(mut v, "{i}", names[i], "unknown", 32, page.look(theme.TEXT)) }
+    page.end(mut v)
+    page.row(mut v, "small", row)
+    for i in 0..12 { page.icon(mut v, "{i}", names[i], "unknown", 16, page.look(theme.TEXT)) }
+    page.end(mut v)
+    page.row(mut v, "large", row)
+    page.icon(mut v, "a", "terminal", "unknown", 64, page.look(theme.TEXT))
+    page.icon(mut v, "b", "trash.app", "unknown", 64, page.look(theme.TEXT))
+    page.icon(mut v, "c", "somebody.s.program", "unknown", 64, page.look(theme.TEXT))
+    page.end(mut v)
+    page.end(mut v)
+    Scene { v: v, wide: 252, high: 164, touch: marks.untouched() }
+}
+
 fn dots() -> Scene {
     var v = page.page(theme.SHEET)
     page.list(mut v, "files", "Files", 2, 1, 28, page.box(page.FILL, page.FILL))
@@ -350,7 +388,9 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     var k = draw.tools(48)?
     var files = icons.none()
     // Only this window has the pictures there are; the others show what is drawn for one that is missing.
-    if name == "files" || name == "signs" { icons.look_in(mut files, icons.OURS, "ours") }
+    if name == "files" || name == "signs" || name == "programs" {
+        icons.look_in(mut files, icons.OURS, "ours")
+    }
     let style = marks.Style { theme: theme.usual(), dark: dark, scale: copy s }
     let wide = lay.px(s, c.wide)
     let high = lay.px(s, c.high)
@@ -557,6 +597,7 @@ fn main() -> !int {
             let _q = show("frame", frame(scale), dark, scale)?
             let _r = show("files", files(), dark, scale)?
             let _s = show("signs", signs(), dark, scale)?
+            let _t = show("programs", programs(), dark, scale)?
         }
     }
     print("DONE scenes")
