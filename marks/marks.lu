@@ -305,18 +305,13 @@ fn of_icon(mut p: Picture, n: page.Node, o: lay.Place, s: Style, mut k: icons.Ic
 }
 
 // A badge over the lower right corner of the icon that was just added: 9 points on an icon for a row, half as large on
-// a larger one, and a point beyond it each way. A link is in the colour of what is selected, a broken one in that of danger.
+// a larger one. A link is in the colour of what is selected, a broken one in that of danger.
 fn of_badge(mut p: Picture, n: page.Node, s: Style, mut k: icons.Icons) {
     let small = theme.measure(s.theme, theme.ICON_SMALL)
     let side = lay.px(s.scale, if n.points <= small then 9 else n.points / 2)
     let under = copy p.marks[p.marks.len - 1].at
-    let more = lay.px(s.scale, 1)
-    let at = pigment.rect(
-        under.x + under.w - side + more,
-        under.y + under.h - side + more,
-        side,
-        side,
-    )
+    // Inside the icon's own square: what reached beyond it would be cut where a row is no higher than its icon.
+    let at = pigment.rect(under.x + under.w - side, under.y + under.h - side, side, side)
     let clip = copy p.marks[p.marks.len - 1].clip
     let broken = n.badge == "badge.broken"
     var m = mark(ICON, at, clip, colour(s, if broken then theme.DANGER else theme.FILL))
