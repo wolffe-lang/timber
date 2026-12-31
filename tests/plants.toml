@@ -1807,3 +1807,10 @@ within = "fn of_badge("
 edits = [["let broken = n.badge == \"badge.broken\"", "let broken = false"]]
 families = ["scenes"]
 red = ["scenes.badges-dark-1", "scenes.badges-dark-2", "scenes.badges-light-1", "scenes.badges-light-2"]
+
+[[plant]]
+name = "name a parameter like a type"
+file = "edit/secret.lu"
+edits = [["fn number_of(s: Secret, place: int) -> int {", "fn number_of(s: Secret, byte: int) -> int {"], ["    while p < place {", "    while p < byte {"]]
+families = ["user"]
+red = ["user.edit", "user.hands", "user.ui"]
