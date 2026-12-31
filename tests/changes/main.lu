@@ -20,6 +20,10 @@ const HIGH: int = 56
 
 struct Dice {
     at: int,
+    // Moves a point of each long line, in a window that is otherwise the same.
+    moment: int,
+    // Lines are drawn too. The checked machine has not the patience for them, so only the long native run has some.
+    far: bool,
 }
 
 fn roll(mut d: Dice, sides: int) -> int {
@@ -37,6 +41,26 @@ fn names() -> List[str] {
     ["", "a", "folder", "日本", "one two", "\u{10ffff}", "x.jpg", "j\u{c1}f", "\u{20dc}"]
 }
 
+// An area with a long line of which mostly one point moves from one window to the next, and with what may lie on it.
+fn draw_some(mut d: Dice, mut v: page.Page, key: str) {
+    page.drawing(mut v, key, "Area", pick(mut d, [page.FILL, 40]), pick(mut d, [page.FILL, 24]))
+    var points = List[int]()
+    let long = pick(mut d, [1, 2, 65, 66, 140])
+    let turn = (roll(mut d, 140) + d.moment * 47) % 140
+    for i in 0..long {
+        (mut points).push(i * 24)
+        (mut points).push(600 + i % 5 * 90 + if i == turn then roll(mut d, 9) * 64 else 0)
+    }
+    let ink = pick(mut d, [theme.TEXT, theme.TILE])
+    page.stroke(mut v, "line", points, pick(mut d, [20, 64, 64, 200]), ink)
+    if roll(mut d, 2) == 0 {
+        let x = roll(mut d, 2000)
+        page.filled(mut v, "under", [x, 0, x + 700, 900, 0, 1300], theme.TILE)
+        page.shape(mut v, "dot", x, roll(mut d, 900), 300, 300, pick(mut d, [0, 150]), theme.DANGER)
+    }
+    page.end(mut v)
+}
+
 // A box and what is in it, from a few numbers that make it: the same numbers make the same box.
 fn grow(mut d: Dice, mut v: page.Page, depth: int) {
     let texts = names()
@@ -49,7 +73,7 @@ fn grow(mut d: Dice, mut v: page.Page, depth: int) {
         ink.wide = pick(mut d, [page.NATURAL, page.FILL, 20])
         ink.along = roll(mut d, 3)
         ink.cut = roll(mut d, 2)
-        let what = roll(mut d, if depth < 3 then 12 else 8)
+        let what = roll(mut d, (if depth < 3 then 12 else 8) + (if d.far then 1 else 0))
         if what == 0 {
             page.text(mut v, key, texts[roll(mut d, texts.len)], ink)
         } else if what == 1 {
@@ -84,6 +108,8 @@ fn grow(mut d: Dice, mut v: page.Page, depth: int) {
             page.option(mut v, "two", "Two", roll(mut d, 3) > 0)
             page.option(mut v, "three", "Three", true)
             page.end(mut v)
+        } else if d.far && what == 8 {
+            draw_some(mut d, mut v, key)
         } else {
             var b = page.box(
                 pick(mut d, [page.FILL, page.NATURAL, 30]),
@@ -123,7 +149,7 @@ struct Found {
 }
 
 fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
-    var d = Dice { at: seed }
+    var d = Dice { at: seed, moment: 0, far: count > 5 }
     var canvas = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
     var fresh = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
     var before = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
@@ -155,7 +181,7 @@ fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
             let focused = roll(mut d, 40)
             var touch = marks.untouched()
             touch.ringed = roll(mut d, 3) > 0
-            var again = Dice { at: made }
+            var again = Dice { at: made, moment: if d.far then roll(mut d, 3) else 0, far: d.far }
             var v = page.page(theme.STRIP)
             grow(mut again, mut v, 0)
             if roll(mut again, 4) == 0 {
