@@ -596,6 +596,7 @@ user.icons
 user.lay
 user.letters
 user.marks
+user.menu
 user.page
 user.pick
 user.theme
