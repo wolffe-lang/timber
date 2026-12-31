@@ -974,6 +974,143 @@ key enter
 wait title it was open sesame
 '''
 
+# Files on the clipboard, by their paths. The name of the second ends in a byte that is no text, so it is compared by its length.
+[[row]]
+name = "window.files.copy"
+run = ["list"]
+steps = '''
+wait windows 1
+key tab
+key down
+wait answered
+down ctrl
+wait answered
+key p
+wait answered
+up ctrl
+wait title files
+wait answered
+down ctrl
+wait answered
+key d
+wait answered
+up ctrl
+wait answered
+down ctrl
+wait answered
+key p
+wait answered
+up ctrl
+wait title files /a b of 3 bytes
+wait answered
+copy text
+down ctrl
+wait answered
+key p
+wait answered
+up ctrl
+wait title files
+'''
+
+# What was cut here is not cut any more when something else is copied, and when the user takes it back.
+[[row]]
+name = "window.files.cut"
+run = ["list"]
+steps = '''
+wait windows 1
+key tab
+key down
+wait answered
+down ctrl
+wait answered
+key e
+wait answered
+up ctrl
+wait answered
+down ctrl
+wait answered
+key p
+wait answered
+up ctrl
+wait title cut /a b of 3 bytes
+wait answered
+copy text
+wait title not cut
+wait clipboard text
+wait answered
+down ctrl
+wait answered
+key e
+wait answered
+up ctrl
+wait answered
+down ctrl
+wait answered
+key p
+wait answered
+up ctrl
+wait title cut /a b of 3 bytes
+wait answered
+down ctrl
+wait answered
+key u
+wait answered
+up ctrl
+wait title taken back
+wait files
+down ctrl
+wait answered
+key r
+wait answered
+up ctrl
+wait title at once
+wait files
+'''
+
+# A program moves what was cut elsewhere, and what it cut itself.
+[[row]]
+name = "window.files.move"
+run = ["list"]
+steps = '''
+wait windows 1
+key tab
+key down
+cut-files /x\sy /z
+down ctrl
+wait answered
+key p
+wait answered
+up ctrl
+wait title cut /x y /z
+wait cut-files /x\sy /z
+down ctrl
+wait answered
+key m
+wait answered
+up ctrl
+wait files
+down ctrl
+wait answered
+key e
+wait answered
+up ctrl
+wait answered
+down ctrl
+wait answered
+key p
+wait answered
+up ctrl
+wait title cut /a b of 3 bytes
+wait answered
+down ctrl
+wait answered
+key m
+wait answered
+up ctrl
+wait title moved
+wait files
+'''
+
 # Several letters and Enter in one turn, while the program sleeps: none is lost, and Enter comes after all of them.
 [[row]]
 name = "window.field.turn"
