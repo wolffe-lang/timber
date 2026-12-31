@@ -686,9 +686,13 @@ def window(server, wanted, quiet, failures):
     copied = "limit 60000\nwait windows 1\npause 500\nkey tab\nkey down\n" + with_ctrl("c") + with_ctrl("v") + large
     for some, n in ((turns[:400], 1), (turns[400:], 2)):
         copied += "down ctrl\nwait answered\n" + "".join(some) + "wait answered\nup ctrl\nwait answered\n" + stand(n)
+    # And one that opens a menu and closes it.
+    turns = [("click right\n", "key escape\n")[n % 2] + "pause 4\n" for n in range(1600)]
+    opened = "limit 60000\nwait windows 1\npause 500\n" + large + "point 50 42\n" + "".join(turns[:400]) + "wait answered\n" + stand(1) + "".join(turns[400:]) + "wait answered\n" + stand(2)
     used = []
     for name, more, there, does in (("window.steady.used", [], "", steps), ("window.steady.own", ["poll"], "", steps),
-                                    ("window.steady.font", [], fonts, steps), ("window.steady.copy", ["list"], "", copied)):
+                                    ("window.steady.font", [], fonts, steps), ("window.steady.copy", ["list"], "", copied),
+                                    ("window.steady.menu", ["list"], "", opened)):
         at = place()
         os.mkfifo(at / "home" / "gate")
         used.append((name, at, play(at, does, *more, fonts=there), []))

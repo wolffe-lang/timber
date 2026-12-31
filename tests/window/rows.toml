@@ -1159,6 +1159,237 @@ wait title moved
 wait files
 '''
 
+# A menu for the row under the pointer, which is selected first. It is at the pointer, and by keys the first item of it is chosen. The
+# window has the keyboard again after it.
+[[row]]
+name = "window.menu"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 42
+click right
+wait popups 1
+wait title picked 1 of 1
+wait answered
+key down
+wait answered
+key enter
+wait title chose open for /files 1 of 1
+wait popups 0
+wait answered
+key down
+wait title picked 2 of 1
+'''
+
+# A right press on one of several selected rows leaves the others selected.
+[[row]]
+name = "window.menu.several"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 14
+click
+wait title picked 0 of 1
+wait answered
+down shift
+wait answered
+key down
+wait answered
+up shift
+wait answered
+down shift
+wait answered
+key down
+wait answered
+up shift
+wait title picked 2 of 3
+wait answered
+point 50 42
+click right
+wait popups 1
+wait answered
+key down
+wait answered
+key enter
+wait title chose open for /files 1 of 3
+'''
+
+# A submenu opens when it is pointed at, beside its item, and what is clicked there is chosen.
+[[row]]
+name = "window.menu.submenu"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 42
+click right
+wait popups 1
+wait answered
+point 70 89
+wait popups 2
+wait answered
+point 230 90
+click
+wait title chose with.a for /files 1 of 1
+wait popups 0
+'''
+
+# By keys alone: Shift with F10 at the row that the keyboard is at, into the submenu, and out again one level at a time.
+[[row]]
+name = "window.menu.keys"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+key tab
+key down
+wait title picked 0 of 1
+wait answered
+down shift
+wait answered
+key f10
+wait answered
+up shift
+wait popups 1
+wait answered
+key down
+wait answered
+key right
+wait popups 2
+wait answered
+key escape
+wait popups 1
+wait answered
+key escape
+wait popups 0
+wait title closed /files 0
+wait answered
+key down
+wait title picked 1 of 1
+'''
+
+# A press elsewhere closes it, and nothing is chosen.
+[[row]]
+name = "window.menu.away"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 42
+click right
+wait popups 1
+screen 5 5
+click
+wait popups 0
+wait title closed /files 1
+'''
+
+# The button is held, and let go over an item.
+[[row]]
+name = "window.menu.held"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 42
+press right
+wait popups 1
+wait answered
+point 70 60
+release right
+wait title chose open for /files 1 of 1
+wait popups 0
+'''
+
+[[row]]
+name = "window.menu.held.submenu"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 42
+press right
+wait popups 1
+wait answered
+point 70 89
+wait popups 2
+wait answered
+point 230 90
+release right
+wait title chose with.a for /files 1 of 1
+wait popups 0
+'''
+
+# Moved off the menu again: nothing is chosen, and the menu stays.
+[[row]]
+name = "window.menu.held.back"
+run = ["list"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 42
+press right
+wait popups 1
+wait answered
+point 70 60
+wait answered
+point 50 30
+wait answered
+release right
+wait answered
+key escape
+wait title closed /files 1
+wait popups 0
+'''
+
+# A program opens a menu though nobody pressed anything: the display server does not show it, and the program is told.
+[[row]]
+name = "window.menu.unasked"
+run = ["list", "unasked"]
+steps = '''
+wait windows 1
+resize 240 120
+wait title closed /files -1
+wait popups 0
+'''
+
+# A hundred items are higher than the screen: the menu is as high as there is room, and goes to the last one.
+[[row]]
+name = "window.menu.long"
+run = ["names"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+point 50 14
+click right
+wait popups 1
+wait answered
+key end
+wait answered
+key enter
+wait title chose item.99 for /files 0 of 1
+'''
+
 # Several letters and Enter in one turn, while the program sleeps: none is lost, and Enter comes after all of them.
 [[row]]
 name = "window.field.turn"

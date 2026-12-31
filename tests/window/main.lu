@@ -43,6 +43,7 @@ use std.fs
 use std.poll
 use std.time
 use timber.edit
+use timber.menu
 use timber.page
 use timber.pick
 use timber.theme
@@ -209,6 +210,24 @@ fn many(mut u: ui.Ui, name: str, n: int, times: int, alike: bool) {
     region said { ui.title(mut u, "{name} {u.sent - before}") }
 }
 
+fn short_menu() -> menu.Menu {
+    var m = menu.menu()
+    menu.item(mut m, "open", "Open", "Ctrl+O", true)
+    menu.begin(mut m, "with", "Open With", true)
+    menu.item(mut m, "with.a", "A", "", true)
+    menu.item(mut m, "with.b", "B", "", true)
+    menu.end(mut m)
+    menu.line(mut m)
+    menu.danger(mut m, "erase", "Erase", "", true)
+    m
+}
+
+fn long_menu() -> menu.Menu {
+    var m = menu.menu()
+    for i in 0..100 { menu.item(mut m, "item.{i}", "Item {i}", "", true) }
+    m
+}
+
 fn main() -> int {
     let wish = ui.Wish { name: "timber-rows", title: "ready", wide: 240, high: 120, dark: true }
     var u = ui.open_with(wish, env_get("FONTS") else "") else |e| {
@@ -223,6 +242,8 @@ fn main() -> int {
     let lazy = words.len > 0 && words[0] == "lazy"
     let listed = lazy || words.len > 0 && words[0] == "list"
     var dozes = words.len > 1 && words[1] == "doze"
+    // It opens a menu by itself in its second turn, though nobody pressed anything.
+    let unasked = words.len > 1 && words[1] == "unasked"
     let deaf = words.len > 0 && words[0] == "deaf"
     // Whether a lazy program has described its window since it has a size.
     var was_lazy = false
@@ -330,7 +351,14 @@ fn main() -> int {
                     status = 1
                     break
                 }
-                if named && e.kind == ui.KEY && e.symbol == DELETE && chosen.lead >= 0 {
+                if e.kind == ui.MENU {
+                    let wrong = ui.open_menu(mut u, if named then long_menu() else short_menu())
+                    if wrong != "" { ui.title(mut u, wrong) }
+                } else if e.kind == ui.CHOSE {
+                    ui.title(mut u, "chose {e.text} for {e.path} {e.index} of {pick.count(chosen)}")
+                } else if e.kind == ui.CLOSED {
+                    ui.title(mut u, "closed {e.path} {e.index}")
+                } else if named && e.kind == ui.KEY && e.symbol == DELETE && chosen.lead >= 0 {
                     for i in chosen.lead + 1..names.len { names[i - 1] = copy names[i] }
                     let _last = (mut names).pop()
                     pick.cut(mut chosen, names.len)
@@ -530,6 +558,9 @@ fn main() -> int {
                     describe(n)
                 }
                 assert(ui.show(mut u, mut v) == "")
+                if unasked && described == 2 {
+                    assert(ui.open_menu_under(mut u, "/files", short_menu()) == "")
+                }
             }
         }
         if after == "x" {
