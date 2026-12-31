@@ -1,0 +1,9 @@
+//! A program that uses `menu`, to be built without a warning.
+
+use timber.menu
+
+fn main() -> int {
+    let m = menu.menu()
+    print(menu.fault(m))
+    0
+}
