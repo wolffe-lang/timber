@@ -334,6 +334,97 @@ fn ring_around(mut p: Picture, at: pigment.Rect, around: pigment.Rect, radius: i
 }
 
 // The caret does not blink: that would wake the whole desktop twice in a second.
+fn of_check(
+    mut p: Picture,
+    n: page.Node,
+    path: str,
+    o: lay.Place,
+    around: pigment.Rect,
+    s: Style,
+    touch: Touch,
+    f: letters.Face,
+) {
+    let over = n.enabled && touch.hovered == path
+    let role = if n.chosen && n.enabled {
+        theme.FILL
+    } else if over {
+        theme.HOVER
+    } else {
+        theme.CONTROL
+    }
+    let accent = if n.enabled then theme.ON_FILL else theme.OFF
+    let side = lay.px(s.scale, lay.CHECK_SIDE)
+    let top = o.at.y + spare(o.at.h, side, page.CENTRE)
+    let box = pigment.rect(o.at.x, top, side, side)
+    let radius = lay.px(s.scale, 4)
+    shape(mut p, box, o.clip, radius, colour(s, role))
+    let size = lay.letter_size(s.theme, s.scale, page.BODY)
+    let label = o.at.x + side + lay.px(s.scale, lay.CHECK_GAP)
+    let shown = letters.fit(f, n.text, size, o.at.x + o.at.w - label, false)
+    let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
+    write(
+        mut p,
+        f,
+        shown,
+        size,
+        label,
+        y,
+        sight(o, around, letters.reach(f, size)),
+        colour(s, if n.enabled then theme.TEXT else theme.OFF),
+    )
+    if n.enabled && touch.ringed && has_keys(mut p, touch, path) {
+        ring_around(mut p, o.at, around, radius, s)
+    }
+    if n.chosen {
+        for step in 0..9 {
+            let x = step + 3
+            let y = if step <= 3 then 7 + step else 13 - step
+            let from = lay.px(s.scale, x)
+            let above = lay.px(s.scale, y)
+            shape(
+                mut p,
+                pigment.rect(
+                    o.at.x + from,
+                    top + above,
+                    lay.px(s.scale, x + 2) - from,
+                    lay.px(s.scale, y + 2) - above,
+                ),
+                o.clip,
+                0,
+                colour(s, accent),
+            )
+        }
+    }
+}
+
+fn of_option(
+    mut p: Picture,
+    n: page.Node,
+    path: str,
+    o: lay.Place,
+    s: Style,
+    touch: Touch,
+    f: letters.Face,
+) {
+    let hover = n.enabled && touch.hovered == path
+    if n.chosen || hover {
+        let role = if n.chosen {
+            (if n.enabled then theme.FILL else theme.FILL_IDLE)
+        } else {
+            theme.HOVER
+        }
+        let radius = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
+        shape(mut p, o.at, o.clip, radius, colour(s, role))
+    }
+    let size = lay.letter_size(s.theme, s.scale, page.BODY)
+    let room = 2 * lay.px(s.scale, 4)
+    let label = letters.fit(f, n.text, size, o.at.w - room, false)
+    let x = o.at.x + spare(o.at.w, letters.width(f, label, size), page.CENTRE)
+    let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
+    let ink = if !n.enabled then theme.OFF else if n.chosen then theme.ON_FILL else theme.TEXT
+    write(mut p, f, label, size, x, y, o.clip, colour(s, ink))
+}
+
 fn of_field(
     mut p: Picture,
     n: page.Node,
@@ -706,6 +797,20 @@ pub fn build(
             var n = copy v.nodes[i]
             n.ink = ink_on(mut p, v, i, touch)
             of_text(mut p, n, places[i], places[room_of(v, i)].clip, s, f)
+        } else if kind == page.CHECK {
+            let sheet = ground_of(v, i)
+            of_check(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
+        } else if kind == page.CHOICE {
+            let radius = lay.px(s.scale, theme.measure(s.theme, theme.FIELD_ROUND))
+            shape(mut p, places[i].at, places[i].clip, radius, colour(s, theme.CONTROL))
+            if v.nodes[i].enabled &&
+                v.nodes[i].index > 0 &&
+                touch.ringed &&
+                has_keys(mut p, touch, v.paths[i]) {
+                ring_around(mut p, places[i].at, places[ground_of(v, i)].clip, radius, s)
+            }
+        } else if kind == page.OPTION {
+            of_option(mut p, v.nodes[i], v.paths[i], places[i], s, touch, f)
         } else if kind == page.PROGRESS {
             of_progress(mut p, v.nodes[i], places[i], places[room_of(v, i)].clip, s, f)
         } else if kind == page.ICON {
@@ -880,6 +985,9 @@ fn kind_name(kind: int) -> str {
         "dot",
         "progress",
         "dialog",
+        "check",
+        "choice",
+        "option",
     ]
     copy names[kind]
 }
@@ -892,7 +1000,9 @@ pub fn listed(v: page.Page, places: List[lay.Place], touch: Touch) -> List[str] 
         var s = "{if i == 0 then "/" else v.paths[i]} {kind_name(v.nodes[i].kind)} {r.x},{r.y} {r.w}x{r.h}"
         if !v.nodes[i].enabled { s = s + " off" }
         if v.nodes[i].usual { s = s + " usual" }
-        if v.nodes[i].chosen { s = s + " selected" }
+        if v.nodes[i].chosen {
+            s = s + (if v.nodes[i].kind == page.CHECK then " checked" else " selected")
+        }
         if v.nodes[i].order == page.RISING { s = s + " rising" }
         if v.nodes[i].order == page.FALLING { s = s + " falling" }
         if v.nodes[i].kind == page.LIST { s = s + " of {v.nodes[i].count}" }

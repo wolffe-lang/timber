@@ -110,12 +110,13 @@ fn holds(kind: int) -> bool {
         kind == page.ITEM ||
         kind == page.TILE ||
         kind == page.HEADS ||
-        kind == page.DIALOG
+        kind == page.DIALOG ||
+        kind == page.CHOICE
 }
 
 // Whether what a box of this kind holds stands side by side.
 fn beside(kind: int) -> bool {
-    kind == page.ROW || kind == page.ITEM || kind == page.HEADS
+    kind == page.ROW || kind == page.ITEM || kind == page.HEADS || kind == page.CHOICE
 }
 
 // The room around what a box holds, above and below it. A row of a list has it only at its sides.
@@ -315,6 +316,12 @@ pub const FIELD_ROOM: int = 8
 /// The width of a field that does not say one.
 const FIELD_WIDE: int = 200
 
+/// The width and height of a check's square.
+pub const CHECK_SIDE: int = 16
+
+/// The space between the check and its label.
+pub const CHECK_GAP: int = 8
+
 /// The height of a progress track, in points.
 pub const PROGRESS_HIGH: int = 6
 
@@ -368,8 +375,12 @@ fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
         letters.widest(f, n.text, letter_size(t, s, n.style))
     } else if n.kind == page.ICON || n.kind == page.DOT {
         px(s, n.points)
-    } else if n.kind == page.BUTTON {
+    } else if n.kind == page.BUTTON || n.kind == page.OPTION {
         letters.width(f, n.text, letter_size(t, s, page.BODY)) + 2 * px(s, LABEL_ROOM)
+    } else if n.kind == page.CHECK {
+        px(s, CHECK_SIDE) +
+            px(s, CHECK_GAP) +
+            letters.width(f, n.text, letter_size(t, s, page.BODY))
     } else if n.kind == page.FIELD {
         px(s, FIELD_WIDE)
     } else if n.kind == page.PROGRESS && n.wide == page.NATURAL {
@@ -402,6 +413,8 @@ fn own_height(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face
         name_lines(n, wide, s, t, f).len * letters.height(f, size)
     } else if n.kind == page.BUTTON || n.kind == page.FIELD {
         px(s, theme.measure(t, theme.CONTROL_HIGH))
+    } else if n.kind == page.CHECK {
+        larger(px(s, CHECK_SIDE), letters.height(f, letter_size(t, s, page.BODY)))
     } else if n.kind == page.PROGRESS {
         2 * letters.height(f, letter_size(t, s, page.BODY)) +
             2 * px(s, PROGRESS_GAP) +
@@ -413,6 +426,29 @@ fn own_height(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face
 
 fn in_pixels(s: Scale, length: int) -> int {
     if length < 0 then length else px(s, length)
+}
+
+// The options are equal even when the labels ask for different lengths: the widest sets the natural width.
+fn room_for_choices(w: Side, k: Kin, i: int) -> int {
+    var max: int = 0
+    var child = k.first[i]
+    while child >= 0 {
+        max = larger(max, w.natural[child])
+        child = k.next[child]
+    }
+    max * k.count[i]
+}
+
+fn share_choices(mut w: Side, k: Kin, i: int) {
+    if k.count[i] == 0 then return
+    let equal = w.out[i] / k.count[i]
+    var spare = w.out[i] % k.count[i]
+    var child = k.first[i]
+    while child >= 0 {
+        w.out[child] = equal + (if spare > 0 then 1 else 0)
+        spare -= 1
+        child = k.next[child]
+    }
 }
 
 /// Places for everything in a window of this size. `v` was finished without a fault.
@@ -445,6 +481,7 @@ pub fn arrange(
             said_h = row_px(s, v.nodes[up].points)
         }
         if kind == page.HEADS { said_h = px(s, theme.measure(t, theme.HEADER)) }
+        if kind == page.CHOICE { said_h = px(s, theme.measure(t, theme.CONTROL_HIGH)) }
         if kind == page.BAR {
             said_w = px(s, theme.measure(t, theme.BAR))
             said_h = page.FILL
@@ -464,6 +501,8 @@ pub fn arrange(
         // The rows of a list come and go as it is scrolled, so they have no say in its size.
         w.natural[i] = if kind == page.LIST {
             0
+        } else if kind == page.CHOICE {
+            room_for_choices(w, k, i)
         } else if holds(kind) {
             gathered(w, k, i, beside(kind), least, px(s, v.nodes[i].gap), px(s, v.nodes[i].pad))
         } else {
@@ -488,7 +527,9 @@ pub fn arrange(
             // Headings end where the rows under them do.
             let under = if kind == page.HEADS && k.next[i] >= 0 then strip[k.next[i]] else 0
             let inner = w.out[i] - under - 2 * px(s, v.nodes[i].pad)
-            if beside(kind) {
+            if kind == page.CHOICE {
+                share_choices(mut w, k, i)
+            } else if beside(kind) {
                 along(mut w, k, i, least, px(s, v.nodes[i].gap), inner)
             } else {
                 across(mut w, k, i, inner)
