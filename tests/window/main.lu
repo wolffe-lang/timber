@@ -53,6 +53,12 @@ const DELETE: int = 1114188
 
 const LETTER_N: int = 110
 
+const LETTER_C: int = 99
+
+const LETTER_V: int = 118
+
+const CTRL: int = 2
+
 // The window: 12 points in, a text, and under it three buttons.
 fn describe(n: int) -> page.Page {
     var v = page.page(theme.STRIP)
@@ -240,6 +246,8 @@ fn main() -> int {
     var stands = false
     // The letter that asks for something to be done after this turn, or "".
     var after = ""
+    // The text that came from the clipboard last.
+    var given = ""
     var stood: int = 0
     while going {
         if stands {
@@ -320,6 +328,18 @@ fn main() -> int {
                         mut u,
                         "described {if times <= 4 then "few" else "{times}"} at {chosen.lead}",
                     )
+                } else if e.kind == ui.KEY && e.modifiers & CTRL != 0 && e.symbol == LETTER_C {
+                    // The text it was given last, twice.
+                    let went = ui.copy_text(
+                        mut u,
+                        if given == "" then "row {chosen.lead}" else given + given,
+                    )
+                    ui.title(mut u, "copied {went}")
+                } else if e.kind == ui.KEY && e.modifiers & CTRL != 0 && e.symbol == LETTER_V {
+                    if !ui.paste_text(mut u) { ui.title(mut u, "no clipboard") }
+                } else if e.kind == ui.PASTED {
+                    given = copy e.text
+                    ui.title(mut u, "pasted {e.text.len}")
                 } else if (listed || paned || named) && e.kind == ui.TYPED && e.text == "s" {
                     at_sleep = described
                     time.sleep(time.millis(400))
