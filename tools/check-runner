@@ -144,6 +144,18 @@ def parts():
             return f"of {len(all_of_them)} faults {len(ran)} run in {many} parts; left out: {left}"
         if max(map(len, each)) - min(map(len, each)) > 1:
             return f"{many} parts are not equally long"
+    # A job of the workflow is stopped after an hour, a fault takes about a minute on the slowest machine, and the first part
+    # runs the rows too. So no part may hold more than 35, however many faults there are.
+    if not hasattr(runner, "many"):
+        most = -(-len(all_of_them) // runner.PARTS)
+        return f"of {len(all_of_them)} faults one of {runner.PARTS} parts holds {most}; the number of parts does not follow them"
+    for count in (1, len(all_of_them), 210, 300, 1000):
+        parts_then = runner.many(count)
+        most = max(len(runner.share(range(count), n, parts_then)) for n in range(1, parts_then + 1))
+        if most > 35:
+            return f"of {count} faults one of {parts_then} parts would hold {most}"
+    if runner.PARTS != runner.many(len(all_of_them)):
+        return f"{runner.PARTS} parts for {len(all_of_them)} faults"
     told = subprocess.run([sys.executable, "-I", str(ROOT / "tools/check-plants"), "--parts"], capture_output=True, text=True)
     if json.loads(told.stdout or "null") != list(range(1, runner.PARTS + 1)):
         return f"--parts says {told.stdout.strip() or told.stderr[-200:]}"
