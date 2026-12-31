@@ -42,6 +42,7 @@
 use std.fs
 use std.poll
 use std.time
+use timber.command
 use timber.edit
 use timber.menu
 use timber.page
@@ -155,6 +156,30 @@ fn describe_field(e: edit.Edit) -> page.Page {
     v
 }
 
+// A field, a button that is a command, and a menu with the same command and two more.
+fn table() -> command.Commands {
+    var c = command.commands()
+    command.add(mut c, "open", "Open", "Ctrl+O", true)
+    command.add(mut c, "new", "New", "Ctrl+N", true)
+    command.add(mut c, "copy", "Copy", "Ctrl+C", true)
+    c
+}
+
+fn describe_commands(e: edit.Edit) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.field(mut v, "name", "Name", edit.text(e), e.caret, e.anchor, "Name", 96)
+    command.button(mut v, table(), "open", false)
+    v
+}
+
+fn command_menu() -> menu.Menu {
+    let c = table()
+    assert(command.fault(c) == "")
+    var m = menu.menu()
+    for one in c.all { command.item(mut m, c, one.name) }
+    m
+}
+
 // Rows with names, for a program that changes them.
 fn describe_names(names: List[str], chosen: pick.Pick) -> page.Page {
     var v = page.page(theme.SHEET)
@@ -258,6 +283,9 @@ fn main() -> int {
     var at_sleep: int = 0
     let fielded = words.len > 0 && words[0] == "field"
     let secretive = words.len > 0 && words[0] == "secret"
+    let commanded = words.len > 0 && words[0] == "commands"
+    // The commands that were done, in their order.
+    var ran = List[int]()
     var word = edit.secret(11)
     var name = edit.edit("name")
     let tabled = words.len > 0 && words[0] == "table"
@@ -351,8 +379,26 @@ fn main() -> int {
                     status = 1
                     break
                 }
+                let what = if commanded then ui.command_of(table(), e) else ""
+                if what != "" {
+                    let c = table()
+                    for i in 0..c.all.len { if c.all[i].name == what { (mut ran).push(i) } }
+                    var all = "ran"
+                    for i in ran { all = all + " " + c.all[i].name }
+                    ui.title(mut u, all)
+                    continue
+                }
                 if e.kind == ui.MENU {
-                    let wrong = ui.open_menu(mut u, if named then long_menu() else short_menu())
+                    let wrong = ui.open_menu(
+                        mut u,
+                        if commanded {
+                            command_menu()
+                        } else if named {
+                            long_menu()
+                        } else {
+                            short_menu()
+                        },
+                    )
                     if wrong != "" { ui.title(mut u, wrong) }
                 } else if e.kind == ui.CHOSE {
                     ui.title(mut u, "chose {e.text} for {e.path} {e.index} of {pick.count(chosen)}")
@@ -550,6 +596,8 @@ fn main() -> int {
                     describe_field(name)
                 } else if secretive {
                     describe_secret(word)
+                } else if commanded {
+                    describe_commands(name)
                 } else if tabled {
                     describe_table(size)
                 } else if listed {
