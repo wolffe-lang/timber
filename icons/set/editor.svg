@@ -1,0 +1,10 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="plate" gradientUnits="userSpaceOnUse" x1="12" y1="8" x2="48" y2="58">
+    <stop offset="0" stop-color="var(--tone-1, #ffeff5)"/><stop offset="0.46" stop-color="var(--tone-2, #913653)"/><stop offset="1" stop-color="var(--tone-2, #913653)"/>
+  </linearGradient></defs>
+  <rect x="5" y="5" width="54" height="54" rx="16" fill="var(--tone-2, #913653)"/>
+  <rect x="6" y="6" width="52" height="50" rx="15" fill="url(#plate)"/>
+  <path d="M22 20H37L43 26V44H22Z M16 42L18 34L31 21L36 26L23 39Z" fill="var(--tone-1, #ffeff5)"/>
+  <path d="M36 21V27H42Z M25 37L36 26L38 28L27 39ZM28 40H39V42H28Z" fill="var(--tone-2, #913653)"/>
+</svg>
