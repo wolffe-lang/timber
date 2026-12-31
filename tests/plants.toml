@@ -2081,3 +2081,10 @@ within = "fn tend("
 edits = [["        if under == 0 { break }\n", ""]]
 families = ["window"]
 red = ["window.menu.unasked"]
+
+[[plant]]
+name = "tell a row that may fail as one that must not"
+file = "tools/check-plants"
+edits = [["set(red) - want - may)", "set(red) - want)"]]
+families = ["runner"]
+red = ["runner.maybe"]

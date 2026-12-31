@@ -135,7 +135,8 @@ def say(name, wrong):
 
 
 def maybes():
-    """What is wrong with how the lists of rows that may fail are looked at: one without a reason or without a row that must fail."""
+    """What is wrong with how the lists of rows that may fail are looked at: one without a reason or without a row that must fail,
+    and a row that may fail among those that must not."""
     maker = importlib.machinery.SourceFileLoader("check_plants", str(ROOT / "tools/check-plants"))
     runner = importlib.util.module_from_spec(importlib.util.spec_from_loader(maker.name, maker))
     maker.exec_module(runner)
@@ -144,6 +145,9 @@ def maybes():
         got = runner.unfit([{"name": "y", "red": ["a"]}, fine | change])
         if bool(got) != bool(words) or words not in got:
             return f"with {change or 'nothing'} changed: {got or 'nothing wrong'}"
+    told = runner.missed(fine, {"b", "c"})
+    if told != "not red: a; red as well: c; red, as they may be: b":
+        return told
     return runner.unfit(tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"])
 
 
