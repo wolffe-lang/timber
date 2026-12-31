@@ -23,6 +23,7 @@
 //! without describing the window once more.
 
 use pigment
+use std.env
 use std.fs
 use std.poll
 use std.time
@@ -302,6 +303,12 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
         woken: 0,
         sent: 0,
     }
+    // The pictures of the installed place, or of the one that a test or a package names. None is read now.
+    icons.look_in(mut u.icons, icons.OURS, icons.installed(env.get("TIMBER_ICONS") else ""))
+    // A theme's own pictures go first. It names them from the directory of its file, so only a whole path can be used here.
+    if u.style.theme.icons.starts_with("/") {
+        icons.look_in(mut u.icons, icons.THEME, u.style.theme.icons)
+    }
     title(mut u, wish.title)
     behind(mut u)
     let _open = horizon.window_open(mut u.k.client, u.window)
@@ -347,6 +354,7 @@ pub fn end(take u: Ui) {
     pigment.end_bitmap(take own.canvas)
     letters.end(take own.face)
     draw.end(take own.tools)
+    icons.end(take own.icons)
 }
 
 fn fail(mut u: Ui, why: str) {
@@ -809,8 +817,18 @@ fn fits(u: Ui) -> bool {
 // Between the turns: draw and send what is due. Drawing has a region of its own, for its lists; the canvas must outlive that.
 fn send_newest(mut u: Ui) {
     make_canvas(mut u)
+    read_icons(mut u)
     region drawing { put(mut u) }
     horizon.write_ready(mut u.k)
+}
+
+// The files of icons that the newest description wants and that have not been read. What is wrong with one is said once.
+fn read_icons(mut u: Ui) {
+    icons.load(mut u.icons)
+    for why in icons.take_said(mut u.icons) {
+        var err = fs.stderr()
+        fs.write(mut err, "{why}\n") else |_| {}
+    }
 }
 
 // Make the canvas that a new size needs. Whether C's memory taken in a region ends with it is not settled, so this is only for
@@ -824,6 +842,7 @@ fn make_canvas(mut u: Ui) {
     pigment.end_bitmap(take u.canvas)
     u.canvas = b
     u.is_blank = true
+    icons.room(mut u.icons, u.asked.wide * u.asked.high * 4)
 }
 
 // Draw and send the newest description, if it is due. All of it goes in one commit.
@@ -843,7 +862,7 @@ fn put(mut u: Ui) {
     }
     u.is_new = false
     if parts.len == 0 && !u.is_owed_size then return
-    draw.paint(mut u.canvas, u.pictures[now], parts, mut u.tools, mut u.face)
+    draw.paint_with(mut u.canvas, u.pictures[now], parts, mut u.tools, mut u.face, mut u.icons)
     draw.note(mut u.owed, parts)
     u.shown = now
     u.is_blank = false
