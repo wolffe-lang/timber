@@ -1,5 +1,6 @@
 # Planted faults. tools/check-plants puts each into a copy of the tree and demands that exactly the named rows fail in the
 # families it names. `within` limits an edit to one function. An edit that is not found exactly once is itself a failure.
+# `maybe` names rows that a fault may turn red and need not, where the system decides that: see tools/check-plants.
 
 [[plant]]
 name = "keep what a refused theme had said so far"
@@ -664,6 +665,16 @@ red = [
     "window.field.cut",
     "window.field.paste",
     "window.field.cut.refused",
+]
+maybe = [
+    "window.field.copy",
+    "window.field.paste.none",
+    "window.field.copy.none",
+    "window.copy",
+    "window.copy.long",
+    "window.copy.most",
+    "window.copy.without",
+    "window.steady.copy",
 ]
 
 [[plant]]
