@@ -6,8 +6,9 @@ the one theme that every program shares, and draws again only what changed.
 
 **Status: early.** A program can open one window at the display server of [horizon](https://github.com/wolffe-lang/horizon),
 with boxes, text, icons, buttons, fields, progress bars, and lists and grids in dark or light. A list may have millions of
-rows, since only those in sight are described. Lists can have column headings. Text can be copied, cut and pasted. There are
-no menus yet. Nothing has run on PAX. Names will change, so do not depend on it yet.
+rows, since only those in sight are described. Lists can have column headings. Text can be copied, cut and pasted. A password
+can be typed without being shown. There are no menus yet, and a plain frame still stands for every icon. Nothing has run on
+PAX. Names will change, so do not depend on it yet.
 
 ```wolf
 var v = page.page(theme.STRIP)
@@ -55,7 +56,7 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 | `draw/` | from marks to pixels, through pigment |
 | `hands/` | what the pointer and the keyboard do to controls, and how far each list is scrolled |
 | `pick/` | which rows of a list are selected, for the program to keep |
-| `edit/` | the text of a field, its caret and what can be undone, for the program to keep |
+| `edit/` | the text of a field, its caret and what can be undone, for the program to keep; and the text of a field that does not show it |
 | `ui/` | the window: what the display server says, two shared pictures, and when one is sent |
 | `unicode/` | character tables, copied from [yew](https://github.com/wolffe-lang/yew) |
 | `horizon/` | the generated client of the display protocol and its socket, copied |
