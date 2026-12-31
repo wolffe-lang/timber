@@ -58,6 +58,87 @@ fn check_ours() {
     check("icons.set.find", names > 0 && lost == "", "{names} names; {lost}")
 }
 
+const FINE: str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><path fill=\"var(--tone-1, #000000)\" d=\"M8 8H56V56H8Z\"/></svg>\n"
+
+fn say(path: str, text: str) {
+    fs.write_text(path, text) else |_| print("FAIL icons.lazy.setup (got cannot write {path})")
+}
+
+// Files are read when a picture is first asked for, each once, and a name without a file is not looked for again.
+fn check_lazy() {
+    fs.create_dir_all("work/theirs") else |_| {}
+    fs.create_dir_all("work/mine/box.svg") else |_| {}
+    say("work/mine/disk.svg", FINE)
+    say("work/mine/disk-16.svg", FINE)
+    say("work/mine/file.svg", FINE)
+    say("work/theirs/file.svg", "<svg><oops")
+    say("work/mine/long.svg", FINE)
+    var long = FINE
+    while long.len <= icons.LARGEST_FILE { long = long + long }
+    say("work/mine/huge.svg", long)
+
+    var k = icons.none()
+    icons.look_in(mut k, icons.THEME, "work/theirs")
+    icons.look_in(mut k, icons.OURS, "work/mine")
+    let none = icons.count(k)
+    check("icons.lazy.nothing", none == 0 && icons.take_said(mut k).len == 0, "{none}")
+
+    let first = icons.find(mut k, "disk", "", 64, 16)
+    let held = icons.count(k)
+    check("icons.lazy.one", first >= 0 && held == 1, "{first} {held}")
+
+    // A file that is gone after it was read is still there for us, so it is not read again.
+    fs.remove("work/mine/disk.svg") else |_| {}
+    let again = icons.find(mut k, "disk", "", 64, 16)
+    check("icons.lazy.once", again == first && first >= 0 && icons.count(k) == 1, "{first} {again}")
+
+    let before = icons.find(mut k, "whale", "", 64, 16)
+    say("work/mine/whale.svg", FINE)
+    let after = icons.find(mut k, "whale", "", 64, 16)
+    let told = icons.take_said(mut k)
+    check(
+        "icons.lazy.absent",
+        before == icons.STAND_IN && after == icons.STAND_IN && told.len == 1,
+        "{before} {after} {told.len}",
+    )
+
+    // The theme's file is damaged: ours is taken, and the damage is said once, with its path.
+    let ours = icons.find(mut k, "file", "", 64, 16)
+    let twice = icons.find(mut k, "file", "", 64, 16)
+    let why = icons.take_said(mut k)
+    let named = why.len == 1 && why[0].starts_with("work/theirs/file.svg: ")
+    check("icons.lazy.damaged", ours >= 0 && twice == ours && named, "{ours} {twice} {why.len}")
+
+    let large = icons.find(mut k, "huge", "", 64, 16)
+    let size = icons.take_said(mut k)
+    let so = size.len >= 1 && size[0] == "work/mine/huge.svg: it is larger than 1 MiB"
+    check("icons.lazy.large", large == icons.STAND_IN && so, "{large} {size.len}")
+
+    let directory = icons.find(mut k, "box", "", 64, 16)
+    let kind = icons.take_said(mut k)
+    let not = kind.len >= 1 && kind[0] == "work/mine/box.svg: it is not an ordinary file"
+    check("icons.lazy.not.file", directory == icons.STAND_IN && not, "{directory} {kind.len}")
+
+    // What is read during a turn is still there after it.
+    var inside: int = -1
+    region turn {
+        inside = icons.find(mut k, "long", "", 64, 16)
+    }
+    let size_after = if inside >= 0 then icons.bytes_of(k, inside).len else 0
+    check("icons.lazy.turn", inside >= 0 && size_after == FINE.len, "{inside} {size_after}")
+}
+
+fn check_installed() {
+    let usual = icons.installed("")
+    check("icons.installed.usual", usual == "/usr/share/timber/icons", usual)
+    let said = icons.installed("/opt/pictures")
+    check("icons.installed.said", said == "/opt/pictures", said)
+    // Never the current directory, nor seen from it.
+    let near = "{icons.installed(".")} {icons.installed("icons/set")} {icons.installed("../x")}"
+    let want = "{icons.INSTALLED} {icons.INSTALLED} {icons.INSTALLED}"
+    check("icons.installed.relative", near == want, near)
+}
+
 fn main() {
     var k = icons.none()
     let folder = put(mut k, icons.OURS, "folder.svg")
@@ -137,5 +218,7 @@ fn main() {
         "{icons.count(g)} {held} {all}",
     )
     check_ours()
+    check_lazy()
+    check_installed()
     print("DONE icons")
 }
