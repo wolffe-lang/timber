@@ -1,0 +1,69 @@
+//! A menu as a value: what is in what, and what is wrong with it.
+
+use timber.menu
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS menu.{name}")
+    } else {
+        print("FAIL menu.{name} (got {got})")
+    }
+}
+
+fn listed(m: menu.Menu, up: int) -> str {
+    var s = ""
+    for i in menu.within(m, up) { s = s + "{i}:{m.items[i].label}{m.items[i].past} " }
+    s
+}
+
+fn one(name: str, label: str) -> menu.Menu {
+    var m = menu.menu()
+    menu.item(mut m, name, label, "", true)
+    m
+}
+
+fn main() -> int {
+    var m = menu.menu()
+    menu.item(mut m, "open", "Open", "Ctrl+O", true)
+    menu.begin(mut m, "with", "Open With", true)
+    menu.item(mut m, "with.a", "A", "", true)
+    menu.begin(mut m, "with.more", "More", true)
+    menu.item(mut m, "with.b", "B", "", false)
+    menu.end(mut m)
+    menu.item(mut m, "with.c", "C", "", true)
+    menu.end(mut m)
+    menu.line(mut m)
+    menu.check(mut m, "hidden", "Hidden", "", true, true)
+    check("fine", menu.fault(m), "")
+    check("within", listed(m, -1), "0:Open1 1:Open With6 6:7 7:Hidden8 ")
+    check("within.submenu", listed(m, 1), "2:A3 3:More5 5:C6 ")
+    check("within.deepest", listed(m, 3), "4:B5 ")
+
+    check("fault.empty", menu.fault(menu.menu()), "a menu without items")
+    check("fault.name", menu.fault(one("", "Open")), "Open: an item without a name")
+    check("fault.label", menu.fault(one("open", "")), "open: an item without a label")
+    var twice = one("open", "Open")
+    menu.item(mut twice, "open", "Open Again", "", true)
+    check("fault.twice", menu.fault(twice), "open: this name stands twice")
+    var hollow = one("open", "Open")
+    menu.begin(mut hollow, "with", "Open With", true)
+    menu.end(mut hollow)
+    check("fault.hollow", menu.fault(hollow), "with: a submenu without items")
+    var lasting = one("open", "Open")
+    menu.begin(mut lasting, "with", "Open With", true)
+    menu.item(mut lasting, "a", "A", "", true)
+    check("fault.open", menu.fault(lasting), "with: it was not ended")
+    var extra = one("open", "Open")
+    menu.end(mut extra)
+    check("fault.end", menu.fault(extra), "an end with nothing to end")
+
+    // Long ones are no fault, and neither is depth.
+    var long = menu.menu()
+    for i in 0..5000 { menu.item(mut long, "font.{i}", "Font {i}", "", true) }
+    for i in 0..40 { menu.begin(mut long, "deep.{i}", "Deeper", true) }
+    menu.item(mut long, "bottom", "Bottom", "", true)
+    for _ in 0..40 { menu.end(mut long) }
+    check("long", menu.fault(long) + "{menu.within(long, -1).len}", "5001")
+    print("DONE menu")
+    0
+}
