@@ -560,6 +560,16 @@ window.field.paste.none
 window.field.copy.none
 window.secret
 window.secret.copy
+window.menu
+window.menu.several
+window.menu.submenu
+window.menu.keys
+window.menu.away
+window.menu.held
+window.menu.held.submenu
+window.menu.held.back
+window.menu.unasked
+window.menu.long
 window.field.turn
 window.frame
 window.idle
@@ -570,6 +580,7 @@ window.steady.used
 window.steady.own
 window.steady.font
 window.steady.copy
+window.steady.menu
 window.server.gone
 window.server.gone.list
 window.lazy
