@@ -155,6 +155,7 @@ struct Spot {
     value_to: int,
     caret: int,
     anchor: int,
+    secret: bool,
     start: int,
     // Of a grid: how many cells stand side by side, and how wide they are. A list has 1 and 0.
     across: int,
@@ -564,6 +565,7 @@ pub fn learn(
             value_to: to + v.nodes[i].value.len,
             caret: v.nodes[i].caret,
             anchor: v.nodes[i].anchor,
+            secret: v.nodes[i].secret,
             start: places[i].at.x + lay.px(s, lay.FIELD_ROOM) - places[i].shift,
             across: places[of].across,
             cell: places[of].cell,
@@ -845,7 +847,8 @@ fn field_key(h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
             return on(PASTES, path_at(h, i), -1, -1)
         }
         if word && !extends && (symbol == 99 || symbol == 120) {
-            if again || h.spots[i].caret == h.spots[i].anchor then return act(NOTHING)
+            let nothing = h.spots[i].caret == h.spots[i].anchor || h.spots[i].secret
+            if again || nothing then return act(NOTHING)
             return on(if symbol == 99 then COPIES else CUTS, path_at(h, i), -1, -1)
         }
         // A letter: no shortcut of the window may take it.
@@ -871,6 +874,14 @@ pub fn value(h: Hands, path: str) -> str {
         }
     }
     ""
+}
+
+/// Whether it does not show its text.
+pub fn is_secret(h: Hands, path: str) -> bool {
+    for i in 0..h.spots.len {
+        if h.spots[i].kind == page.FIELD && path_at(h, i) == path then return h.spots[i].secret
+    }
+    false
 }
 
 /// What was selected in it.

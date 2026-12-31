@@ -933,6 +933,8 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         if a.extends && out.at == hands.caret(u.hands, a.path) {
             return plain(NOTHING)
         }
+        // Where the text is not told, the program counts characters.
+        if hands.is_secret(u.hands, a.path) { out.at = out.at / page.MARK_BYTES }
     }
     out
 }
