@@ -15,6 +15,7 @@ TEXT = {
     "quiet": ["strip", "sheet", "menu", "control"],
     "on_fill": ["fill"],
     "danger": ["sheet", "menu"],
+    "on_danger": ["danger", "danger_over"],
 }
 RING = {"ring": ["strip", "sheet", "menu"]}
 # The edges of a window's three buttons on its title strip: a yellow that looks yellow is too light by itself there.
@@ -29,6 +30,8 @@ ON = {
     "fill_idle": ["strip", "sheet", "menu"],
     "accent": ["strip", "sheet", "control"],
     "off": ["strip", "sheet"],
+    "danger": ["strip", "sheet", "menu"],
+    "danger_over": ["danger", "strip", "sheet", "menu"],
 }
 
 
