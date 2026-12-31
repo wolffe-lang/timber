@@ -134,6 +134,19 @@ def say(name, wrong):
     print(f"FAIL {name} (got {wrong})" if wrong else f"PASS {name}")
 
 
+def maybes():
+    """What is wrong with how the lists of rows that may fail are looked at: one without a reason or without a row that must fail."""
+    maker = importlib.machinery.SourceFileLoader("check_plants", str(ROOT / "tools/check-plants"))
+    runner = importlib.util.module_from_spec(importlib.util.spec_from_loader(maker.name, maker))
+    maker.exec_module(runner)
+    fine = {"name": "x", "red": ["a"], "maybe": ["b"], "because": "it is up to the system each time"}
+    for change, words in (({}, ""), ({"red": []}, "none that must"), ({"because": ""}, "no reason"), ({"maybe": ["a"]}, "also may")):
+        got = runner.unfit([{"name": "y", "red": ["a"]}, fine | change])
+        if bool(got) != bool(words) or words not in got:
+            return f"with {change or 'nothing'} changed: {got or 'nothing wrong'}"
+    return runner.unfit(tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"])
+
+
 def parts():
     """What is wrong with the parts in which the planted faults run. Together they are all faults, each once, and about as long."""
     maker = importlib.machinery.SourceFileLoader("check_plants", str(ROOT / "tools/check-plants"))
@@ -202,6 +215,7 @@ def main():
         say("runner.plants.ended", "" if (Path(d) / "told").exists() else "the runner of rows was not told")
     say("runner.pins", pins())
     say("runner.parts", parts())
+    say("runner.maybe", maybes())
     say("runner.pictures", pictures())
     print("DONE runner")
     return 0
