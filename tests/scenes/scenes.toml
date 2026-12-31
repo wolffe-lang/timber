@@ -596,3 +596,36 @@ draw = [
     "text 92 50 on_danger 255 Drop",
     "frame 78 42 60 32 8 2 ring",
 ]
+
+# A menu: one item is chosen and has a submenu, one is on, one is the choice of its group, one cannot be chosen, and one destroys.
+[[scene]]
+name = "menu"
+size = [206, 187]
+draw = [
+    "flat 0 0 206 187 menu",
+    "text 33 11 text 255 Open",
+    "text 145 11 quiet 255 Ctrl+O",
+    "round 5 33 196 28 6 fill",
+    "text 33 39 on_fill 255 Open With",
+    "flat 189 43 1 8 on_fill",
+    "flat 190 44 1 6 on_fill",
+    "flat 191 45 1 4 on_fill",
+    "flat 192 46 1 2 on_fill",
+    "flat 5 65 196 1 line",
+    "flat 16 83 2 2 text",
+    "flat 17 84 2 2 text",
+    "flat 18 85 2 2 text",
+    "flat 19 86 2 2 text",
+    "flat 20 85 2 2 text",
+    "flat 21 84 2 2 text",
+    "flat 22 83 2 2 text",
+    "flat 23 82 2 2 text",
+    "flat 24 81 2 2 text",
+    "text 33 76 text 255 Show Hidden",
+    "text 145 76 quiet 255 Ctrl+H",
+    "round 18 109 6 6 3 text",
+    "text 33 104 text 255 By Name",
+    "text 33 132 off 255 Paste",
+    "text 145 132 off 255 Ctrl+V",
+    "text 33 160 danger 255 Erase",
+]
