@@ -480,6 +480,10 @@ scenes.installer-dark-1
 scenes.installer-dark-2
 scenes.installer-light-1
 scenes.installer-light-2
+scenes.tall-dark-1
+scenes.tall-dark-2
+scenes.tall-light-1
+scenes.tall-light-2
 scenes.options-dark-1
 scenes.options-dark-2
 scenes.options-light-1
