@@ -666,6 +666,7 @@ red = [
     "window.field.paste",
     "window.field.cut.refused",
 ]
+because = "The program sleeps while a message lies unread, and whether two come in one read is up to the system."
 maybe = [
     "window.field.copy",
     "window.field.paste.none",
@@ -782,6 +783,13 @@ file = "tools/check-plants"
 edits = [["if n % parts == part - 1]", "if n % (parts + 1) in (part - 1, part)]"]]
 families = ["runner"]
 red = ["runner.parts"]
+
+[[plant]]
+name = "take rows that may fail without a reason"
+file = "tools/check-plants"
+edits = [["if len(plant.get(\"because\", \"\").split()) < 5:", "if False:"]]
+families = ["runner"]
+red = ["runner.maybe"]
 
 [[plant]]
 name = "leave an icon out of the list"

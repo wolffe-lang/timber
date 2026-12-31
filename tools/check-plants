@@ -11,6 +11,7 @@ screen (tools/build-server); without --server the run says that they were left o
 
 One fault has a list `maybe` too. With it the program sleeps while a message lies unread, and whether two messages come in
 one read is up to the system, each time anew. The rows named there may fail with it and need not; what failed is printed.
+Such a list needs a reason beside it, `because`, and a `red` list that is not empty, or nothing runs.
 
 All of them take long, so ci runs them in parts side by side. PARTS says how many, and it follows the number of faults, so that
 no part comes near the time that a job may take: `--parts` tells it to the workflow as a list.
@@ -43,6 +44,20 @@ PARTS = many(len(tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"
 def share(plants, part, parts):
     """The faults of one part, from 1 on. They take turns, so that those of the window, which take longest, are spread evenly."""
     return [x for n, x in enumerate(plants) if n % parts == part - 1]
+
+
+def unfit(plants):
+    """What is wrong with the lists of rows that may fail, or nothing. Each makes a check softer, so none may stand there by habit."""
+    for plant in plants:
+        if "maybe" not in plant:
+            continue
+        if not plant.get("red"):
+            return f"{plant['name']}: rows that may fail, and none that must"
+        if len(plant.get("because", "").split()) < 5:
+            return f"{plant['name']}: rows that may fail, and no reason"
+        if set(plant["maybe"]) & set(plant["red"]):
+            return f"{plant['name']}: a row must fail and also may"
+    return ""
 
 
 def fresh():
@@ -111,6 +126,8 @@ def main():
     server = str(a.server.resolve()) if a.server else None
     plants = [x for x in tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"]
               if not a.only or a.only in x["name"]]
+    if wrong := unfit(plants):
+        raise SystemExit(f"FAIL {wrong}")
     if a.part:
         plants = share(plants, a.part, PARTS)
     if not server and any("window" in x["families"] for x in plants):
@@ -130,7 +147,9 @@ def main():
         want = set(plant["red"])
         extra = set(red) - want
         if code != 0 and want <= set(red) and extra <= set(plant.get("maybe", [])) and "does not build" not in out:
-            print(f"PASS {plant['name']}: {', '.join(plant['red'])}{'; this time also ' if extra else ''}{', '.join(sorted(extra))}")
+            print(f"PASS {plant['name']}: {', '.join(plant['red'])}")
+            if "maybe" in plant:
+                print(f"NOTE of {len(plant['maybe'])} rows that may fail with it {len(extra)} did: {', '.join(sorted(extra)) or '-'}")
             continue
         bad += 1
         print(f"FAIL {plant['name']}: not red: {', '.join(sorted(want - set(red))) or '-'}; red as well: "
