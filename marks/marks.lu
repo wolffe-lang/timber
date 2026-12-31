@@ -344,8 +344,25 @@ fn of_button(
     let pressed = n.enabled && touch.pressed == path && touch.hovered == path
     let strong = n.enabled && (n.usual || pressed)
     let over = n.enabled && touch.hovered == path
-    let ground = if strong then theme.FILL else if over then theme.HOVER else theme.CONTROL
-    let ink = if !n.enabled then theme.OFF else if strong then theme.ON_FILL else theme.TEXT
+    let destroys = n.enabled && n.dangerous
+    let ground = if destroys {
+        (if over then theme.DANGER_OVER else theme.DANGER)
+    } else if strong {
+        theme.FILL
+    } else if over {
+        theme.HOVER
+    } else {
+        theme.CONTROL
+    }
+    let ink = if !n.enabled {
+        theme.OFF
+    } else if destroys {
+        theme.ON_DANGER
+    } else if strong {
+        theme.ON_FILL
+    } else {
+        theme.TEXT
+    }
     let radius = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
     shape(mut p, o.at, o.clip, radius, colour(s, ground))
     let size = lay.letter_size(s.theme, s.scale, page.BODY)
@@ -1037,6 +1054,7 @@ pub fn listed(v: page.Page, places: List[lay.Place], touch: Touch) -> List[str] 
         var s = "{if i == 0 then "/" else v.paths[i]} {kind_name(v.nodes[i].kind)} {r.x},{r.y} {r.w}x{r.h}"
         if !v.nodes[i].enabled { s = s + " off" }
         if v.nodes[i].usual { s = s + " usual" }
+        if v.nodes[i].dangerous && v.nodes[i].kind == page.BUTTON { s = s + " danger" }
         if v.nodes[i].chosen {
             s = s + (if v.nodes[i].kind == page.CHECK then " checked" else " selected")
         }

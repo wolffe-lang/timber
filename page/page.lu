@@ -228,7 +228,7 @@ pub struct Node {
     pub enabled: bool,
     /// The button that Enter presses.
     pub usual: bool,
-    /// A dialog opens with Cancel focused if its usual button is dangerous.
+    /// A button destroys something. A dialog with one starts at its Cancel, and so does one whose usual button is said to.
     pub dangerous: bool,
     /// A list’s row count and lead, or a choice’s option count and selected index. The lead or selection may be -1.
     pub count: int,
@@ -568,7 +568,9 @@ pub fn button(mut v: Page, key: str, label: str, enabled: bool, usual: bool) {
 /// A button that destroys something. It has the colour for that. Enter presses it only while it has the keyboard, and a dialog with
 /// one in it starts at its Cancel, which it must have.
 pub fn danger(mut v: Page, key: str, label: str, enabled: bool) {
+    let at = v.nodes.len
     button(mut v, key, label, enabled, false)
+    v.nodes[at].dangerous = true
 }
 
 /// A check box. The program keeps `checked`: a press on the box or its label, or Space, asks the program to toggle it.
@@ -712,6 +714,11 @@ pub fn finish(mut v: Page) -> str {
         } else if v.modal >= 0 {
             if up == 0 then return "{path}: it must stand before the dialog"
             if kind == BUTTON {
+                if v.nodes[i].dangerous {
+                    if path == cancel then return "{path}: Cancel must not destroy anything"
+                    if cancel == "" then return "{v.paths[v.modal]}: a dialog that can destroy something has no Cancel"
+                    v.nodes[v.modal].dangerous = true
+                }
                 if path == cancel { found_cancel = true }
                 if v.nodes[i].usual {
                     if usual then return "{path}: the dialog already has a usual button"

@@ -657,8 +657,9 @@ pub fn learn(
             first
         }
         if at >= 0 { keep(mut h.focused, path_at(h, at)) }
-        h.ringed = true
     }
+    // Also where the program named it: whoever is asked must see what Enter does.
+    if opens { h.ringed = true }
     if blocked { h.usual = -1 }
     var moved = false
     for i in 0..h.spots.len {
