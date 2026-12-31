@@ -234,6 +234,8 @@ pub struct Node {
     /// Where the caret is and where the other end of the selection is, in bytes.
     pub caret: int,
     pub anchor: int,
+    /// The field does not show its text, and nobody told it here: `value` has a mark for each character.
+    pub secret: bool,
 }
 
 /// All that was said.
@@ -292,6 +294,7 @@ fn plain(kind: int, key: str) -> Node {
         value: "",
         caret: 0,
         anchor: 0,
+        secret: false,
     }
 }
 
@@ -546,6 +549,32 @@ pub fn field(
         n.high = 26
     }
     put(mut v, take n)
+}
+
+/// What stands for a character that is not to be seen.
+pub const MARK: str = "\u{2022}"
+
+/// How many bytes that has: places in such a field are counted in them.
+pub const MARK_BYTES: int = 3
+
+/// A field for a text that nobody is to see, as `edit.secret` holds it. It is not told here, only how many characters it has, and
+/// at which of them the caret and the other end of the selection are: `s.count`, `s.caret` and `s.anchor`. Each is shown as a mark.
+/// Nothing is copied from it.
+pub fn secret(
+    mut v: Page,
+    key: str,
+    name: str,
+    count: int,
+    caret: int,
+    anchor: int,
+    hint: str,
+    wide: int,
+) {
+    var marks = ""
+    for _ in 0..count { marks = marks + MARK }
+    let at = v.nodes.len
+    field(mut v, key, name, marks, caret * MARK_BYTES, anchor * MARK_BYTES, hint, wide)
+    v.nodes[at].secret = true
 }
 
 /// Nothing more will be said. Answers what is wrong with it, beginning with the place, or "".
