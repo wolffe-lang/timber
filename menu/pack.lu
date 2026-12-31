@@ -8,8 +8,8 @@ use timber.theme
 // How many numbers there are for an item: kind, submenu, end, three lengths, and three signs in one.
 const PARTS: int = 7
 
-// And for a level: its submenu, the chosen row, how far it is scrolled, and how high it is seen.
-const STATES: int = 4
+/// And for a level: its submenu, the chosen row, how far it is scrolled, and how high it is seen.
+pub const STATES: int = 4
 
 fn put_text(mut bytes: List[byte], s: str) -> int {
     let b = s.bytes()
