@@ -22,7 +22,6 @@
 //! line to a server that is gone is always ready; and to wait without a time limit after `show` while `wants_page` is true,
 //! without describing the window once more.
 
-use pigment
 use std.env
 use std.fs
 use std.poll
@@ -183,53 +182,14 @@ pub struct Wish {
     pub dark: bool,
 }
 
-// A picture in the pool. `wide` is 0 before it has a buffer.
-struct Slot {
-    buffer: horizon.BufferId,
-    wide: int,
-    high: int,
-    held: bool,
-}
-
-// A size the server asked for.
-struct Size {
-    wide: int,
-    high: int,
-    num: int,
-    den: int,
-    serial: u64,
-}
-
 /// A program's window.
 pub struct Ui {
     k: horizon.Connection,
-    surface: horizon.SurfaceId,
     window: horizon.WindowId,
     // The size to take where the server leaves it to us, in points.
     usual_wide: int,
     usual_high: int,
-    // The size asked for last; whether there is one, and whether it still waits for an answer.
-    asked: Size,
-    is_sized: bool,
-    is_owed_size: bool,
-    // The pool, and the two pictures in it.
-    pool: horizon.PoolId,
-    has_pool: bool,
-    waits_for_pool: bool,
-    bytes: int,
-    room: int,
-    slots: List[Slot],
-    memory: List[pigment.Shared],
-    owed: draw.Owed,
-    // What was drawn last, and its marks: pictures[shown]. The other one is the next, if `is_new`.
-    canvas: pigment.Bitmap,
-    // The canvas is a new one with nothing on it.
-    is_blank: bool,
-    pictures: List[marks.Picture],
-    shown: int,
-    is_new: bool,
-    // The server was asked to say when to draw again, and has not said it.
-    waits_for_frame: bool,
+    sheet: Sheet,
     // The server has said whether the window has the keyboard. Until then it is drawn as if it had: a new window mostly has.
     knows_keys: bool,
     // The program must describe the window again before anything can be drawn.
@@ -287,10 +247,6 @@ pub struct Ui {
     pub sent: int,
 }
 
-fn empty_slot() -> Slot {
-    Slot { buffer: horizon.BufferId { id: 0 }, wide: 0, high: 0, held: false }
-}
-
 /// Open a window with the letters of the theme's font, from the directory where a system keeps fonts. It is shown once `show` has
 /// been called after the server gave it a size.
 pub fn open(wish: Wish) -> Ui ! OpenErrors {
@@ -302,7 +258,6 @@ pub fn open(wish: Wish) -> Ui ! OpenErrors {
 pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
     let face = letters.face(1, 1)?
     let tools = draw.tools(CORNERS)?
-    let canvas = pigment.bitmap(1, 1, pigment.BGRX) else |_| { return no_memory }
     var k = horizon.connect(wish.name, ["core", "clipboard"])?
     let desk = horizon.root_desk(k.client)
     // Refused. Every server has `core`, and everybody may use it, so it can only be a different one.
@@ -316,27 +271,10 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
     let _id = horizon.window_app_id(mut k.client, window, wish.name)
     var u = Ui {
         k: k,
-        surface: surface,
         window: window,
         usual_wide: wish.wide,
         usual_high: wish.high,
-        asked: Size { wide: 0, high: 0, num: 1, den: 1, serial: 0 },
-        is_sized: false,
-        is_owed_size: false,
-        pool: horizon.PoolId { id: 0 },
-        has_pool: false,
-        waits_for_pool: false,
-        bytes: 0,
-        room: 0,
-        slots: [empty_slot(), empty_slot()],
-        memory: List[pigment.Shared](),
-        owed: draw.owed(),
-        canvas: canvas,
-        is_blank: true,
-        pictures: [marks.picture(), marks.picture()],
-        shown: 0,
-        is_new: false,
-        waits_for_frame: false,
+        sheet: sheet(surface),
         knows_keys: false,
         wants: false,
         lacks: false,
@@ -420,14 +358,10 @@ fn take_font(mut u: Ui, fonts: str) {
 pub fn end(take u: Ui) {
     var own = u
     let _window = horizon.window_end(mut own.k.client, own.window)
-    let _surface = horizon.surface_end(mut own.k.client, own.surface)
+    let _surface = horizon.surface_end(mut own.k.client, own.sheet.surface)
     horizon.write_ready(mut own.k)
-    while own.memory.len > 0 {
-        let one = (mut own.memory).pop() else break
-        pigment.end_shared(take one)
-    }
     horizon.close(take own.k)
-    pigment.end_bitmap(take own.canvas)
+    end_sheet(take own.sheet)
     letters.end(take own.face)
     draw.end(take own.tools)
     icons.end(take own.icons)
@@ -909,7 +843,7 @@ fn changed(mut u: Ui, how: int, s: str) -> Event {
 
 fn heed(mut u: Ui, e: horizon.Event) -> Event {
     if e.kind == horizon.SURFACE_FRAME {
-        u.waits_for_frame = false
+        u.sheet.waits_for_frame = false
         // The server gives a new window the keyboard before this, or not at all.
         if !u.knows_keys { keys(mut u, false) }
     } else if e.kind == horizon.DESK_LOOK {
@@ -920,10 +854,13 @@ fn heed(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_surface_configure(e) else return plain(NOTHING)
         size(mut u, m)
     } else if e.kind == horizon.BUFFER_RELEASE {
-        for i in 0..2 { if u.slots[i].buffer.id == e.object { u.slots[i].held = false } }
+        for i in 0..2 {
+            if u.sheet.slots[i].buffer.id == e.object { u.sheet.slots[i].held = false }
+        }
     } else if e.kind == horizon.POOL_READY {
         let m = horizon.as_pool_ready(e) else return plain(NOTHING)
-        pool_came(mut u, m.memory.path)
+        let wrong = pool_came(mut u.k, mut u.sheet, m.memory.path)
+        if wrong != "" { fail(mut u, wrong) }
     } else if e.kind == horizon.POOL_REFUSED {
         fail(mut u, "the display server has no memory for a picture of this size")
     } else if e.kind == horizon.WINDOW_CLOSE_WANTED {
@@ -948,9 +885,9 @@ fn heed(mut u: Ui, e: horizon.Event) -> Event {
 fn keys(mut u: Ui, here: bool) {
     u.knows_keys = true
     if !hands.wake(mut u.hands, here) then return
-    let newest = if u.is_new then 1 - u.shown else u.shown
-    if !u.pictures[newest].minds_keys then return
-    u.is_new = false
+    let newest = if u.sheet.is_new then 1 - u.sheet.shown else u.sheet.shown
+    if !u.sheet.pictures[newest].minds_keys then return
+    u.sheet.is_new = false
     u.wants = true
 }
 
@@ -973,23 +910,23 @@ fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
     if turned { paint_dark(mut u, dark) }
     let wide = if m.width > 0 then m.width else lay.px(s, u.usual_wide)
     let high = if m.height > 0 then m.height else lay.px(s, u.usual_high)
-    u.asked.serial = m.serial
+    u.sheet.asked.serial = m.serial
     // The server also says something new that a picture does not depend on, as that another window is the focused one. Then it gets
     // its answer without a picture. The first one always gets a picture, or there would be no window. A picture is made from the
     // size, the scale and the colours alone: whoever draws by the state, the corners or the strip as well has to compare those here.
-    let same = !rescaled && !turned && wide == u.asked.wide && high == u.asked.high
-    if same && u.sent > 0 && !u.is_owed_size {
-        let _accepted = horizon.surface_accept(mut u.k.client, u.surface, m.serial)
-        let _told = horizon.surface_commit(mut u.k.client, u.surface)
+    let same = !rescaled && !turned && wide == u.sheet.asked.wide && high == u.sheet.asked.high
+    if same && u.sheet.sent > 0 && !u.sheet.is_owed_size {
+        let _accepted = horizon.surface_accept(mut u.k.client, u.sheet.surface, m.serial)
+        let _told = horizon.surface_commit(mut u.k.client, u.sheet.surface)
         horizon.write_ready(mut u.k)
         return
     }
-    u.asked.wide = wide
-    u.asked.high = high
-    u.is_sized = true
-    u.is_owed_size = true
+    u.sheet.asked.wide = wide
+    u.sheet.asked.high = high
+    u.sheet.is_sized = true
+    u.sheet.is_owed_size = true
     // What was described for another size cannot be shown at this one.
-    u.is_new = false
+    u.sheet.is_new = false
     u.wants = true
 }
 
@@ -1130,9 +1067,16 @@ fn put_up(mut u: Ui, mut v: page.Page) -> str {
     u.lacks = false
     u.hurries = false
     if wrong != "" then return wrong
-    if u.is_over || !u.is_sized then return ""
+    if u.is_over || !u.sheet.is_sized then return ""
     hands.place(u.hands, mut v)
-    let places = lay.arrange(v, u.asked.wide, u.asked.high, u.style.scale, u.style.theme, u.face)
+    let places = lay.arrange(
+        v,
+        u.sheet.asked.wide,
+        u.sheet.asked.high,
+        u.style.scale,
+        u.style.theme,
+        u.face,
+    )
     let moved = hands.learn(mut u.hands, v, places, u.style.scale, u.style.theme)
     if !again && (moved || !lay.covers(v, places, u.style.scale)) {
         u.lacks = true
@@ -1141,71 +1085,18 @@ fn put_up(mut u: Ui, mut v: page.Page) -> str {
         return ""
     }
     let touch = hands.touch(u.hands)
-    marks.build(mut u.pictures[1 - u.shown], v, places, u.style, touch, u.face, mut u.icons)
-    u.is_new = true
+    marks.build(
+        mut u.sheet.pictures[1 - u.sheet.shown],
+        v,
+        places,
+        u.style,
+        touch,
+        u.face,
+        mut u.icons,
+    )
+    u.sheet.is_new = true
     u.wants = false
     ""
-}
-
-fn whole(u: Ui) -> pigment.Rect {
-    pigment.rect(0, 0, pigment.width(u.canvas), pigment.height(u.canvas))
-}
-
-fn picture_bytes(u: Ui) -> int {
-    (u.asked.wide * u.asked.high * 4 + 63) / 64 * 64
-}
-
-fn forget_pool(mut u: Ui) {
-    for i in 0..2 {
-        if u.slots[i].wide != 0 {
-            let _gone = horizon.buffer_end(mut u.k.client, u.slots[i].buffer)
-        }
-        u.slots[i].wide = 0
-        u.slots[i].held = false
-    }
-    if u.memory.len > 0 {
-        let old = (mut u.memory).pop() else return
-        pigment.end_shared(take old)
-    }
-    let _ended = horizon.pool_end(mut u.k.client, u.pool)
-    u.has_pool = false
-    u.room = 0
-}
-
-// See that the pool holds two pictures of the size asked for, and a quarter more, so that a window that grows under the
-// pointer does not ask at every step.
-fn make_room(mut u: Ui) {
-    let need = picture_bytes(u)
-    if u.waits_for_pool || need <= u.room then return
-    if u.has_pool { forget_pool(mut u) }
-    u.bytes = (need * 5 / 2 + PAGE - 1) / PAGE * PAGE
-    u.pool = horizon.desk_make_pool(mut u.k.client, horizon.root_desk(u.k.client), u.bytes)
-    u.waits_for_pool = true
-}
-
-fn pool_came(mut u: Ui, path: str) {
-    u.waits_for_pool = false
-    u.has_pool = true
-    let there = pigment.map_pool(path, u.bytes) else |_| {
-        fail(mut u, "cannot open the memory for pictures")
-        return
-    }
-    (mut u.memory).push(there)
-    let _opened = horizon.pool_opened(mut u.k.client, u.pool)
-    u.room = u.bytes / 2 / 64 * 64
-}
-
-// Whether the canvas has the size that was asked for.
-fn fits(u: Ui) -> bool {
-    pigment.width(u.canvas) == u.asked.wide && pigment.height(u.canvas) == u.asked.high
-}
-
-// Between the turns: draw and send what is due. Drawing has a region of its own, for its lists; the canvas must outlive that.
-fn send_newest(mut u: Ui) {
-    make_canvas(mut u)
-    read_icons(mut u)
-    region drawing { put(mut u) }
-    horizon.write_ready(mut u.k)
 }
 
 // The files of icons that the newest description wants and that have not been read. What is wrong with one is said once.
@@ -1221,96 +1112,21 @@ fn read_icons(mut u: Ui) {
     }
 }
 
-// Make the canvas that a new size needs. Whether C's memory taken in a region ends with it is not settled, so this is only for
-// between the turns.
-fn make_canvas(mut u: Ui) {
-    if u.is_over || !u.is_sized || fits(u) then return
-    let b = pigment.bitmap(u.asked.wide, u.asked.high, pigment.BGRX) else |_| {
-        fail(mut u, "there is no memory for a picture of this size")
-        return
+// Between the turns: draw and send what is due. Drawing has a region of its own, for its lists; the canvas must outlive that.
+fn send_newest(mut u: Ui) {
+    if !u.is_over {
+        let is_other = u.sheet.is_sized && !fits(u.sheet)
+        let wrong = make_canvas(mut u.sheet)
+        if wrong != "" { fail(mut u, wrong) }
+        if is_other { icons.room(mut u.icons, u.sheet.asked.wide * u.sheet.asked.high * 4) }
     }
-    pigment.end_bitmap(take u.canvas)
-    u.canvas = b
-    u.is_blank = true
-    icons.room(mut u.icons, u.asked.wide * u.asked.high * 4)
-}
-
-// Draw and send the newest description, if it is due. All of it goes in one commit.
-fn put(mut u: Ui) {
-    if u.is_over || !u.is_new || u.waits_for_frame then return
-    make_room(mut u)
-    if !fits(u) then return
-    if !u.has_pool || u.room == 0 then return
-    var which = NOBODY
-    for i in 0..2 { if !u.slots[i].held { which = i } }
-    if which < 0 then return
-    let now = 1 - u.shown
-    let parts = if u.is_blank {
-        [whole(u)]
-    } else {
-        marks.changes(u.pictures[u.shown], u.pictures[now])
-    }
-    u.is_new = false
-    if parts.len == 0 && !u.is_owed_size then return
-    draw.paint_with(mut u.canvas, u.pictures[now], parts, mut u.tools, mut u.face, mut u.icons)
-    draw.note(mut u.owed, parts)
-    u.shown = now
-    u.is_blank = false
-    send(mut u, which, parts)
-}
-
-fn send(mut u: Ui, which: int, parts: List[pigment.Rect]) {
-    let wide = pigment.width(u.canvas)
-    let high = pigment.height(u.canvas)
-    // A buffer is only ever new after a change of size, when all of the picture is owed to both.
-    if u.slots[which].wide != wide || u.slots[which].high != high {
-        if u.slots[which].wide != 0 {
-            let _old = horizon.buffer_end(mut u.k.client, u.slots[which].buffer)
-        }
-        let at = which * u.room
-        u.slots[which].buffer = horizon.pool_make_buffer(
-            mut u.k.client,
-            u.pool,
-            at,
-            wide,
-            high,
-            wide * 4,
-            horizon.FORMAT_BGRX,
-        )
-        u.slots[which].wide = wide
-        u.slots[which].high = high
-    }
-    let into = pigment.Layout { at: which * u.room, stride: wide * 4, w: wide, h: high }
-    for r in draw.settle(mut u.owed, which) {
-        // What was owed for a larger window may lie outside of this one.
-        let part = pigment.meet(r, whole(u))
-        pigment.store(mut u.memory[0], into, pigment.BGRX, u.canvas, part) else |_| {
-            fail(mut u, "a picture does not fit in the memory for it")
-            return
+    read_icons(mut u)
+    region drawing {
+        if !u.is_over {
+            let wrong = put(mut u.k, mut u.sheet, mut u.tools, mut u.face, mut u.icons)
+            if wrong != "" { fail(mut u, wrong) }
         }
     }
-    if u.is_owed_size {
-        let _accepted = horizon.surface_accept(mut u.k.client, u.surface, u.asked.serial)
-    }
-    let _next = horizon.surface_attach(mut u.k.client, u.surface, u.slots[which].buffer)
-    var told = true
-    var some = List[horizon.Rect]()
-    for r in parts {
-        (mut some).push(horizon.Rect { x: r.x, y: r.y, width: r.w, height: r.h })
-        if some.len == PIECES {
-            told = horizon.surface_damage(mut u.k.client, u.surface, some) && told
-            (mut some).reset()
-        }
-    }
-    if some.len > 0 { told = horizon.surface_damage(mut u.k.client, u.surface, some) && told }
-    let _wanted = horizon.surface_want_frame(mut u.k.client, u.surface)
-    if !horizon.surface_commit(mut u.k.client, u.surface) || !told {
-        fail(mut u, "a picture could not be sent")
-        return
-    }
-    u.is_owed_size = false
-    u.slots[which].held = true
-    u.waits_for_frame = true
-    u.sent += 1
+    u.sent = u.sheet.sent
     horizon.write_ready(mut u.k)
 }

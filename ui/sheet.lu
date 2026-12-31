@@ -1,0 +1,254 @@
+// What belongs to one surface: the memory that it shares with the display server, the picture that was drawn last, and what is
+// owed to each of its two buffers. A window is one.
+
+use pigment
+use timber.draw
+use timber.horizon
+use timber.icons
+use timber.letters
+use timber.marks
+
+// A picture in the pool. `wide` is 0 before it has a buffer.
+struct Slot {
+    buffer: horizon.BufferId,
+    wide: int,
+    high: int,
+    held: bool,
+}
+
+// A size the server asked for.
+struct Size {
+    wide: int,
+    high: int,
+    num: int,
+    den: int,
+    serial: u64,
+}
+
+struct Sheet {
+    // The size asked for last; whether there is one, and whether it still waits for an answer.
+    asked: Size,
+    is_sized: bool,
+    is_owed_size: bool,
+    surface: horizon.SurfaceId,
+    // The pool, and the two pictures in it.
+    pool: horizon.PoolId,
+    has_pool: bool,
+    waits_for_pool: bool,
+    bytes: int,
+    room: int,
+    slots: List[Slot],
+    memory: List[pigment.Shared],
+    owed: draw.Owed,
+    // What was drawn last, once there is something, and its marks: pictures[shown]. The other one is the next, if `is_new`.
+    canvas: List[pigment.Bitmap],
+    // The canvas is a new one with nothing on it.
+    is_blank: bool,
+    pictures: List[marks.Picture],
+    shown: int,
+    is_new: bool,
+    // The server was asked to say when to draw again, and has not said it.
+    waits_for_frame: bool,
+    // How many pictures were sent.
+    sent: int,
+}
+
+fn empty_slot() -> Slot {
+    Slot { buffer: horizon.BufferId { id: 0 }, wide: 0, high: 0, held: false }
+}
+
+fn sheet(surface: horizon.SurfaceId) -> Sheet {
+    Sheet {
+        surface: surface,
+        asked: Size { wide: 0, high: 0, num: 1, den: 1, serial: 0 },
+        is_sized: false,
+        is_owed_size: false,
+        pool: horizon.PoolId { id: 0 },
+        has_pool: false,
+        waits_for_pool: false,
+        bytes: 0,
+        room: 0,
+        slots: [empty_slot(), empty_slot()],
+        memory: List[pigment.Shared](),
+        owed: draw.owed(),
+        canvas: List[pigment.Bitmap](),
+        is_blank: true,
+        pictures: [marks.picture(), marks.picture()],
+        shown: 0,
+        is_new: false,
+        waits_for_frame: false,
+        sent: 0,
+    }
+}
+
+// Give the memory back. The surface has ended.
+fn end_sheet(take s: Sheet) {
+    var own = s
+    while own.memory.len > 0 {
+        let one = (mut own.memory).pop() else break
+        pigment.end_shared(take one)
+    }
+    while own.canvas.len > 0 {
+        let one = (mut own.canvas).pop() else break
+        pigment.end_bitmap(take one)
+    }
+}
+
+fn whole(s: Sheet) -> pigment.Rect {
+    pigment.rect(0, 0, pigment.width(s.canvas[0]), pigment.height(s.canvas[0]))
+}
+
+fn picture_bytes(s: Sheet) -> int {
+    (s.asked.wide * s.asked.high * 4 + 63) / 64 * 64
+}
+
+fn forget_pool(mut k: horizon.Connection, mut s: Sheet) {
+    for i in 0..2 {
+        if s.slots[i].wide != 0 {
+            let _gone = horizon.buffer_end(mut k.client, s.slots[i].buffer)
+        }
+        s.slots[i].wide = 0
+        s.slots[i].held = false
+    }
+    if s.memory.len > 0 {
+        let old = (mut s.memory).pop() else return
+        pigment.end_shared(take old)
+    }
+    let _ended = horizon.pool_end(mut k.client, s.pool)
+    s.has_pool = false
+    s.room = 0
+}
+
+// See that the pool holds two pictures of the size asked for, and a quarter more, so that a window that grows under the
+// pointer does not ask at every step.
+fn make_room(mut k: horizon.Connection, mut s: Sheet) {
+    let need = picture_bytes(s)
+    if s.waits_for_pool || need <= s.room then return
+    if s.has_pool { forget_pool(mut k, mut s) }
+    s.bytes = (need * 5 / 2 + PAGE - 1) / PAGE * PAGE
+    s.pool = horizon.desk_make_pool(mut k.client, horizon.root_desk(k.client), s.bytes)
+    s.waits_for_pool = true
+}
+
+// The pool is here. Answers what went wrong, or "", as all that follow do.
+fn pool_came(mut k: horizon.Connection, mut s: Sheet, path: str) -> str {
+    s.waits_for_pool = false
+    s.has_pool = true
+    let there = pigment.map_pool(path, s.bytes) else |_| {
+        return "cannot open the memory for pictures"
+    }
+    (mut s.memory).push(there)
+    let _opened = horizon.pool_opened(mut k.client, s.pool)
+    s.room = s.bytes / 2 / 64 * 64
+    ""
+}
+
+// Whether the canvas has the size that was asked for.
+fn fits(s: Sheet) -> bool {
+    s.canvas.len > 0 &&
+        pigment.width(s.canvas[0]) == s.asked.wide &&
+        pigment.height(s.canvas[0]) == s.asked.high
+}
+
+fn drop_canvas(mut s: Sheet) {
+    let old = (mut s.canvas).pop() else return
+    pigment.end_bitmap(take old)
+}
+
+// Make the canvas that a new size needs. Whether C's memory taken in a region ends with it is not settled, so this is only for
+// between the turns.
+fn make_canvas(mut s: Sheet) -> str {
+    if !s.is_sized || fits(s) then return ""
+    let b = pigment.bitmap(s.asked.wide, s.asked.high, pigment.BGRX) else |_| {
+        return "there is no memory for a picture of this size"
+    }
+    drop_canvas(mut s)
+    (mut s.canvas).push(b)
+    s.is_blank = true
+    ""
+}
+
+// Draw and send the newest description, if it is due. All of it goes in one commit.
+fn put(
+    mut k: horizon.Connection,
+    mut s: Sheet,
+    mut tools: draw.Tools,
+    mut face: letters.Face,
+    mut files: icons.Icons,
+) -> str {
+    if !s.is_new || s.waits_for_frame then return ""
+    make_room(mut k, mut s)
+    if !fits(s) then return ""
+    if !s.has_pool || s.room == 0 then return ""
+    var which = NOBODY
+    for i in 0..2 { if !s.slots[i].held { which = i } }
+    if which < 0 then return ""
+    let now = 1 - s.shown
+    let parts = if s.is_blank {
+        [whole(s)]
+    } else {
+        marks.changes(s.pictures[s.shown], s.pictures[now])
+    }
+    s.is_new = false
+    if parts.len == 0 && !s.is_owed_size then return ""
+    draw.paint_with(mut s.canvas[0], s.pictures[now], parts, mut tools, mut face, mut files)
+    draw.note(mut s.owed, parts)
+    s.shown = now
+    s.is_blank = false
+    send(mut k, mut s, which, parts)
+}
+
+fn send(mut k: horizon.Connection, mut s: Sheet, which: int, parts: List[pigment.Rect]) -> str {
+    let wide = pigment.width(s.canvas[0])
+    let high = pigment.height(s.canvas[0])
+    // A buffer is only ever new after a change of size, when all of the picture is owed to both.
+    if s.slots[which].wide != wide || s.slots[which].high != high {
+        if s.slots[which].wide != 0 {
+            let _old = horizon.buffer_end(mut k.client, s.slots[which].buffer)
+        }
+        let at = which * s.room
+        s.slots[which].buffer = horizon.pool_make_buffer(
+            mut k.client,
+            s.pool,
+            at,
+            wide,
+            high,
+            wide * 4,
+            horizon.FORMAT_BGRX,
+        )
+        s.slots[which].wide = wide
+        s.slots[which].high = high
+    }
+    let into = pigment.Layout { at: which * s.room, stride: wide * 4, w: wide, h: high }
+    for r in draw.settle(mut s.owed, which) {
+        // What was owed for a larger window may lie outside of this one.
+        let part = pigment.meet(r, whole(s))
+        pigment.store(mut s.memory[0], into, pigment.BGRX, s.canvas[0], part) else |_| {
+            return "a picture does not fit in the memory for it"
+        }
+    }
+    if s.is_owed_size {
+        let _accepted = horizon.surface_accept(mut k.client, s.surface, s.asked.serial)
+    }
+    let _next = horizon.surface_attach(mut k.client, s.surface, s.slots[which].buffer)
+    var told = true
+    var some = List[horizon.Rect]()
+    for r in parts {
+        (mut some).push(horizon.Rect { x: r.x, y: r.y, width: r.w, height: r.h })
+        if some.len == PIECES {
+            told = horizon.surface_damage(mut k.client, s.surface, some) && told
+            (mut some).reset()
+        }
+    }
+    if some.len > 0 { told = horizon.surface_damage(mut k.client, s.surface, some) && told }
+    let _wanted = horizon.surface_want_frame(mut k.client, s.surface)
+    if !horizon.surface_commit(mut k.client, s.surface) || !told {
+        return "a picture could not be sent"
+    }
+    s.is_owed_size = false
+    s.slots[which].held = true
+    s.waits_for_frame = true
+    s.sent += 1
+    horizon.write_ready(mut k)
+    ""
+}
