@@ -61,6 +61,30 @@ fn check_ours() {
     let tick = icons.find(mut k, "check", "", 16, 16)
     let more = icons.find(mut k, "chevron.right", "", 16, 16)
     check("icons.set.signs", tick >= 0 && more >= 0, "{tick} {more}")
+
+    // Every program of the desktop has both pictures, and one that brings none gets the plain one.
+    var lack = ""
+    for name in [
+        "terminal",
+        "files",
+        "trailhead",
+        "grove",
+        "settings",
+        "editor",
+        "viewer",
+        "calculator",
+        "monitor",
+        "downloads",
+        "trash.app",
+        "unknown",
+    ] {
+        let small_one = icons.find(mut k, name, "", 16, 16)
+        let large_one = icons.find(mut k, name, "", 64, 16)
+        if small_one < 0 || large_one < 0 || small_one == large_one { lack = lack + "{name} " }
+    }
+    let none = icons.find(mut k, "nobody.s.own", "unknown", 48, 16)
+    let plain = icons.find(mut k, "unknown", "", 48, 16)
+    check("icons.set.programs", lack == "" && none == plain && none >= 0, "{lack}{none} {plain}")
 }
 
 const FINE: str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><path fill=\"var(--tone-1, #000000)\" d=\"M8 8H56V56H8Z\"/></svg>\n"

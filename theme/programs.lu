@@ -1,0 +1,12 @@
+//! The colours of the desktop's own programs, for their icons. A program that brings pictures of its own writes plain
+//! colours in them.
+
+/// The number of a program's colours, or -1 for a name that is none of them.
+pub fn program(name: str) -> int {
+    -1
+}
+
+/// The colour of a program's sign, or with `body` of the plate it stands on, as 0xAARRGGBB.
+pub fn program_colour(program: int, dark: bool, body: bool) -> int {
+    0
+}
