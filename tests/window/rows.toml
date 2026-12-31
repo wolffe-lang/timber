@@ -820,6 +820,26 @@ wait title named namez at /all/name
 wait clipboard before
 '''
 
+# A program copies and pastes by itself: the name of the current row, and then twice what it got.
+[[row]]
+name = "window.copy"
+run = ["list"]
+steps = '''
+wait windows 1
+copy
+key tab
+key down
+key ctrl+v
+wait title pasted 0
+key ctrl+c
+wait title copied true
+wait clipboard row 0
+key ctrl+v
+wait title pasted 5
+key ctrl+c
+wait clipboard row 0row 0
+'''
+
 # Several letters and Enter in one turn, while the program sleeps: none is lost, and Enter comes after all of them.
 [[row]]
 name = "window.field.turn"
