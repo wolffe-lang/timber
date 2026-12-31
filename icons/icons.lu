@@ -23,7 +23,8 @@ const UNREAD: int = -2
 /// Where an installed system has the toolkit's pictures.
 pub const INSTALLED: str = "/usr/share/timber/icons"
 
-/// The largest file that is read for an icon: that of a theme file. The largest of ours has under 1 KiB.
+/// The largest file that is read for an icon: that of a theme file. The largest of ours has under 1 KiB. A file is read whole
+/// and taken apart before any of the work of drawing it is counted, so only its size bounds that.
 pub const LARGEST_FILE: int = 1048576
 
 /// The files there are, and what is wrong with them.
