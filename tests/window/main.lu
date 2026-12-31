@@ -122,6 +122,16 @@ fn describe_table(size: int) -> page.Page {
     v
 }
 
+fn describe_secret(s: edit.Secret) -> page.Page {
+    var v = page.page(theme.SHEET)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 8
+    page.column(mut v, "all", b)
+    page.secret(mut v, "word", "Password", s.count, s.caret, s.anchor, "Password", 96)
+    page.end(mut v)
+    v
+}
+
 fn describe_field(e: edit.Edit) -> page.Page {
     var v = page.page(theme.SHEET)
     var b = page.box(page.FILL, page.FILL)
@@ -216,6 +226,8 @@ fn main() -> int {
     var described: int = 0
     var at_sleep: int = 0
     let fielded = words.len > 0 && words[0] == "field"
+    let secretive = words.len > 0 && words[0] == "secret"
+    var word = edit.secret(11)
     var name = edit.edit("name")
     let tabled = words.len > 0 && words[0] == "table"
     var size: int = 64
@@ -368,6 +380,14 @@ fn main() -> int {
                 } else if e.kind == ui.FRAMED {
                     pick.frame(mut chosen, e.frame, 1000)
                     ui.title(mut u, "framed {pick.count(chosen)} at {chosen.lead}")
+                } else if secretive && e.kind == ui.EDITED {
+                    let _changed = edit.apply_secret(mut word, e.how, e.extends, e.text, e.at)
+                    if word.is_full { ui.title(mut u, "full at {word.count}") }
+                } else if secretive && e.kind == ui.SUBMITTED {
+                    ui.title(
+                        mut u,
+                        "it was {str_from_utf8(edit.take_secret(mut word)) else "no text"}",
+                    )
                 } else if e.kind == ui.EDITED {
                     let _changed = edit.apply(mut name, e.how, e.extends, e.text, e.at)
                     if dozes {
@@ -463,6 +483,8 @@ fn main() -> int {
                     describe_panes()
                 } else if fielded {
                     describe_field(name)
+                } else if secretive {
+                    describe_secret(word)
                 } else if tabled {
                     describe_table(size)
                 } else if listed {

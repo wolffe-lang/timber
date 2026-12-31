@@ -378,6 +378,16 @@ fn outlines() -> Scene {
     Scene { v: v, wide: 200, high: 200, touch: t }
 }
 
+fn secret() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 0))
+    page.secret(mut v, "word", "Password", 7, 3, 1, "", page.FILL)
+    page.end(mut v)
+    var t = marks.untouched()
+    t.focused = "/in/word"
+    Scene { v: v, wide: 140, high: 44, touch: t }
+}
+
 fn main() -> !int {
     let words = env_args()
     if words.len > 0 {
@@ -406,6 +416,16 @@ fn main() -> !int {
                 "2",
                 words[0],
             )?
+            let _4 = show_at("secret", secret(), dark, lay.Scale { num: 1, den: 1 }, "1", words[0])?
+            let _5 = show_at(
+                "secret",
+                secret(),
+                dark,
+                lay.Scale { num: 3, den: 2 },
+                "1.5",
+                words[0],
+            )?
+            let _6 = show_at("secret", secret(), dark, lay.Scale { num: 2, den: 1 }, "2", words[0])?
         }
         print("DONE scenes")
         return 0

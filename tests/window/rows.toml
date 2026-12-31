@@ -891,6 +891,89 @@ up ctrl
 wait clipboard row 0row 0
 '''
 
+# A text that is not shown: typed, changed by keys and the pointer, and handed over. A mark is 8 wide, and the text begins at 16.
+[[row]]
+name = "window.secret"
+run = ["secret"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+key tab
+type h
+wait answered
+type u
+wait answered
+type n
+wait answered
+type t
+wait answered
+key left
+wait answered
+key backspace
+wait answered
+key enter
+wait title it was hut
+wait answered
+type a
+wait answered
+type b
+wait answered
+type c
+wait answered
+type d
+wait answered
+point 33 20
+click
+wait answered
+type x
+wait answered
+key enter
+wait title it was abxcd
+'''
+
+# It can be pasted, as much as there is room for, and nothing of it is ever copied.
+[[row]]
+name = "window.secret.copy"
+run = ["secret"]
+steps = '''
+wait windows 1
+copy open sesame
+key tab
+down ctrl
+wait answered
+key v
+wait answered
+up ctrl
+wait answered
+down ctrl
+wait answered
+key a
+wait answered
+up ctrl
+wait answered
+down ctrl
+wait answered
+key c
+wait answered
+up ctrl
+wait answered
+down ctrl
+wait answered
+key x
+wait answered
+up ctrl
+wait answered
+key end
+wait answered
+type s
+wait title full at 11
+wait clipboard open sesame
+wait answered
+key enter
+wait title it was open sesame
+'''
+
 # Several letters and Enter in one turn, while the program sleeps: none is lost, and Enter comes after all of them.
 [[row]]
 name = "window.field.turn"

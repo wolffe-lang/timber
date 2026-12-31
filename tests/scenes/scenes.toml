@@ -411,6 +411,16 @@ draw = [
     "lines 8 152 184 text Nothing was deleted: the disk is full, and a well-known folder stays where it is.",
 ]
 
+# A text that is not shown: seven marks, two of them selected.
+[[scene]]
+name = "secret"
+font = "Inter"
+size = [140, 44]
+draw = [
+    "flat 0 0 140 44 sheet",
+    "field 8 8 124 28 3 9 \u2022\u2022\u2022\u2022\u2022\u2022\u2022",
+]
+
 # The window of tests/window/main.lu.
 [[scene]]
 name = "window-font"

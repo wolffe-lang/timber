@@ -363,6 +363,12 @@ scenes.letters-dark-2
 scenes.letters-light-1
 scenes.letters-light-1.5
 scenes.letters-light-2
+scenes.secret-dark-1
+scenes.secret-dark-1.5
+scenes.secret-dark-2
+scenes.secret-light-1
+scenes.secret-light-1.5
+scenes.secret-light-2
 window.first
 window.picture
 window.hover
@@ -402,6 +408,8 @@ window.field.cut
 window.field.paste
 window.field.paste.none
 window.field.copy.none
+window.secret
+window.secret.copy
 window.field.turn
 window.frame
 window.idle
