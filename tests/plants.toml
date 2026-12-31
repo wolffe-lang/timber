@@ -1755,3 +1755,19 @@ within = "fn picture("
 edits = [["let alpha = faded(m.ink, m.thick) >> 24", "let alpha = m.ink >> 24 & 255"]]
 families = ["scenes"]
 red = ["scenes.files-dark-1", "scenes.files-dark-2", "scenes.files-light-1", "scenes.files-light-2"]
+
+[[plant]]
+name = "draw the icon of a program in the tones of a file"
+file = "marks/marks.lu"
+within = "fn of_icon("
+edits = [["if program >= 0 {", "if program >= 1000 {"]]
+families = ["scenes"]
+red = ["scenes.programs-dark-1", "scenes.programs-dark-2", "scenes.programs-light-1", "scenes.programs-light-2"]
+
+[[plant]]
+name = "leave the plain icon of an unknown program without its colours"
+file = "marks/marks.lu"
+within = "fn of_icon("
+edits = [["else theme.program(n.other)", "else named"]]
+families = ["scenes"]
+red = ["scenes.programs-dark-1", "scenes.programs-dark-2", "scenes.programs-light-1", "scenes.programs-light-2"]
