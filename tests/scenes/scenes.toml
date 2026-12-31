@@ -629,3 +629,29 @@ draw = [
     "text 145 132 off 255 Ctrl+V",
     "text 33 160 danger 255 Erase",
 ]
+
+# An area that the program draws in: what lies under the first half of a curve, the axes, the curve, and a dot.
+[[scene]]
+name = "drawing"
+size = [148, 80]
+draw = [
+    "flat 0 0 148 80 sheet",
+    "clip 10 8 128 64",
+    "filled 10 8 0 0 2048 0 2048 256 1748 512 1460 768 1195 1024 962 1280 771 1536 629 1792 542 2048 512 2304 542 2560 629 2816 771 3072 962 3328 1195 3584 1460 3840 1748 4096 2048 4096 2048 tile",
+    "flat 10 40 128 1 quiet",
+    "flat 10 8 1 64 quiet",
+    "stroke 10 8 96 0 2048 256 1748 512 1460 768 1195 1024 962 1280 771 1536 629 1792 542 2048 512 2304 542 2560 629 2816 771 3072 962 3328 1195 3584 1460 3840 1748 4096 2048 4352 2348 4608 2636 4864 2901 5120 3134 5376 3325 5632 3467 5888 3554 6144 3584 6400 3554 6656 3467 6912 3325 7168 3134 7424 2901 7680 2636 7936 2348 8192 2048 accent",
+    "stroke 10 8 384 1024 512 text",
+]
+
+# What a program draws beyond its area is cut at the edge of the area, though the window goes on: a dot, a line and a filled corner.
+[[scene]]
+name = "drawing-cut"
+size = [60, 44]
+draw = [
+    "flat 0 0 60 44 sheet",
+    "clip 10 8 40 28",
+    "filled 10 8 0 -640 -640 1600 -640 -640 1600 tile",
+    "stroke 10 8 128 640 896 3840 896 accent",
+    "stroke 10 8 512 2560 448 danger",
+]
