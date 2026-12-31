@@ -36,6 +36,7 @@ fn one(
     i: int,
     mut k: Tools,
     mut f: letters.Face,
+    mut files: icons.Icons,
 ) {
     let m = copy p.marks[i]
     let ink = ink_of(m.ink)
@@ -59,14 +60,47 @@ fn one(
             mut f,
             ink,
         )
-    } else {
-        // Until icons can be drawn, every one of them is the plain shape for one that is missing.
+    } else if !picture(mut b, a, m, mut files) {
+        // The plain shape for a picture that is not there.
         let side = m.at.w
         let thick = if side < 16 then 1 else side / 16
         let shape = pigment.rect(m.at.x + thick, m.at.y + thick, side - 2 * thick, side - 2 * thick)
         let round = pigment.round(shape, side / 8)
-        pigment.outline_round(mut b, a, mut k.shapes, round, thick, ink_of(faded(m.ink, m.thick)))
+        pigment.outline_round(mut b, a, mut k.shapes, round, thick, ink_of(faded(m.plain, m.thick)))
     }
+}
+
+// Draw an icon's picture in the tones of its mark. Answers whether there was one to draw.
+fn picture(mut b: pigment.Bitmap, a: pigment.Area, m: marks.Mark, mut files: icons.Icons) -> bool {
+    let file = icons.chosen(files, m.size)
+    if file < 0 then return false
+    let id = icons.id_of(files, file)
+    if id < 0 then return false
+    // pigment's tones are opaque; how much of the picture shows is the tone's alpha with the mark's strength.
+    let tones = pigment.Tones {
+        one: ink_of(m.ink | 0xff000000),
+        two: ink_of(m.second | 0xff000000),
+    }
+    let alpha = faded(m.ink, m.thick) >> 24
+    pigment.draw_icon(
+        mut b,
+        a,
+        m.at.x,
+        m.at.y,
+        m.at.w,
+        mut files.drawn,
+        id,
+        tones,
+        alpha,
+    ) else |_| {
+        icons.refuse(
+            mut files,
+            file,
+            "an icon asks for too much work, or there is no memory for it",
+        )
+        return false
+    }
+    true
 }
 
 /// Draw everything of `p` that is to be seen in `parts` of the bitmap. The marks must cover those parts, as a window's
@@ -78,6 +112,21 @@ pub fn paint(
     mut k: Tools,
     mut f: letters.Face,
 ) {
+    // Without pictures every icon is the plain shape.
+    var none = icons.none()
+    paint_with(mut b, p, parts, mut k, mut f, mut none)
+    icons.end(take none)
+}
+
+/// The same with pictures for the icons. `icons.load` has to be called for the marks before.
+pub fn paint_with(
+    mut b: pigment.Bitmap,
+    p: marks.Picture,
+    parts: List[pigment.Rect],
+    mut k: Tools,
+    mut f: letters.Face,
+    mut files: icons.Icons,
+) {
     let all = pigment.area(b)
     for part in parts {
         for i in 0..p.marks.len {
@@ -88,21 +137,9 @@ pub fn paint(
                 if is_text then pigment.meet(part, p.marks[i].at) else copy part,
             )
             if pigment.is_empty(pigment.meet(clip, p.marks[i].at)) { continue }
-            one(mut b, pigment.clipped(all, clip), p, i, mut k, mut f)
+            one(mut b, pigment.clipped(all, clip), p, i, mut k, mut f, mut files)
         }
     }
-}
-
-/// The same with pictures for the icons.
-pub fn paint_with(
-    mut b: pigment.Bitmap,
-    p: marks.Picture,
-    parts: List[pigment.Rect],
-    mut k: Tools,
-    mut f: letters.Face,
-    mut files: icons.Icons,
-) {
-    paint(mut b, p, parts, mut k, mut f)
 }
 
 /// What each of two buffers has missed since it was last brought up to date.
