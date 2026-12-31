@@ -1,0 +1,73 @@
+// What a menu is asked for, and where that is on the window.
+
+use pigment
+use timber.page
+use timber.pick
+
+/// The key that asks for a menu on some keyboards. Shift with F10 does the same.
+pub const MENU_KEY: int = 1114213
+
+/// The tenth function key.
+pub const F10: int = 1114179
+
+// What stands in one place of a list, or an empty rectangle.
+fn row_place(h: Hands, i: int, index: int) -> pigment.Rect {
+    if index < 0 then return pigment.rect(0, 0, 0, 0)
+    if h.spots[i].cell > 0 {
+        for one in h.targets {
+            if one.list == i && one.index == index then return pigment.meet(one.at, h.spots[i].at)
+        }
+        return pigment.rect(0, 0, 0, 0)
+    }
+    let y = h.spots[i].top - shift_of(h, i) + index * h.spots[i].row
+    pigment.meet(pigment.rect(h.spots[i].at.x, y, h.spots[i].at.w, h.spots[i].row), h.spots[i].at)
+}
+
+/// Where the control of this path is, or a row of it: what a menu opens beside. If the row is not in sight it is the control, and
+/// if that is not there an empty rectangle.
+pub fn place_of(h: Hands, path: str, index: int) -> pigment.Rect {
+    for i in 0..h.spots.len {
+        if path_at(h, i) != path { continue }
+        let row = if h.spots[i].kind == page.LIST {
+            row_place(h, i, index)
+        } else {
+            pigment.rect(0, 0, 0, 0)
+        }
+        return if pigment.is_empty(row) then copy h.spots[i].at else row
+    }
+    pigment.rect(0, 0, 0, 0)
+}
+
+/// The other button was pressed. ASKED tells of what a menu is wanted: a control and a row, a control, or the window. A row that was
+/// not selected is selected first: then the answer is PICKED with that row, and it is for the caller to say ASKED with the same after
+/// it. NOTHING where no menu can be: behind a dialog.
+pub fn press_other(mut h: Hands) -> Act {
+    h.by_key = false
+    h.waits = false
+    let over = hit(h)
+    if over < 0 then return if h.modal.len > 0 then act(NOTHING) else on(ASKED, "", -1, -1)
+    let kind = h.spots[over].kind
+    let holds = kind == page.BAR || kind == page.HEAD || kind == page.OPTION
+    let at = if holds then h.spots[over].list else over
+    let path = path_at(h, at)
+    if kind != page.LIST then return on(ASKED, path, -1, -1)
+    keep(mut h.focused, path)
+    h.ringed = false
+    // Two presses of this button are no double click.
+    h.row = -1
+    let row = row_under(h, at)
+    if row >= 0 && is_chosen(h, at, row) {
+        h.spots[at].lead = row
+        return on(ASKED, path, -1, row)
+    }
+    picked(mut h, at, path, if row < 0 then pick.NONE else pick.ONLY, row)
+}
+
+/// The key for a menu was pressed: it is about the control that has the keyboard, and the row that it is at.
+pub fn ask_by_key(mut h: Hands) -> Act {
+    h.by_key = true
+    let i = find(h, h.focused)
+    if i < 0 then return if h.modal.len > 0 then act(NOTHING) else on(ASKED, "", -1, -1)
+    let row = if h.spots[i].kind == page.LIST then h.spots[i].lead else -1
+    on(ASKED, path_at(h, i), -1, row)
+}
