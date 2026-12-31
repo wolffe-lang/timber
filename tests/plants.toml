@@ -242,17 +242,17 @@ red = ["hands.gone", "hands.gone.all", "field.gone"]
 
 [[plant]]
 name = "send a picture without waiting for the server's word"
-file = "ui/ui.lu"
+file = "ui/sheet.lu"
 within = "fn put("
-edits = [["!u.is_new || u.waits_for_frame then", "!u.is_new then"]]
+edits = [["!s.is_new || s.waits_for_frame then", "!s.is_new then"]]
 families = ["window"]
 red = ["window.burst"]
 
 [[plant]]
 name = "send a picture in which nothing changed"
-file = "ui/ui.lu"
+file = "ui/sheet.lu"
 within = "fn put("
-edits = [["if parts.len == 0 && !u.is_owed_size then return", "if false then return"]]
+edits = [["if parts.len == 0 && !s.is_owed_size then return", "if false then return"]]
 families = ["window"]
 red = ["window.alike", "window.different", "window.idle", "window.newest", "window.list.idle", "window.keys.nothing", "window.turn"]
 
@@ -1173,7 +1173,7 @@ red = ["window.first.order"]
 name = "make a new picture for every word of the server about a window"
 file = "ui/ui.lu"
 within = "fn size("
-edits = [["if same && u.sent > 0 && !u.is_owed_size {", "if false {"]]
+edits = [["if same && u.sheet.sent > 0 && !u.sheet.is_owed_size {", "if false {"]]
 families = ["window"]
 red = ["window.keys.nothing"]
 
@@ -1181,7 +1181,7 @@ red = ["window.keys.nothing"]
 name = "answer the first word of the server about a window without a picture"
 file = "ui/ui.lu"
 within = "fn size("
-edits = [["if same && u.sent > 0 && !u.is_owed_size {", "if u.sent == 0 || same && !u.is_owed_size {"]]
+edits = [["if same && u.sheet.sent > 0 && !u.sheet.is_owed_size {", "if u.sheet.sent == 0 || same && !u.sheet.is_owed_size {"]]
 families = ["window"]
 red = [
     "window.first",
@@ -1318,7 +1318,7 @@ red = [
 name = "draw during a program's turn"
 file = "ui/ui.lu"
 within = "fn put_up("
-edits = [["    u.wants = false\n    \"\"", "    u.wants = false\n    make_canvas(mut u)\n    region drawing { put(mut u) }\n    horizon.write_ready(mut u.k)\n    \"\""]]
+edits = [["    u.wants = false\n    \"\"", "    u.wants = false\n    let _made = make_canvas(mut u.sheet)\n    region drawing { let _drawn = put(mut u.k, mut u.sheet, mut u.tools, mut u.face, mut u.icons) }\n    u.sent = u.sheet.sent\n    horizon.write_ready(mut u.k)\n    \"\""]]
 families = ["window"]
 red = ["window.turn", "window.own.forgets"]
 
