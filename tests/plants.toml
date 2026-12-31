@@ -184,8 +184,18 @@ file = "marks/marks.lu"
 within = "pub fn build("
 edits = [["} else if kind == page.BUTTON {\n            let sheet = ground_of(v, i)", "} else if kind == page.BUTTON {\n            let sheet = i"]]
 families = ["marks", "scenes"]
-red = ["marks.small.ring", "marks.small.ring.gone", "scenes.buttons-dark-1", "scenes.buttons-dark-2",
-       "scenes.buttons-light-1", "scenes.buttons-light-2"]
+red = [
+    "marks.small.ring",
+    "marks.small.ring.gone",
+    "scenes.buttons-dark-1",
+    "scenes.buttons-dark-2",
+    "scenes.buttons-light-1",
+    "scenes.buttons-light-2",
+    "scenes.installer-dark-1",
+    "scenes.installer-dark-2",
+    "scenes.installer-light-1",
+    "scenes.installer-light-2",
+]
 
 [[plant]]
 name = "quieter text than can be read"
@@ -448,12 +458,37 @@ file = "lay/lay.lu"
 within = "pub fn arrange("
 edits = [["h.out[i]) == 0 { continue }", "h.out[i]) < 0 { continue }"]]
 families = ["list", "scenes"]
-red = ["list.edge.short", "scenes.list-fits-dark-1", "scenes.list-fits-dark-2", "scenes.list-fits-light-1",
-       "scenes.list-fits-light-2", "scenes.heads-dark-1", "scenes.heads-dark-2", "scenes.heads-light-1",
-       "scenes.heads-light-2", "scenes.heads-end-dark-1", "scenes.heads-end-dark-2", "scenes.heads-end-light-1",
-       "scenes.heads-end-light-2", "scenes.field-row-dark-1", "scenes.field-row-dark-2", "scenes.field-row-light-1",
-       "scenes.field-row-light-2", "scenes.dots-dark-1", "scenes.dots-dark-2", "scenes.dots-light-1", "scenes.dots-light-2",
-       "scenes.frame-dark-1", "scenes.frame-dark-2", "scenes.frame-light-1", "scenes.frame-light-2"]
+red = [
+    "list.edge.short",
+    "scenes.list-fits-dark-1",
+    "scenes.list-fits-dark-2",
+    "scenes.list-fits-light-1",
+    "scenes.list-fits-light-2",
+    "scenes.heads-dark-1",
+    "scenes.heads-dark-2",
+    "scenes.heads-light-1",
+    "scenes.heads-light-2",
+    "scenes.heads-end-dark-1",
+    "scenes.heads-end-dark-2",
+    "scenes.heads-end-light-1",
+    "scenes.heads-end-light-2",
+    "scenes.field-row-dark-1",
+    "scenes.field-row-dark-2",
+    "scenes.field-row-light-1",
+    "scenes.field-row-light-2",
+    "scenes.dots-dark-1",
+    "scenes.dots-dark-2",
+    "scenes.dots-light-1",
+    "scenes.dots-light-2",
+    "scenes.frame-dark-1",
+    "scenes.frame-dark-2",
+    "scenes.frame-light-1",
+    "scenes.frame-light-2",
+    "scenes.installer-dark-1",
+    "scenes.installer-dark-2",
+    "scenes.installer-light-1",
+    "scenes.installer-light-2",
+]
 
 [[plant]]
 name = "draw the ring of a list around its scroll bar"
@@ -957,7 +992,16 @@ file = "marks/marks.lu"
 within = "fn of_field("
 edits = [["let live = has_keys(mut p, touch, path)", "let live = true"]]
 families = ["scenes"]
-red = ["scenes.field-dark-1", "scenes.field-dark-2", "scenes.field-light-1", "scenes.field-light-2"]
+red = [
+    "scenes.field-dark-1",
+    "scenes.field-dark-2",
+    "scenes.field-light-1",
+    "scenes.field-light-2",
+    "scenes.installer-dark-1",
+    "scenes.installer-dark-2",
+    "scenes.installer-light-1",
+    "scenes.installer-light-2",
+]
 
 [[plant]]
 name = "forget where a drag in a field began"
