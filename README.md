@@ -44,6 +44,11 @@ A program that has the same thing in a menu, on a button and as a shortcut says 
 event which command it is. A control that uses a key comes first: Ctrl+C in a field copies its text. `command.fault` refuses
 shortcuts that belong to the desktop and those that would be typing.
 
+A program draws by saying what is there, not by drawing: `page.drawing` begins an area, `page.stroke` is a line through points,
+`page.filled` what lies within such a line, and `page.shape` a rectangle with or without round corners. Places are in 64ths of a
+point from the corner of the area, so a graph looks the same at every scale. When one point of a long curve moves, only that
+part of it is drawn again.
+
 `page.danger` is a button for what cannot be undone. Enter presses it only while it has the keyboard.
 
 ## How it works
