@@ -81,6 +81,31 @@ fn sheet(surface: horizon.SurfaceId) -> Sheet {
     }
 }
 
+// Give back what costs memory, before its surface ends, and begin again. The lists keep their room: a new one for each
+// menu would stay until the program ends.
+fn renew(mut k: horizon.Connection, mut s: Sheet) {
+    if s.has_pool {
+        forget_pool(mut k, mut s)
+    } else if s.waits_for_pool {
+        let _ended = horizon.pool_end(mut k.client, s.pool)
+    }
+    drop_canvas(mut s)
+    s.surface.id = 0
+    s.asked.wide = 0
+    s.asked.high = 0
+    s.is_sized = false
+    s.is_owed_size = false
+    s.pool.id = 0
+    s.has_pool = false
+    s.waits_for_pool = false
+    s.bytes = 0
+    s.room = 0
+    s.is_blank = true
+    s.is_new = false
+    s.waits_for_frame = false
+    s.sent = 0
+}
+
 // Give the memory back. The surface has ended.
 fn end_sheet(take s: Sheet) {
     var own = s
