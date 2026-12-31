@@ -259,7 +259,15 @@ fn files() -> Scene {
     var row = page.box(page.FILL, page.NATURAL)
     row.gap = 8
     page.row(mut v, "small", row)
-    let small = ["folder", "file.text", "file.image", "file.archive", "file.program", "badge.link", "file"]
+    let small = [
+        "folder",
+        "file.text",
+        "file.image",
+        "file.archive",
+        "file.program",
+        "badge.link",
+        "file",
+    ]
     for i in 0..small.len { page.icon(mut v, "{i}", small[i], "file", 16, page.look(theme.TEXT)) }
     page.end(mut v)
     page.row(mut v, "middle", row)
@@ -277,6 +285,19 @@ fn files() -> Scene {
     page.end(mut v)
     page.end(mut v)
     Scene { v: v, wide: 184, high: 184, touch: marks.untouched() }
+}
+
+// The signs of a menu and a box, on a sheet and as a selected line would have them.
+fn signs() -> Scene {
+    var v = page.page(theme.SHEET)
+    var row = page.box(page.FILL, page.NATURAL)
+    row.pad = 8
+    row.gap = 8
+    page.row(mut v, "in", row)
+    page.icon(mut v, "tick", "check", "", 16, page.look(theme.TEXT))
+    page.icon(mut v, "more", "chevron.right", "", 16, page.look(theme.QUIET))
+    page.end(mut v)
+    Scene { v: v, wide: 56, high: 32, touch: marks.untouched() }
 }
 
 fn dots() -> Scene {
@@ -328,7 +349,7 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     var k = draw.tools(16)?
     var files = icons.none()
     // Only this window has the pictures there are; the others show what is drawn for one that is missing.
-    if name == "files" { icons.look_in(mut files, icons.OURS, "ours") }
+    if name == "files" || name == "signs" { icons.look_in(mut files, icons.OURS, "ours") }
     let style = marks.Style { theme: theme.usual(), dark: dark, scale: copy s }
     let wide = lay.px(s, c.wide)
     let high = lay.px(s, c.high)
@@ -461,6 +482,7 @@ fn main() -> !int {
             let _p = show("dots", dots(), dark, scale)?
             let _q = show("frame", frame(scale), dark, scale)?
             let _r = show("files", files(), dark, scale)?
+            let _s = show("signs", signs(), dark, scale)?
         }
     }
     print("DONE scenes")

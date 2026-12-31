@@ -38,6 +38,7 @@ theme.fonts.unknown
 theme.letter.size
 icons.set.files
 icons.set.find
+icons.set.signs
 icons.numbers
 icons.find.style
 icons.find.other.style
@@ -366,6 +367,10 @@ scenes.files-dark-1
 scenes.files-light-1
 scenes.files-dark-2
 scenes.files-light-2
+scenes.signs-dark-1
+scenes.signs-light-1
+scenes.signs-dark-2
+scenes.signs-light-2
 scenes.letters-dark-1
 scenes.letters-dark-1.5
 scenes.letters-dark-2

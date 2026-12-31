@@ -56,6 +56,11 @@ fn check_ours() {
         "{names} names, {files} files listed, {there} there; {wrong}",
     )
     check("icons.set.find", names > 0 && lost == "", "{names} names; {lost}")
+
+    // The signs of a menu and a box: a tick, and the arrow of a line that opens another menu.
+    let tick = icons.find(mut k, "check", "", 16, 16)
+    let more = icons.find(mut k, "chevron.right", "", 16, 16)
+    check("icons.set.signs", tick >= 0 && more >= 0, "{tick} {more}")
 }
 
 const FINE: str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><path fill=\"var(--tone-1, #000000)\" d=\"M8 8H56V56H8Z\"/></svg>\n"
