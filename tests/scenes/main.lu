@@ -298,7 +298,8 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
         let why = letters.take_font(mut f, font, sizes)
         if why != "" { print("no font: {why}") }
     }
-    var k = draw.tools(16)?
+    // The live window holds corners up to 48 pixels; the choice ring already needs 18 at scale 2.
+    var k = draw.tools(48)?
     var files = icons.none()
     let style = marks.Style { theme: theme.usual(), dark: dark, scale: copy s }
     let wide = lay.px(s, c.wide)
