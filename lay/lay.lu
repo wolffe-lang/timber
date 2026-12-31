@@ -689,13 +689,8 @@ fn places(
             if full then 0 else w.out[i],
             if full then 0 else h.out[i],
         )
-        let clip = if up < 0 {
-            copy at
-        } else if up == v.modal && over > 0 && i != foot {
-            pigment.meet(at, pigment.meet(out[up].clip, body))
-        } else {
-            pigment.meet(at, out[up].clip)
-        }
+        var clip = if up < 0 then copy at else pigment.meet(at, out[up].clip)
+        if up == v.modal && over > 0 && i != foot { clip = pigment.meet(clip, body) }
         let is_text = v.nodes[i].kind == page.TEXT
         let letters_wide = if is_text then smaller(w.natural[i], w.out[i]) else w.out[i]
         let inked = pigment.rect(

@@ -965,7 +965,16 @@ pub fn build(
             of_text(mut p, n, places[i], lay.within(v, places, room_of(v, i), i), s, f)
         } else if kind == page.CHECK {
             let sheet = ground_of(v, i)
-            of_check(mut p, v.nodes[i], v.paths[i], places[i], lay.within(v, places, sheet, i), s, touch, f)
+            of_check(
+                mut p,
+                v.nodes[i],
+                v.paths[i],
+                places[i],
+                lay.within(v, places, sheet, i),
+                s,
+                touch,
+                f,
+            )
         } else if kind == page.CHOICE {
             let radius = lay.px(s.scale, theme.measure(s.theme, theme.FIELD_ROUND))
             shape(mut p, places[i].at, places[i].clip, radius, colour(s, theme.CONTROL))
@@ -973,7 +982,13 @@ pub fn build(
                 v.nodes[i].index > 0 &&
                 touch.ringed &&
                 has_keys(mut p, touch, v.paths[i]) {
-                ring_around(mut p, places[i].at, lay.within(v, places, ground_of(v, i), i), radius, s)
+                ring_around(
+                    mut p,
+                    places[i].at,
+                    lay.within(v, places, ground_of(v, i), i),
+                    radius,
+                    s,
+                )
             }
         } else if kind == page.OPTION {
             of_option(mut p, v.nodes[i], v.paths[i], places[i], s, touch, f)
@@ -1032,7 +1047,16 @@ pub fn build(
             )
         } else if kind == page.FIELD {
             let sheet = ground_of(v, i)
-            of_field(mut p, v.nodes[i], v.paths[i], places[i], lay.within(v, places, sheet, i), s, touch, f)
+            of_field(
+                mut p,
+                v.nodes[i],
+                v.paths[i],
+                places[i],
+                lay.within(v, places, sheet, i),
+                s,
+                touch,
+                f,
+            )
         }
         (mut p.owners).push(Owner {
             from: from,
