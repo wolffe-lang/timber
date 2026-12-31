@@ -558,8 +558,8 @@ draw = [
     "picture 144 100 64 unknown #ffefe8/fff5ee #59473f/6c574c 255",
 ]
 
-# An icon with a badge: 9 points over the lower right corner of one of 16 and half as large as a larger one, a point
-# beyond it each way. A link is blue and a broken one red.
+# An icon with a badge: 9 points over the lower right corner of one of 16 and half as large as a larger one, inside
+# its square. A link is blue and a broken one red.
 
 [[scene]]
 name = "badges"
@@ -567,15 +567,15 @@ size = [224, 104]
 draw = [
     "flat 0 0 224 104 sheet",
     "picture 8 8 16 folder-16 text text 255",
-    "picture 16 16 9 badge.link fill on_fill 255",
+    "picture 15 15 9 badge.link fill on_fill 255",
     "picture 32 8 16 file.text-16 text text 255",
-    "picture 40 16 9 badge.link fill on_fill 255",
+    "picture 39 15 9 badge.link fill on_fill 255",
     "picture 56 8 16 file-16 text text 255",
-    "picture 64 16 9 badge.broken danger sheet 255",
+    "picture 63 15 9 badge.broken danger sheet 255",
     "picture 8 32 64 folder folder1 folder2 255",
-    "picture 41 65 32 badge.link fill on_fill 255",
+    "picture 40 64 32 badge.link fill on_fill 255",
     "picture 80 32 64 file.text tone1 tone2 255",
-    "picture 113 65 32 badge.link fill on_fill 255",
+    "picture 112 64 32 badge.link fill on_fill 255",
     "picture 152 32 64 file tone1 tone2 255",
-    "picture 185 65 32 badge.broken danger sheet 255",
+    "picture 184 64 32 badge.broken danger sheet 255",
 ]
