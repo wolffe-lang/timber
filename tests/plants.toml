@@ -173,7 +173,7 @@ red = ["changes.buffers"]
 [[plant]]
 name = "draw outside of what changed"
 file = "draw/draw.lu"
-within = "pub fn paint("
+within = "pub fn paint_with("
 edits = [["pigment.clipped(all, clip)", "pigment.clipped(all, p.marks[i].clip)"]]
 families = ["changes"]
 red = ["changes.picture", "changes.outside", "changes.buffers"]
@@ -1369,7 +1369,7 @@ red = [
 [[plant]]
 name = "draw letters also where they reach out of their place"
 file = "draw/draw.lu"
-within = "pub fn paint("
+within = "pub fn paint_with("
 edits = [["let is_text = p.marks[i].kind == marks.LETTERS", "let is_text = false"]]
 families = ["changes"]
 red = ["changes.picture"]
@@ -1699,3 +1699,59 @@ within = "pub fn take_back("
 edits = [["if u.is_cut_kept { withdraw(mut u) } else { u.is_regretted = true }", "if u.is_cut_kept { withdraw(mut u) }"]]
 families = ["window"]
 red = ["window.files.cut"]
+
+[[plant]]
+name = "look for a missing icon file again"
+file = "icons/icons.lu"
+within = "fn read("
+edits = [["    k.absent[copy at] = true\n", ""]]
+families = ["icons"]
+red = ["icons.lazy.absent", "icons.lazy.damaged"]
+
+[[plant]]
+name = "read whatever stands where an icon file should"
+file = "icons/icons.lu"
+within = "fn read("
+edits = [["if !fs.is_file(path) {", "if false && !fs.is_file(path) {"]]
+families = ["icons"]
+red = ["icons.lazy.not.file"]
+
+[[plant]]
+name = "read an icon file of any size"
+file = "icons/icons.lu"
+within = "fn read("
+edits = [["if (fs.size(path) else 0) > LARGEST_FILE then", "if false then"], ["if bytes.len > LARGEST_FILE {", "if false {"]]
+families = ["icons"]
+red = ["icons.lazy.large"]
+
+[[plant]]
+name = "number every request for an icon anew"
+file = "icons/icons.lu"
+within = "pub fn want("
+edits = [["if had >= 0 then return had", "if had > k.found.len then return had"]]
+families = ["icons"]
+red = ["icons.want.number"]
+
+[[plant]]
+name = "take a relative directory for the installed icons"
+file = "icons/icons.lu"
+within = "pub fn installed("
+edits = [["said.starts_with(\"/\")", "said != \"\""]]
+families = ["icons"]
+red = ["icons.installed.relative"]
+
+[[plant]]
+name = "draw an icon in its first tone alone"
+file = "draw/draw.lu"
+within = "fn picture("
+edits = [["two: ink_of(m.second | 0xff000000)", "two: ink_of(m.ink | 0xff000000)"]]
+families = ["scenes"]
+red = ["scenes.files-dark-1", "scenes.files-dark-2", "scenes.files-light-1", "scenes.files-light-2"]
+
+[[plant]]
+name = "draw a cut icon at full strength"
+file = "draw/draw.lu"
+within = "fn picture("
+edits = [["let alpha = faded(m.ink, m.thick) >> 24", "let alpha = m.ink >> 24 & 255"]]
+families = ["scenes"]
+red = ["scenes.files-dark-1", "scenes.files-dark-2", "scenes.files-light-1", "scenes.files-light-2"]
