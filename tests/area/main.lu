@@ -1,0 +1,58 @@
+//! What is wrong with an area in which a program draws.
+
+use timber.page
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS area.{name}")
+    } else {
+        print("FAIL area.{name} (got {got})")
+    }
+}
+
+// What is wrong with an area that holds one thing.
+fn wrong(kind: int, numbers: List[int], thick: int) -> str {
+    var v = page.page(theme.SHEET)
+    page.drawing(mut v, "a", "Area", 40, 40)
+    if kind == page.STROKE {
+        page.stroke(mut v, "x", numbers, thick, theme.TEXT)
+    } else if kind == page.REGION {
+        page.filled(mut v, "x", numbers, theme.TEXT)
+    } else {
+        page.shape(mut v, "x", numbers[0], numbers[1], numbers[2], numbers[3], thick, theme.TEXT)
+    }
+    page.end(mut v)
+    page.finish(mut v)
+}
+
+fn main() -> int {
+    check("fine", wrong(page.STROKE, [0, 0], 64) + wrong(page.REGION, [0, 0, 9, 9, 0, 9], 0), "")
+    check("odd", wrong(page.STROKE, [0, 0, 1], 64), "/a/x: an x without a y")
+    check("none", wrong(page.REGION, List[int](), 0), "/a/x: no points")
+    check("thick", wrong(page.STROKE, [0, 0], 0), "/a/x: a line is 1 to 4096 thick")
+    check("far", wrong(page.STROKE, [0, 2000000], 64), "/a/x: a place too far away")
+    check("length", wrong(page.SHAPE, [0, 0, -1, 1], 0), "/a/x: a length below 0")
+    var many = List[int]()
+    for _ in 0..2 * page.MOST_POINTS + 2 { (mut many).push(0) }
+    check("many", wrong(page.STROKE, many, 64), "/a/x: a window may have 16384 points")
+    var loose = page.page(theme.SHEET)
+    page.stroke(mut loose, "x", [0, 0], 64, theme.TEXT)
+    var strange = page.page(theme.SHEET)
+    page.drawing(mut strange, "a", "Area", 40, 40)
+    page.button(mut strange, "b", "B", true, false)
+    page.end(mut strange)
+    var bare = page.page(theme.SHEET)
+    page.drawing(mut bare, "a", "", 40, 40)
+    page.end(mut bare)
+    let no_area = page.finish(mut loose)
+    let no_part = page.finish(mut strange)
+    let no_name = page.finish(mut bare)
+    check(
+        "place",
+        "{no_area}; {no_part}; {no_name}",
+        "/x: this belongs in a drawing; /a/b: a drawing holds only what is drawn; /a: a control without a name",
+    )
+    print("DONE area")
+    0
+}
