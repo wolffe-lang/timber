@@ -90,6 +90,30 @@ families = ["lay"]
 red = ["lay.clip"]
 
 [[plant]]
+name = "fill progress with an unknown total"
+file = "lay/lay.lu"
+within = "pub fn progress_fill("
+edits = [["if total <= 0 then return 0", "if total <= 0 then return wide"]]
+families = ["progress"]
+red = ["progress.unknown"]
+
+[[plant]]
+name = "round progress down to the previous pixel"
+file = "lay/lay.lu"
+within = "pub fn progress_fill("
+edits = [["let half = total / 2", "let half: int = 0"]]
+families = ["progress"]
+red = ["progress.half", "progress.scale", "progress.new.pixel"]
+
+[[plant]]
+name = "move the progress detail when the fill first appears"
+file = "marks/marks.lu"
+within = "fn of_progress("
+edits = [["    write(mut p, f, detail, size, o.at.x, y + high + gap, clip, colour(s, theme.QUIET))\n", ""], ["        shape(mut p, pigment.rect(o.at.x, y, fill, high), o.clip, radius, colour(s, theme.ACCENT))\n    }", "        shape(mut p, pigment.rect(o.at.x, y, fill, high), o.clip, radius, colour(s, theme.ACCENT))\n    }\n    write(mut p, f, detail, size, o.at.x, y + high + gap, clip, colour(s, theme.QUIET))"]]
+families = ["progress"]
+red = ["progress.new.pixel"]
+
+[[plant]]
 name = "cut the end of a file's name"
 file = "letters/letters.lu"
 within = "pub fn fit("
