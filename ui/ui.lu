@@ -825,6 +825,10 @@ fn send_newest(mut u: Ui) {
 // The files of icons that the newest description wants and that have not been read. What is wrong with one is said once.
 fn read_icons(mut u: Ui) {
     icons.load(mut u.icons)
+    // Before every wait: a list made here would be one more that is kept for good each time.
+    if !icons.has_said(u.icons) {
+        return
+    }
     for why in icons.take_said(mut u.icons) {
         var err = fs.stderr()
         fs.write(mut err, "{why}\n") else |_| {}
