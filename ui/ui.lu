@@ -26,6 +26,7 @@ use std.env
 use std.fs
 use std.poll
 use std.time
+use timber.command
 use timber.draw
 use timber.edit
 use timber.hands
@@ -175,6 +176,8 @@ pub struct Event {
     pub symbol: int,
     pub shifted: int,
     pub modifiers: int,
+    /// The key was not pressed but is held down still.
+    pub again: bool,
     pub how: int,
     pub index: int,
     pub wide: int,
@@ -557,6 +560,7 @@ fn plain(kind: int) -> Event {
         symbol: 0,
         shifted: 0,
         modifiers: 0,
+        again: false,
         how: -1,
         index: -1,
         wide: 0,
@@ -572,6 +576,17 @@ fn ending(mut u: Ui) -> Event {
     var e = plain(OVER)
     e.text = str_from_utf8(u.why) else ""
     e
+}
+
+/// Which command of the table this event is, or "": chosen in a menu, a button or a check box with its name as the last part of the
+/// path, or its shortcut. One that cannot be done now is none. Each event has one answer, so if a key and a click came in one turn,
+/// asking for each event gives both commands, in the order in which they were done.
+pub fn command_of(c: command.Commands, e: Event) -> str {
+    if e.kind == KEY then return command.by_key(c, e.symbol, e.shifted, e.modifiers, e.again)
+    if e.kind == CHOSE then return command.named(c, e.text)
+    if e.kind != PRESSED then return ""
+    let parts = e.path.split("/")
+    command.named(c, parts[parts.len - 1])
 }
 
 /// The next thing that happened, or NOTHING. Call it until then: what is left would wake nobody. Things are taken in one at
@@ -1069,6 +1084,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
             out.symbol = m.symbol
             out.shifted = m.shifted
             out.modifiers = m.modifiers
+            out.again = m.press == horizon.PRESS_REPEATED
             return out
         }
         u.used = m.serial
