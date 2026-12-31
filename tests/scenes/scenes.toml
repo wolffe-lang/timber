@@ -444,7 +444,7 @@ draw = [
     "text 16 38 text 255 Disk 1 (64 GB)",
     "text 16 66 text 255 Disk 2 (128 GB)",
     "text 8 96 text 255 User name",
-    "round 8 120 264 28 7 control",
+    "round 8 120 264 28 6 control",
     "text 16 126 text 255 sam",
     "text 8 156 text 255 Installation progress",
     "round 8 176 264 6 3 control",
