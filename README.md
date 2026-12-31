@@ -28,6 +28,8 @@ Use `page.dialog` as the last box of a window. It dims the rest of the page and 
 until the application leaves it out of the next description. Use a row for its buttons, with the usual button on the right.
 Enter presses the focused button, or the usual one when no button has focus. Escape presses the named Cancel button.
 Mark a destructive confirmation as dangerous to start on Cancel instead of its usual button when it has no field.
+A dialog that is higher than its window is as high as the window and scrolls: by the wheel, and to what the keyboard goes
+to. If its last part is a row, that row stays at its foot, so put the buttons there.
 
 A `page.check` sends `PRESSED` when clicked or when its user presses Space; Enter presses the window's usual button
 there. The program keeps the checked value. For a `page.choice`, say each `page.option` then `page.end`. Tab gives the
