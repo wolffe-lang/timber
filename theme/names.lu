@@ -72,8 +72,11 @@ pub const AWAY_EDGE: int = 28
 /// The edge of the one that lets it grow; the button is the fourth label's colour.
 pub const GROW_EDGE: int = 29
 
+/// The translucent wash behind a dialog.
+pub const DIM: int = 30
+
 /// How many roles there are.
-pub const ROLES: int = 30
+pub const ROLES: int = 31
 
 /// The height of a row.
 pub const ROW: int = 0
@@ -197,6 +200,7 @@ fn role_names() -> List[str] {
         "close_edge",
         "away_edge",
         "grow_edge",
+        "dim",
     ]
 }
 
