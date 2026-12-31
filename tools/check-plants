@@ -9,8 +9,8 @@ and no others, must be among the failures. The run starts with the unchanged cop
 is red for another reason cannot pass for a caught fault. The plants of the family `window` need the display server without
 a screen (tools/build-server); without --server the run says that they were left out.
 
-All of them take long, so ci runs them in parts side by side. PARTS says how many, and nothing else does: `--parts` tells it to
-the workflow as a list. When faults are added and a part comes near the time that a job may take, this number goes up.
+All of them take long, so ci runs them in parts side by side. PARTS says how many, and it follows the number of faults, so that
+no part comes near the time that a job may take: `--parts` tells it to the workflow as a list.
 """
 import argparse
 import json
@@ -25,7 +25,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COPY = ROOT / ".work" / "plants" / "tree"
-PARTS = 3
+# The faults that one part holds at most. A fault takes up to about 70 seconds on the slowest machine of the workflow.
+MOST = 30
+
+
+def many(count):
+    """In how many parts this number of faults runs."""
+    return max(1, -(-count // MOST))
+
+
+PARTS = many(len(tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"]))
 
 
 def share(plants, part, parts):
