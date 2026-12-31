@@ -30,6 +30,7 @@ USES = {
     "icons": {"pigment", "std.fs"},
     "page": set(),
     "pick": set(),
+    "command": {"timber.menu", "timber.page"},
     "menu": {"timber.lay", "timber.letters", "timber.page", "timber.theme"},
     "edit": {"timber.letters"},
     "letters": {"glyph", "pigment", "timber.unicode"},

@@ -1,0 +1,302 @@
+//! command: what a program can do, said once: its name, its label, its shortcut, whether it can be done now and whether it is on. Menus,
+//! buttons and keys take it from here, so that they agree. The program makes the table anew each turn, as it does pages and menus.
+
+use timber.menu
+use timber.page
+
+/// Shift is held. These four are the display protocol's, as `hands` has them.
+const SHIFT: int = 1
+
+const CTRL: int = 2
+
+const ALT: int = 4
+
+const SUPER: int = 8
+
+const ESCAPE: int = 1114153
+
+const ENTER: int = 1114152
+
+const TAB: int = 1114155
+
+const BACKSPACE: int = 1114154
+
+const F1: int = 1114170
+
+// A symbol that is not understood.
+const UNKNOWN: int = -1
+
+/// One thing that the program can do.
+pub struct Command {
+    pub name: str,
+    pub label: str,
+    /// As it is written, or "" for none: "Ctrl+Shift+N".
+    pub shortcut: str,
+    pub enabled: bool,
+    /// It is on or off.
+    pub is_check: bool,
+    pub checked: bool,
+    /// It destroys something.
+    pub danger: bool,
+    /// A key that is held does it again and again.
+    pub repeats: bool,
+    // The key without Shift, and what must be held with it.
+    symbol: int,
+    modifiers: int,
+}
+
+/// All that a program can do.
+pub struct Commands {
+    pub all: List[Command],
+    // One that was to repeat and is not there.
+    missing: str,
+}
+
+/// Nothing said yet.
+pub fn commands() -> Commands {
+    Commands { all: List[Command](), missing: "" }
+}
+
+fn put(mut c: Commands, name: str, label: str, shortcut: str, enabled: bool) -> int {
+    var symbol: int = 0
+    var held: int = 0
+    if shortcut != "" {
+        held = modifiers_of(shortcut)
+        symbol = symbol_of(key_of(shortcut))
+    }
+    (mut c.all).push(Command {
+        name: name,
+        label: label,
+        shortcut: shortcut,
+        enabled: enabled,
+        is_check: false,
+        checked: false,
+        danger: false,
+        repeats: false,
+        symbol: symbol,
+        modifiers: held,
+    })
+    c.all.len - 1
+}
+
+/// Something to do.
+pub fn add(mut c: Commands, name: str, label: str, shortcut: str, enabled: bool) {
+    let _at = put(mut c, name, label, shortcut, enabled)
+}
+
+/// Something that is on or off.
+pub fn check(mut c: Commands, name: str, label: str, shortcut: str, checked: bool, enabled: bool) {
+    let at = put(mut c, name, label, shortcut, enabled)
+    c.all[at].is_check = true
+    c.all[at].checked = checked
+}
+
+/// Something that destroys, in the colour for that.
+pub fn danger(mut c: Commands, name: str, label: str, shortcut: str, enabled: bool) {
+    let at = put(mut c, name, label, shortcut, enabled)
+    c.all[at].danger = true
+}
+
+/// While its key is held this command is done again and again, as for zoom. Without this it is done once.
+pub fn again(mut c: Commands, name: str) {
+    let at = find(c, name)
+    if at < 0 { c.missing = name } else { c.all[at].repeats = true }
+}
+
+fn find(c: Commands, name: str) -> int {
+    for i in 0..c.all.len { if c.all[i].name == name then return i }
+    -1
+}
+
+// ---- shortcuts
+
+// What stands behind the last sign that joins. The key itself may be that sign: "Ctrl++".
+fn key_of(shortcut: str) -> str {
+    let parts = shortcut.split("+")
+    if parts.len >= 2 && parts[parts.len - 1] == "" then return "+"
+    copy parts[parts.len - 1]
+}
+
+fn modifiers_of(shortcut: str) -> int {
+    var held: int = 0
+    for part in shortcut.split("+") {
+        if part == "Ctrl" { held = held | CTRL }
+        if part == "Alt" { held = held | ALT }
+        if part == "Shift" { held = held | SHIFT }
+        if part == "Super" { held = held | SUPER }
+    }
+    held
+}
+
+fn symbol_of(key: str) -> int {
+    let named = [
+        "Escape",
+        "Enter",
+        "Tab",
+        "Backspace",
+        "Space",
+        "Insert",
+        "Home",
+        "Page Up",
+        "Delete",
+        "End",
+        "Page Down",
+        "Right",
+        "Left",
+        "Down",
+        "Up",
+    ]
+    let symbols = [
+        ESCAPE,
+        ENTER,
+        TAB,
+        BACKSPACE,
+        32,
+        1114185,
+        1114186,
+        1114187,
+        1114188,
+        1114189,
+        1114190,
+        1114191,
+        1114192,
+        1114193,
+        1114194,
+    ]
+    for i in 0..named.len { if key == named[i] then return symbols[i] }
+    for n in 1..13 { if key == "F{n}" then return F1 + n - 1 }
+    var count: int = 0
+    var symbol = UNKNOWN
+    for one in key.lower().chars() {
+        count += 1
+        symbol = one as int
+    }
+    if count != 1 || symbol <= 32 then UNKNOWN else symbol
+}
+
+// How a shortcut is written, from what was understood of it: the same for every program.
+fn written(held: int, key: str) -> str {
+    var s = ""
+    if held & CTRL != 0 { s = s + "Ctrl+" }
+    if held & ALT != 0 { s = s + "Alt+" }
+    if held & SHIFT != 0 { s = s + "Shift+" }
+    s + key
+}
+
+fn is_function_key(symbol: int) -> bool {
+    symbol >= F1 && symbol < F1 + 12
+}
+
+// What is wrong with a shortcut, or "".
+fn refused(c: Command) -> str {
+    let key = key_of(c.shortcut)
+    let held = c.modifiers
+    let letter = c.symbol > 32 && c.symbol < 1114112
+    if held & SUPER != 0 then return "Super belongs to the desktop"
+    if c.symbol == UNKNOWN then return "this shortcut is not understood"
+    let right = if letter && key.lower() == key && upper(key) != key then upper(key) else key
+    if written(held, right) != c.shortcut then return "this shortcut is written {written(held, right)}"
+    let consoles = is_function_key(c.symbol) && (held == ALT || held == CTRL | ALT)
+    if consoles || held == ALT && c.symbol == TAB || held == CTRL | ALT && c.symbol == BACKSPACE {
+        return "this shortcut belongs to the desktop"
+    }
+    if held == 0 && (c.symbol == ESCAPE || c.symbol == ENTER || c.symbol == TAB) {
+        return "this key belongs to dialogs and to the way through a window"
+    }
+    if held & (CTRL | ALT) == 0 && (letter || c.symbol == 32) then return "this is typing"
+    ""
+}
+
+fn upper(key: str) -> str {
+    key.upper()
+}
+
+/// What is wrong with the table, or "".
+pub fn fault(c: Commands) -> str {
+    if c.missing != "" then return "{c.missing}: no such command"
+    var names = Map[str, bool]()
+    var keys = Map[str, str]()
+    for i in 0..c.all.len {
+        let name = copy c.all[i].name
+        if name == "" || name.contains("/") then return "{c.all[i].label}: a command needs a name without /"
+        if c.all[i].label == "" then return "{name}: a command without a label"
+        if names.get(name) else false then return "{name}: this name stands twice"
+        names[copy name] = true
+        if c.all[i].shortcut == "" { continue }
+        let why = refused(c.all[i])
+        if why != "" then return "{name}: {c.all[i].shortcut}: {why}"
+        let other = keys.get(c.all[i].shortcut) else ""
+        if other != "" then return "{name}: {c.all[i].shortcut} is the shortcut of {other}"
+        keys[copy c.all[i].shortcut] = name
+    }
+    ""
+}
+
+/// The shortcut of a command for the eye, or "". Menus show it, and whatever else names a shortcut asks here too.
+pub fn shown(c: Commands, name: str) -> str {
+    let at = find(c, name)
+    if at < 0 then "" else copy c.all[at].shortcut
+}
+
+// ---- in menus, on buttons, by keys
+
+/// Put a command into a menu. One that is not in the table is an item without a label, which is a fault of the menu.
+pub fn item(mut m: menu.Menu, c: Commands, name: str) {
+    let at = find(c, name)
+    if at < 0 {
+        menu.item(mut m, name, "", "", false)
+        return
+    }
+    let one = copy c.all[at]
+    if one.is_check {
+        menu.check(mut m, one.name, one.label, one.shortcut, one.checked, one.enabled)
+    } else if one.danger {
+        menu.danger(mut m, one.name, one.label, one.shortcut, one.enabled)
+    } else {
+        menu.item(mut m, one.name, one.label, one.shortcut, one.enabled)
+    }
+}
+
+/// Put a command on the page: a button, or a check box if it is on or off. Its key is the name. `usual` is for a button that Enter
+/// presses. One that is not in the table is a control without a name, which is a fault of the page.
+pub fn button(mut v: page.Page, c: Commands, name: str, usual: bool) {
+    let at = find(c, name)
+    if at < 0 {
+        page.button(mut v, name, "", false, false)
+        return
+    }
+    let one = copy c.all[at]
+    if one.is_check {
+        page.check(mut v, one.name, one.label, one.checked, one.enabled)
+    } else if one.danger {
+        page.danger(mut v, one.name, one.label, one.enabled)
+    } else {
+        page.button(mut v, one.name, one.label, one.enabled, usual)
+    }
+}
+
+/// The command of this name if it can be done now, or "".
+pub fn named(c: Commands, name: str) -> str {
+    let at = find(c, name)
+    if at >= 0 && c.all[at].enabled then copy c.all[at].name else ""
+}
+
+/// The command whose shortcut this key is, if it can be done now, or "". `shifted` is what the key means with Shift, and `again`
+/// says that it was held and not pressed.
+pub fn by_key(c: Commands, symbol: int, shifted: int, modifiers: int, again: bool) -> str {
+    let held = modifiers & (SHIFT | CTRL | ALT | SUPER)
+    for i in 0..c.all.len {
+        if c.all[i].shortcut == "" { continue }
+        let want = c.all[i].modifiers
+        // A sign that a layout has only with Shift, such as + on many: Shift need not be named.
+        let is_sign = shifted == c.all[i].symbol &&
+            symbol != shifted &&
+            want | SHIFT == held &&
+            want != held
+        if symbol == c.all[i].symbol && want == held || is_sign {
+            if !c.all[i].enabled || again && !c.all[i].repeats then return ""
+            return copy c.all[i].name
+        }
+    }
+    ""
+}

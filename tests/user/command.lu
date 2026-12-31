@@ -1,0 +1,9 @@
+//! A program that uses `command`, to be built without a warning.
+
+use timber.command
+
+fn main() -> int {
+    let c = command.commands()
+    print(command.fault(c))
+    0
+}
