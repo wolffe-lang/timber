@@ -1,0 +1,316 @@
+//! A menu that is open: where the items of each level stand, which one is chosen, and what the pointer and the keys do to them.
+//! No windows here: each level is a surface of its own, and whoever shows them compares the levels before and after. What is said of
+//! a level that is not open any more does nothing.
+
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+/// Nothing changed.
+pub const NOTHING: int = 0
+
+/// Something looks different, or there are other levels than before.
+pub const LOOKS: int = 1
+
+/// The item was chosen, and the menu is over.
+pub const CHOSE: int = 2
+
+/// The user closed the menu.
+pub const CLOSED: int = 3
+
+/// The room at the left and right side of what is written in a row, in points.
+pub const ROOM: int = 8
+
+/// How wide the column of the signs before the labels is, if there are any, and that of the arrows, in points.
+pub const SIGNS: int = 20
+
+/// The least room between a label and its shortcut, in points.
+pub const BETWEEN: int = 24
+
+/// How high the place of a line is, in points.
+pub const LINE_HIGH: int = 9
+
+// The keys, as `hands` has them. It cannot be used here, since it uses `marks`, which draws menus.
+const ESCAPE: int = 1114153
+
+const ENTER: int = 1114152
+
+const HOME: int = 1114186
+
+const END: int = 1114189
+
+const LEFT: int = 1114192
+
+const RIGHT: int = 1114191
+
+const UP: int = 1114194
+
+const DOWN: int = 1114193
+
+const SPACE: int = 32
+
+/// The menu itself or an open submenu.
+pub struct Level {
+    /// The submenu, or -1.
+    pub up: int,
+    /// The numbers of its items.
+    pub rows: List[int],
+    /// Where each begins, in pixels from the top of all of them, and one more for the end of the last.
+    pub tops: List[int],
+    pub wide: int,
+    /// How high it is with everything, and how high the display server let it be.
+    pub high: int,
+    pub seen: int,
+    /// How far it is scrolled.
+    pub from: int,
+    /// Which of the rows is chosen, or -1.
+    pub at: int,
+    /// Some items have a sign before their label.
+    pub signs: bool,
+}
+
+/// The menu with all its levels that are open, the menu itself first.
+pub struct Open {
+    pub menu: Menu,
+    pub levels: List[Level],
+}
+
+/// What came of something that the user did. The item is a number, or -1.
+pub struct Act {
+    pub kind: int,
+    pub item: int,
+}
+
+fn act(kind: int) -> Act {
+    Act { kind: kind, item: -1 }
+}
+
+fn level(m: Menu, up: int, s: lay.Scale, t: theme.Theme, f: letters.Face) -> Level {
+    let size = lay.letter_size(t, s, page.BODY)
+    let pad = lay.px(s, theme.measure(t, theme.MENU_PAD))
+    let row = lay.px(s, theme.measure(t, theme.ROW))
+    let rows = within(m, up)
+    var tops = List[int]()
+    var y = pad
+    var label: int = 0
+    var right: int = 0
+    var signs = false
+    for i in rows {
+        (mut tops).push(y)
+        let kind = m.items[i].kind
+        y += if kind == LINE then lay.px(s, LINE_HIGH) else row
+        let w = letters.width(f, m.items[i].label, size)
+        if w > label { label = w }
+        let more = if kind == SUBMENU {
+            lay.px(s, SIGNS)
+        } else {
+            letters.width(f, m.items[i].shortcut, size)
+        }
+        if more > right { right = more }
+        if kind == CHECK || kind == CHOICE { signs = true }
+    }
+    (mut tops).push(y)
+    var wide = 2 * pad + 2 * lay.px(s, ROOM) + label
+    if signs { wide += lay.px(s, SIGNS) }
+    if right > 0 { wide += lay.px(s, BETWEEN) + right }
+    let least = lay.px(s, theme.measure(t, theme.MENU_LEAST))
+    Level {
+        up: up,
+        rows: rows,
+        tops: tops,
+        wide: if wide < least then least else wide,
+        high: y + pad,
+        seen: y + pad,
+        from: 0,
+        at: -1,
+        signs: signs,
+    }
+}
+
+/// Open a menu without a fault. By a key its first item is chosen.
+pub fn open(m: Menu, by_key: bool, s: lay.Scale, t: theme.Theme, f: letters.Face) -> Open {
+    var o = Open { menu: copy m, levels: List[Level]() }
+    (mut o.levels).push(level(o.menu, -1, s, t, f))
+    if by_key { let _first = go(mut o, 0, -1, 1) }
+    o
+}
+
+/// The display server let a level be only so high.
+pub fn given(mut o: Open, depth: int, high: int) {
+    if depth >= o.levels.len then return
+    o.levels[depth].seen = high
+    let _again = scroll(mut o, depth, 0)
+    show(mut o, depth)
+}
+
+fn is_able(o: Open, depth: int, i: int) -> bool {
+    let n = o.levels[depth].rows[i]
+    o.menu.items[n].enabled && o.menu.items[n].kind != LINE
+}
+
+// Scroll a level so that its chosen row is in sight.
+fn show(mut o: Open, depth: int) {
+    let i = o.levels[depth].at
+    if i < 0 then return
+    // The first and the last also show the room beyond them.
+    let last = o.levels[depth].rows.len - 1
+    let top = if i == 0 then 0 else o.levels[depth].tops[i]
+    let foot = if i == last then o.levels[depth].high else o.levels[depth].tops[i + 1]
+    if foot - o.levels[depth].from > o.levels[depth].seen {
+        o.levels[depth].from = foot - o.levels[depth].seen
+    }
+    if top < o.levels[depth].from { o.levels[depth].from = top }
+}
+
+/// Scroll a level by so many pixels. Answers whether it did.
+pub fn scroll(mut o: Open, depth: int, by: int) -> bool {
+    if depth >= o.levels.len then return false
+    let most = o.levels[depth].high - o.levels[depth].seen
+    var from = o.levels[depth].from + by
+    if from > most { from = most }
+    if from < 0 { from = 0 }
+    let did = from != o.levels[depth].from
+    o.levels[depth].from = from
+    did
+}
+
+// Choose a row. What was open from another one closes.
+fn choose(mut o: Open, depth: int, i: int) {
+    if o.levels[depth].at != i { cut(mut o, depth + 1) }
+    o.levels[depth].at = i
+}
+
+fn cut(mut o: Open, levels: int) {
+    while o.levels.len > levels { let _last = (mut o.levels).pop() }
+}
+
+// To the next row that can be chosen, from this one on, around the end.
+fn go(mut o: Open, depth: int, from: int, by: int) -> Act {
+    let count = o.levels[depth].rows.len
+    var i = from
+    for _ in 0..count {
+        i = (i + by + count) % count
+        if is_able(o, depth, i) {
+            if i == o.levels[depth].at then return act(NOTHING)
+            choose(mut o, depth, i)
+            show(mut o, depth)
+            return act(LOOKS)
+        }
+    }
+    act(NOTHING)
+}
+
+// The level that the keys are for. A submenu that the pointer opened has them only when something in it is chosen.
+fn at_keys(o: Open) -> int {
+    let last = o.levels.len - 1
+    if last > 0 && o.levels[last].at < 0 then last - 1 else last
+}
+
+fn enter(mut o: Open, depth: int, s: lay.Scale, t: theme.Theme, f: letters.Face) -> Act {
+    let n = o.levels[depth].rows[o.levels[depth].at]
+    if o.levels.len == depth + 1 { (mut o.levels).push(level(o.menu, n, s, t, f)) }
+    let _first = go(mut o, depth + 1, -1, 1)
+    act(LOOKS)
+}
+
+/// A key went down, by what it means without modifiers.
+pub fn key(mut o: Open, symbol: int, s: lay.Scale, t: theme.Theme, f: letters.Face) -> Act {
+    let depth = at_keys(o)
+    let at = o.levels[depth].at
+    let count = o.levels[depth].rows.len
+    if symbol == DOWN then return go(mut o, depth, at, 1)
+    if symbol == UP then return go(mut o, depth, if at < 0 then count else at, -1)
+    if symbol == HOME then return go(mut o, depth, -1, 1)
+    if symbol == END then return go(mut o, depth, count, -1)
+    if symbol == ESCAPE || symbol == LEFT {
+        if o.levels.len == 1 then return act(if symbol == ESCAPE then CLOSED else NOTHING)
+        let up = o.levels.len - 1
+        cut(mut o, up)
+        return act(LOOKS)
+    }
+    if at < 0 then return act(NOTHING)
+    let n = o.levels[depth].rows[at]
+    let has_more = o.menu.items[n].kind == SUBMENU
+    if has_more && (symbol == RIGHT || symbol == ENTER || symbol == SPACE) {
+        return enter(mut o, depth, s, t, f)
+    }
+    if symbol == ENTER || symbol == SPACE then return Act { kind: CHOSE, item: n }
+    act(NOTHING)
+}
+
+/// A text was typed: go to the next item that begins with it.
+pub fn types(mut o: Open, text: str) -> Act {
+    let depth = at_keys(o)
+    let want = text.lower()
+    let count = o.levels[depth].rows.len
+    if want == "" || want == " " then return act(NOTHING)
+    let from = o.levels[depth].at
+    for n in 1..count + 1 {
+        let i = (from + n + count) % count
+        if is_able(o, depth, i) &&
+            o.menu.items[o.levels[depth].rows[i]].label.lower().starts_with(want) {
+            if i == from then return act(NOTHING)
+            choose(mut o, depth, i)
+            show(mut o, depth)
+            return act(LOOKS)
+        }
+    }
+    act(NOTHING)
+}
+
+/// Which row of a level is at this height of what is seen of it, or -1.
+pub fn row_at(l: Level, y: int) -> int {
+    if y < 0 || y >= l.seen then return -1
+    for i in 0..l.rows.len {
+        if y + l.from >= l.tops[i] && y + l.from < l.tops[i + 1] then return i
+    }
+    -1
+}
+
+/// The pointer is over a level at this height. A submenu opens as soon as it is pointed at.
+pub fn point(
+    mut o: Open,
+    depth: int,
+    y: int,
+    s: lay.Scale,
+    t: theme.Theme,
+    f: letters.Face,
+) -> Act {
+    if depth >= o.levels.len then return act(NOTHING)
+    let i = row_at(o.levels[depth], y)
+    let was = o.levels[depth].at
+    if i < 0 || !is_able(o, depth, i) {
+        // What is open stays open on the way to it.
+        if was < 0 || o.levels.len > depth + 1 {
+            return act(NOTHING)
+        }
+        o.levels[depth].at = -1
+        return act(LOOKS)
+    }
+    if i == was && o.levels.len > depth + 1 then return act(NOTHING)
+    choose(mut o, depth, i)
+    let n = o.levels[depth].rows[i]
+    if o.menu.items[n].kind == SUBMENU {
+        (mut o.levels).push(level(o.menu, n, s, t, f))
+        return act(LOOKS)
+    }
+    act(if i == was then NOTHING else LOOKS)
+}
+
+/// The pointer left the menu.
+pub fn leave(mut o: Open) -> Act {
+    let last = o.levels.len - 1
+    if o.levels[last].at < 0 then return act(NOTHING)
+    o.levels[last].at = -1
+    act(LOOKS)
+}
+
+/// The button was let go over a level at this height.
+pub fn release(o: Open, depth: int, y: int) -> Act {
+    if depth >= o.levels.len then return act(NOTHING)
+    let i = row_at(o.levels[depth], y)
+    if i < 0 || !is_able(o, depth, i) then return act(NOTHING)
+    let n = o.levels[depth].rows[i]
+    if o.menu.items[n].kind == SUBMENU then act(NOTHING) else Act { kind: CHOSE, item: n }
+}
