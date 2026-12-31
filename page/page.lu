@@ -515,6 +515,9 @@ pub fn icon(mut v: Page, key: str, name: str, other: str, points: int, l: Look) 
     put(mut v, take n)
 }
 
+/// A small picture over the lower right corner of the icon just said: `badge.link` or `badge.broken`.
+pub fn badge(mut v: Page, name: str) {}
+
 /// The dot of label 1 to 7, `points` wide. `ring` is a role of the theme for a ring at its edge, or -1. On a selected row it has
 /// one by itself, since a label may have the colour of the selection.
 pub fn dot(mut v: Page, key: str, label: int, points: int, ring: int) {

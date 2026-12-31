@@ -89,6 +89,7 @@ page.wrong.twice
 page.wrong.no.name
 page.wrong.no.key
 page.wrong.key
+page.wrong.badge
 letters.width
 letters.width.control
 letters.width.clusters
@@ -439,6 +440,10 @@ scenes.programs-dark-1
 scenes.programs-light-1
 scenes.programs-dark-2
 scenes.programs-light-2
+scenes.badges-dark-1
+scenes.badges-light-1
+scenes.badges-dark-2
+scenes.badges-light-2
 scenes.letters-dark-1
 scenes.letters-dark-1.5
 scenes.letters-dark-2
