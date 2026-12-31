@@ -511,3 +511,12 @@ draw = [
     "picture 80 112 64 file.image tone1 tone2 128",
     "icon 152 128 32 quiet 255",
 ]
+
+[[scene]]
+name = "signs"
+size = [56, 32]
+draw = [
+    "flat 0 0 56 32 sheet",
+    "picture 8 8 16 check-16 text text 255",
+    "picture 32 8 16 chevron.right-16 quiet quiet 255",
+]
