@@ -701,6 +701,7 @@ red = [
     "window.field.cut",
     "window.field.paste",
     "window.field.cut.refused",
+    "window.look.own",
 ]
 maybe = [
     "window.field.copy",
@@ -1249,6 +1250,9 @@ red = [
     "window.files.copy",
     "window.files.cut",
     "window.files.move",
+    "window.look",
+    "window.look.first",
+    "window.look.own",
 ]
 
 [[plant]]
@@ -1303,6 +1307,7 @@ red = [
     "window.files.copy",
     "window.files.cut",
     "window.files.move",
+    "window.look.own",
 ]
 
 [[plant]]
