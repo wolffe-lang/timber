@@ -338,6 +338,26 @@ fn programs() -> Scene {
     Scene { v: v, wide: 252, high: 164, touch: marks.untouched() }
 }
 
+// A file and a folder behind a link, small and large, and a link that leads nowhere.
+fn badges() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 8))
+    var row = page.box(page.FILL, page.NATURAL)
+    row.gap = 8
+    for side in [16, 64] {
+        page.row(mut v, "{side}", row)
+        page.icon(mut v, "folder", "folder", "", side, page.look(theme.TEXT))
+        page.badge(mut v, "badge.link")
+        page.icon(mut v, "text", "file.text", "file", side, page.look(theme.TEXT))
+        page.badge(mut v, "badge.link")
+        page.icon(mut v, "gone", "file", "", side, page.look(theme.TEXT))
+        page.badge(mut v, "badge.broken")
+        page.end(mut v)
+    }
+    page.end(mut v)
+    Scene { v: v, wide: 224, high: 104, touch: marks.untouched() }
+}
+
 fn dots() -> Scene {
     var v = page.page(theme.SHEET)
     page.list(mut v, "files", "Files", 2, 1, 28, page.box(page.FILL, page.FILL))
@@ -388,7 +408,7 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     var k = draw.tools(48)?
     var files = icons.none()
     // Only this window has the pictures there are; the others show what is drawn for one that is missing.
-    if name == "files" || name == "signs" || name == "programs" {
+    if name == "files" || name == "signs" || name == "programs" || name == "badges" {
         icons.look_in(mut files, icons.OURS, "ours")
     }
     let style = marks.Style { theme: theme.usual(), dark: dark, scale: copy s }
@@ -598,6 +618,7 @@ fn main() -> !int {
             let _r = show("files", files(), dark, scale)?
             let _s = show("signs", signs(), dark, scale)?
             let _t = show("programs", programs(), dark, scale)?
+            let _u = show("badges", badges(), dark, scale)?
         }
     }
     print("DONE scenes")

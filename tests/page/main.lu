@@ -35,6 +35,10 @@ fn main() {
     check("page.up", ups == "0 1 1 0 5", ups)
     check("page.share", page.share(1) == page.FILL && page.share(3) == -4, "{page.share(3)}")
 
+    var b = page.page(0)
+    page.badge(mut b, "badge.link")
+    wrong("page.wrong.badge", mut b, "a badge with no icon before it")
+
     var a = page.page(0)
     page.row(mut a, "bar", plain)
     wrong("page.wrong.not.ended", mut a, "/bar: it was not ended")
