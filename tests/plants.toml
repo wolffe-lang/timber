@@ -195,6 +195,10 @@ red = [
     "scenes.installer-dark-2",
     "scenes.installer-light-1",
     "scenes.installer-light-2",
+    "scenes.danger-dark-1",
+    "scenes.danger-dark-2",
+    "scenes.danger-light-1",
+    "scenes.danger-light-2",
 ]
 
 [[plant]]
