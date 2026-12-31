@@ -1,0 +1,192 @@
+//! One table of commands, and what menus, buttons and keys take from it.
+
+use timber.command
+use timber.menu
+use timber.page
+use timber.theme
+
+const SHIFT: int = 1
+
+const CTRL: int = 2
+
+const ALT: int = 4
+
+const NUM_LOCK: int = 64
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS command.{name}")
+    } else {
+        print("FAIL command.{name} (got {got})")
+    }
+}
+
+fn table() -> command.Commands {
+    var c = command.commands()
+    command.add(mut c, "open", "Open", "Ctrl+O", true)
+    command.add(mut c, "folder", "New Folder", "Ctrl+Shift+N", true)
+    command.add(mut c, "paste", "Paste", "Ctrl+V", false)
+    command.check(mut c, "hidden", "Show Hidden Files", "Ctrl+H", true, true)
+    command.danger(mut c, "erase", "Delete Forever", "Shift+Delete", true)
+    command.add(mut c, "bigger", "Zoom In", "Ctrl++", true)
+    command.again(mut c, "bigger")
+    command.add(mut c, "about", "About", "", true)
+    c
+}
+
+fn told(m: menu.Menu) -> str {
+    var s = ""
+    for one in m.items {
+        s = s +
+            "{one.name}|{one.label}|{one.shortcut}|" +
+            (if one.enabled then "" else "off") +
+            (if one.kind == menu.CHECK then "check" else "") +
+            (if one.checked then " on" else "") +
+            (if one.danger then "danger" else "") +
+            "; "
+    }
+    s
+}
+
+// What is wrong with one command that has this shortcut.
+fn wrong(shortcut: str) -> str {
+    var c = command.commands()
+    command.add(mut c, "x", "X", shortcut, true)
+    command.fault(c)
+}
+
+fn main() -> int {
+    let c = table()
+    check("fault.none", command.fault(c), "")
+
+    var m = menu.menu()
+    for name in ["open", "paste", "hidden", "erase", "about"] { command.item(mut m, c, name) }
+    check(
+        "menu",
+        told(m),
+        "open|Open|Ctrl+O|; paste|Paste|Ctrl+V|off; hidden|Show Hidden Files|Ctrl+H|check on; erase|Delete Forever|Shift+Delete|danger; about|About||; ",
+    )
+
+    var v = page.page(theme.SHEET)
+    command.button(mut v, c, "open", true)
+    command.button(mut v, c, "paste", false)
+    command.button(mut v, c, "hidden", false)
+    command.button(mut v, c, "erase", false)
+    let bad = page.finish(mut v)
+    var s = bad
+    for i in 1..v.nodes.len {
+        let n = copy v.nodes[i]
+        s = s +
+            "{v.paths[i]} {n.text}" +
+            (if n.enabled then "" else " off") +
+            (if n.usual then " usual" else "") +
+            (if n.dangerous then " danger" else "") +
+            (if n.kind == page.CHECK then " check" else "") +
+            "; "
+    }
+    check(
+        "button",
+        s,
+        "/open Open usual; /paste Paste off; /hidden Show Hidden Files check; /erase Delete Forever danger; ",
+    )
+
+    let o = 'o' as int
+    let n = 'n' as int
+    check("key", command.by_key(c, o, 'O' as int, CTRL | NUM_LOCK, false), "open")
+    check(
+        "key.exact",
+        command.by_key(c, o, 'O' as int, CTRL | SHIFT, false) +
+            command.by_key(c, o, 'O' as int, CTRL | ALT, false) +
+            command.by_key(c, o, 'O' as int, 0, false) +
+            command.by_key(c, n, 'N' as int, CTRL, false),
+        "",
+    )
+    check("key.shift", command.by_key(c, n, 'N' as int, CTRL | SHIFT, false), "folder")
+    // Where + is only there with Shift, where it has a key of its own.
+    let equals = '=' as int
+    let plus = '+' as int
+    check(
+        "key.layout",
+        command.by_key(c, equals, plus, CTRL | SHIFT, false) +
+            " " +
+            command.by_key(c, plus, '*' as int, CTRL, false) +
+            " " +
+            command.by_key(c, equals, plus, CTRL, false),
+        "bigger bigger ",
+    )
+    check("key.held", command.by_key(c, o, 'O' as int, CTRL, true), "")
+    check("key.repeats", command.by_key(c, plus, plus, CTRL, true), "bigger")
+    check(
+        "disabled",
+        command.by_key(c, 'v' as int, 'V' as int, CTRL, false) + command.named(c, "paste"),
+        "",
+    )
+    check("named", command.named(c, "about") + command.named(c, "other"), "about")
+    check(
+        "shown",
+        command.shown(c, "folder") + command.shown(c, "about") + command.shown(c, "other"),
+        "Ctrl+Shift+N",
+    )
+
+    check("fault.super", wrong("Super+E"), "x: Super+E: Super belongs to the desktop")
+    var ours = ""
+    for one in ["Alt+F1", "Alt+F12", "Ctrl+Alt+F7", "Ctrl+Alt+Backspace", "Alt+Tab"] {
+        if wrong(one) != "x: {one}: this shortcut belongs to the desktop" {
+            ours = ours + one + " "
+        }
+    }
+    check("fault.desktop", ours, "")
+    var keys = ""
+    for one in ["Escape", "Enter", "Tab"] {
+        if wrong(one) != "x: {one}: this key belongs to dialogs and to the way through a window" {
+            keys = keys + one + " "
+        }
+    }
+    check("fault.way", keys, "")
+    var typing = ""
+    for one in ["N", "Shift+N", "5", "Space"] {
+        if wrong(one) != "x: {one}: this is typing" { typing = typing + one + " " }
+    }
+    check("fault.typing", typing, "")
+    check(
+        "fault.written",
+        "{wrong("Shift+Ctrl+N")}; {wrong("Ctrl+n")}; {wrong("Ctrl+Delete ")}",
+        "x: Shift+Ctrl+N: this shortcut is written Ctrl+Shift+N; x: Ctrl+n: this shortcut is written Ctrl+N; x: Ctrl+Delete : this shortcut is not understood",
+    )
+    var fine = ""
+    for one in [
+        "F5",
+        "Delete",
+        "Shift+Delete",
+        "Alt+Left",
+        "Alt+Enter",
+        "Ctrl+Tab",
+        "Ctrl+Page Up",
+        "Ctrl+1",
+        "Ctrl+-",
+    ] {
+        fine = fine + wrong(one)
+    }
+    check("fault.fine", fine, "")
+
+    var twice = table()
+    command.add(mut twice, "other", "Other", "Ctrl+O", true)
+    check("fault.shortcut", command.fault(twice), "other: Ctrl+O is the shortcut of open")
+    var same = table()
+    command.add(mut same, "open", "Other", "", true)
+    check("fault.name", command.fault(same), "open: this name stands twice")
+    var gone = table()
+    command.again(mut gone, "smaller")
+    check("fault.again", command.fault(gone), "smaller: no such command")
+    var lone = menu.menu()
+    command.item(mut lone, c, "other")
+    var bare = page.page(theme.SHEET)
+    command.button(mut bare, c, "other", false)
+    check(
+        "fault.missing",
+        "{menu.fault(lone)}; {page.finish(mut bare)}",
+        "other: an item without a label; /other: a control without a name",
+    )
+    print("DONE command")
+    0
+}
