@@ -103,6 +103,14 @@ def rows(families, server):
     return code, out, dict(re.findall(r"^FAIL [^:]+: (\S+) \((?:cut|got) (.*)", out, re.M))
 
 
+def missed(plant, red):
+    """What is wrong with the rows that failed, in words. Those that may fail are named apart: they are not what is wrong."""
+    want, may = set(plant["red"]), set(plant.get("maybe", []))
+    said = lambda rows: ", ".join(sorted(rows)) or "-"
+    return (f"not red: {said(want - set(red))}; red as well: {said(set(red) - want - may)}" +
+            (f"; red, as they may be: {said(set(red) & may)}" if may else ""))
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--only")
@@ -143,9 +151,8 @@ def main():
                 print(f"NOTE of {len(plant['maybe'])} rows that may fail with it {len(extra)} did: {', '.join(sorted(extra)) or '-'}")
             continue
         bad += 1
-        print(f"FAIL {plant['name']}: not red: {', '.join(sorted(want - set(red))) or '-'}; red as well: "
-              f"{', '.join(sorted(set(red) - want)) or '-'}")
-        for name in sorted(set(red) - want):
+        print(f"FAIL {plant['name']}: {missed(plant, red)}")
+        for name in sorted(extra - set(plant.get("maybe", []))):
             print(f"    {name}: {red[name][:400]}")
         if not red:
             print("    " + "\n    ".join(out.splitlines()[-8:]))
