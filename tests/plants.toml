@@ -713,6 +713,9 @@ maybe = [
     "window.steady.copy",
     "window.secret",
     "window.secret.copy",
+    "window.files.copy",
+    "window.files.cut",
+    "window.files.move",
 ]
 
 [[plant]]
@@ -1243,6 +1246,9 @@ red = [
     "window.steady.copy",
     "window.secret",
     "window.secret.copy",
+    "window.files.copy",
+    "window.files.cut",
+    "window.files.move",
 ]
 
 [[plant]]
@@ -1294,6 +1300,9 @@ red = [
     "window.steady.copy",
     "window.secret",
     "window.secret.copy",
+    "window.files.copy",
+    "window.files.cut",
+    "window.files.move",
 ]
 
 [[plant]]
@@ -1465,7 +1474,11 @@ file = "ui/ui.lu"
 within = "fn clipped("
 edits = [["    } else if e.kind != horizon.PASTE_ENDED {", "    } else {"]]
 families = ["window"]
-red = ["window.field.paste.none", "window.copy"]
+red = [
+    "window.field.paste.none",
+    "window.copy",
+    "window.files.copy",
+]
 
 [[plant]]
 name = "take out of a field what was not kept"
@@ -1490,6 +1503,9 @@ red = [
     "window.copy.most",
     "window.field.cut.refused",
     "window.secret.copy",
+    "window.files.copy",
+    "window.files.cut",
+    "window.files.move",
 ]
 
 [[plant]]
@@ -1504,7 +1520,7 @@ red = ["window.copy.without"]
 name = "never end what was copied"
 file = "ui/ui.lu"
 within = "fn clipped("
-edits = [["        let _end = horizon.offer_end(mut u.k.client, horizon.OfferId { id: e.object })\n", ""]]
+edits = [["        // What was kept stays there.\n        let _end = horizon.offer_end(mut u.k.client, horizon.OfferId { id: e.object })\n", ""]]
 families = ["window"]
 red = ["window.steady.copy"]
 
@@ -1635,3 +1651,51 @@ within = "pub fn key("
 edits = [["(is_choice || is_check) && symbol == ENTER", "is_choice && symbol == ENTER"]]
 families = ["options"]
 red = ["options.check.enter"]
+
+[[plant]]
+name = "forget that files were cut"
+file = "ui/ui.lu"
+within = "fn clipped("
+edits = [["        u.was_cut = m.cut\n", ""]]
+families = ["window"]
+red = ["window.files.cut", "window.files.move"]
+
+[[plant]]
+name = "do not say that files were moved"
+file = "ui/ui.lu"
+within = "pub fn moved("
+edits = [["    let _moved = horizon.paste_moved(mut u.k.client, one)\n", ""]]
+families = ["window"]
+red = ["window.files.move"]
+
+[[plant]]
+name = "leave files cut that the user takes back"
+file = "ui/ui.lu"
+within = "pub fn take_back("
+edits = [["if u.cutting == 0 then return", "if u.cutting >= 0 then return"]]
+families = ["window"]
+red = ["window.files.cut"]
+
+[[plant]]
+name = "never tell that cut files are gone"
+file = "ui/ui.lu"
+within = "pub fn copy_files("
+edits = [["        u.cutting = one.id\n", ""]]
+families = ["window"]
+red = ["window.files.cut", "window.files.move"]
+
+[[plant]]
+name = "tell only the first of the files"
+file = "ui/ui.lu"
+within = "fn files_came("
+edits = [["                from = i + 1\n", "                from = i + 1\n                break\n"]]
+families = ["window"]
+red = ["window.files.copy", "window.files.cut", "window.files.move"]
+
+[[plant]]
+name = "forget that files were taken back before they were there"
+file = "ui/ui.lu"
+within = "pub fn take_back("
+edits = [["if u.is_cut_kept { withdraw(mut u) } else { u.is_regretted = true }", "if u.is_cut_kept { withdraw(mut u) }"]]
+families = ["window"]
+red = ["window.files.cut"]
