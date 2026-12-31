@@ -619,6 +619,12 @@ fn places(
     }
     for i in 0..v.nodes.len {
         let up = v.nodes[i].up
+        // What is drawn in an area has its places there, and the area is all that it is seen in.
+        if up >= 0 && v.nodes[up].kind == page.DRAWING {
+            let area = copy out[up]
+            (mut out).push(area)
+            continue
+        }
         if i == v.modal {
             x[i] = shifted(page.CENTRE, w.out[0], w.out[i])
             y[i] = shifted(page.CENTRE, h.out[0], h.out[i])

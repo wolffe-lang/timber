@@ -1,0 +1,95 @@
+//! What a program draws in an area: where it is, and what is drawn again when it changes.
+
+use timber.icons
+use timber.lay
+use timber.letters
+use timber.marks
+use timber.page
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS drawing.{name}")
+    } else {
+        print("FAIL drawing.{name} (got {got})")
+    }
+}
+
+// A curve of so many points, 64 apart, that turns at the point `turn`.
+fn curve(count: int, turn: int) -> List[int] {
+    var out = List[int]()
+    for i in 0..count {
+        (mut out).push(64 * i)
+        (mut out).push(64 * (20 + i % 3 + if i == turn then 10 else 0))
+    }
+    out
+}
+
+fn page_of(points: List[int], thick: int) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.space(mut v, 10)
+    page.drawing(mut v, "graph", "Graph", 400, 60)
+    page.shape(mut v, "axis", 0, 64 * 30, 64 * 400, 64, 0, theme.QUIET)
+    page.stroke(mut v, "curve", points, thick, theme.ACCENT)
+    page.end(mut v)
+    v
+}
+
+fn picture_of(v: page.Page, s: lay.Scale, t: theme.Theme) -> marks.Picture {
+    var p = copy v
+    assert(page.finish(mut p) == "")
+    let f = letters.face(s.num, s.den) else return marks.picture()
+    let places = lay.arrange(p, lay.px(s, 420), lay.px(s, 100), s, t, f)
+    var out = marks.picture()
+    var none = icons.none()
+    let style = marks.Style { theme: copy t, dark: true, scale: copy s }
+    marks.build(mut out, p, places, style, marks.untouched(), f, mut none)
+    icons.end(take none)
+    letters.end(take f)
+    out
+}
+
+fn parts(a: marks.Picture, b: marks.Picture) -> str {
+    var s = ""
+    for r in marks.changes(a, b) { s = s + "{r.x},{r.y} {r.w}x{r.h}; " }
+    s
+}
+
+fn main() -> int {
+    let t = theme.usual()
+    let one = lay.Scale { num: 1, den: 1 }
+    let two = lay.Scale { num: 2, den: 1 }
+    let half = lay.Scale { num: 3, den: 2 }
+
+    // The places of the points in the picture are the window's, in 256ths of a pixel.
+    let far = picture_of(page_of([64, 128, 96, 192], 64), one, t)
+    let wide = picture_of(page_of([64, 128, 96, 192], 64), half, t)
+    var s = ""
+    for p in [far, wide] {
+        let m = copy p.marks[p.marks.len - 1]
+        for n in 0..4 { s = s + "{marks.number_at(p, m.from + 4 * n)} " }
+        s = s + "{m.thick}; "
+    }
+    check("places", s, "256 3072 384 3328 256; 384 4608 576 4992 384; ")
+    let below = picture_of(page_of([-64, -128, 0, 0], 64), one, t)
+    let m = copy below.marks[below.marks.len - 1]
+    check(
+        "below.zero",
+        "{marks.number_at(below, m.from)} {marks.number_at(below, m.from + 4)}",
+        "-256 2048",
+    )
+
+    let long = picture_of(page_of(curve(70, -1), 64), one, t)
+    check("same", parts(long, picture_of(page_of(curve(70, -1), 64), one, t)), "")
+    // One point of 70: only the piece that it is in, which reaches to the 65th, where the next begins.
+    check("piece", parts(long, picture_of(page_of(curve(70, 10), 64), one, t)), "0,29 65x13; ")
+    check("longer", parts(long, picture_of(page_of(curve(75, -1), 64), one, t)), "63,29 12x4; ")
+    check("thicker", parts(long, picture_of(page_of(curve(70, -1), 128), one, t)), "0,28 71x6; ")
+    check(
+        "twice",
+        "{marks.changes(long, picture_of(page_of(curve(70, -1), 64), two, t)).len > 0}",
+        "true",
+    )
+    print("DONE drawing")
+    0
+}
