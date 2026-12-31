@@ -583,6 +583,11 @@ def window(server, wanted, quiet, failures):
         shutil.rmtree(at, ignore_errors=True)
     say("window.runner", wrong)
 
+    # Ctrl is a key too, of which the program is told, and it holds back a letter that comes in the same moment. Whether it does is luck.
+    # So Ctrl goes down first.
+    def with_ctrl(key):
+        return f"down ctrl\nwait answered\nkey {key}\nwait answered\nup ctrl\nwait answered\n"
+
     # A look at a program's memory takes a while, on a busy Mac seconds. So the program stands still for it as long as it takes, at
     # a pipe, and the scenario goes on when the program does, and not after some time.
     # The moves after a typed letter wake a program that would sleep over it: that is for other rows to find.
@@ -654,9 +659,10 @@ def window(server, wanted, quiet, failures):
     moves = [f"point {(20, 80)[n % 2]} 45\npause 4\n" for n in range(1600)]
     steps = "limit 60000\nwait windows 1\npause 500\n" + large + "".join(moves[:400]) + stand(1) + "".join(moves[400:]) + stand(2)
     # So does one that copies and pastes as often.
-    turns = [("key ctrl+c\n", "key ctrl+v\n")[n % 2] + "pause 4\n" for n in range(1600)]
-    copied = "limit 60000\nwait windows 1\npause 500\nkey tab\nkey down\nkey ctrl+c\nkey ctrl+v\n" + large
-    copied += "".join(turns[:400]) + stand(1) + "".join(turns[400:]) + stand(2)
+    turns = [("key c\n", "key v\n")[n % 2] + "pause 4\n" for n in range(1600)]
+    copied = "limit 60000\nwait windows 1\npause 500\nkey tab\nkey down\n" + with_ctrl("c") + with_ctrl("v") + large
+    for some, n in ((turns[:400], 1), (turns[400:], 2)):
+        copied += "down ctrl\nwait answered\n" + "".join(some) + "wait answered\nup ctrl\nwait answered\n" + stand(n)
     used = []
     for name, more, there, does in (("window.steady.used", [], "", steps), ("window.steady.own", ["poll"], "", steps),
                                     ("window.steady.font", [], fonts, steps), ("window.steady.copy", ["list"], "", copied)):
@@ -672,9 +678,13 @@ def window(server, wanted, quiet, failures):
         woke = [int(n) for n in re.findall(r"^woke (\d+)$", (at / "said").read_text(), re.M)]
         # So many that what a wake leaves behind would show. A slow machine takes several moves in at once.
         often = len(woke) == 2 and woke[1] - woke[0] >= 400
-        judge_memory(name, host, read, "" if often else ", too few wakes")
+        # And what it holds at the display server is no more than before, but for what is under way. An object that is left behind takes
+        # too little memory to be seen in that.
+        holds = [int(n) for n in re.findall(r"^holds (\d+)$", (at / "said").read_text(), re.M)]
+        even = len(holds) == 2 and holds[1] <= holds[0] + 4
+        judge_memory(name, host, read, ("" if often else ", too few wakes") + ("" if even else f", holds {holds} objects"))
         if not quiet:
-            print(f"NOTE {name}: woke {woke} times")
+            print(f"NOTE {name}: woke {woke} times, holds {holds} objects")
         shutil.rmtree(at, ignore_errors=True)
 
     # The server is killed under it. A program that is told so ends within two seconds. One that does not listen may go on, but
@@ -750,7 +760,8 @@ def window(server, wanted, quiet, failures):
     for name, times, more in (("window.copy.long", 15000, ""), ("window.copy.most", 60000, "false")):
         at = place()
         text = "a\u00e9\u20ac\U0001f43a" * times
-        steps = f"limit 20000\nwait windows 1\ncopy {text}\nkey tab\nkey down\nkey ctrl+v\nwait title pasted {len(text.encode())}\nkey ctrl+c\n"
+        steps = f"limit 20000\nwait windows 1\ncopy {text}\nkey tab\nkey down\nwait answered\n" + with_ctrl("v")
+        steps += f"wait title pasted {len(text.encode())}\nwait answered\n" + with_ctrl("c")
         host = play(at, steps + (f"wait title copied {more}\nwait clipboard {text}\n" if more else f"wait clipboard {text}{text}\n"), "list")
         try:
             code = host.wait(timeout=60)
@@ -764,7 +775,8 @@ def window(server, wanted, quiet, failures):
     at = place()
     between = Refused()
     relay(at / "relay", at / "server" / "display-1", says=between.says, hears=between.hears)
-    host = play(at, "wait windows 1\nkey tab\nkey ctrl+x\nkey enter\nwait title named name at /all/name\n", "field", through=at / "relay")
+    host = play(at, "wait windows 1\nkey tab\nwait answered\nkey end\nkey ctrl+a\nkey ctrl+x\nkey enter\nwait title named name at /all/name\n",
+                "field", "doze", through=at / "relay")
     try:
         code = host.wait(timeout=60)
     except subprocess.TimeoutExpired:
@@ -779,8 +791,8 @@ def window(server, wanted, quiet, failures):
     named_clip = re.search(r'"clipboard" => Known \{[^}]*digest: (\d+)', (ROOT / "horizon/app.lu").read_text(), re.S)
     ours, other = ((int(named_clip[1]) ^ x).to_bytes(8, "little") for x in (0, 1))
     relay(at / "relay", at / "server" / "display-1", says=lambda data: data.replace(ours, other))
-    host = play(at, "wait windows 1\ncopy before\nkey tab\nkey down\nkey ctrl+c\nwait title copied false\nkey ctrl+v\nwait title no clipboard\n"
-                    "wait clipboard before\n", "list", through=at / "relay")
+    host = play(at, "wait windows 1\ncopy before\nkey tab\nkey down\nwait answered\n" + with_ctrl("c") + "wait title copied false\nwait answered\n"
+                + with_ctrl("v") + "wait title no clipboard\nwait clipboard before\n", "list", through=at / "relay")
     try:
         code = host.wait(timeout=60)
     except subprocess.TimeoutExpired:

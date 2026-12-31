@@ -536,6 +536,12 @@ pub fn ready(mut u: Ui) {
 
 // ---- what happened
 
+// How many objects at the display server this program has. For rows.
+#[allow(w0315)] // only the tests use it
+pub(pkg) fn objects(u: Ui) -> int {
+    u.k.client.interfaces.len
+}
+
 fn plain(kind: int) -> Event {
     Event {
         kind: kind,

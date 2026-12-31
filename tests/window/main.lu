@@ -395,6 +395,7 @@ fn main() -> int {
                         },
                         "w" => {
                             print("woke {u.woken}")
+                            print("holds {ui.objects(u)}")
                             stands = true
                         },
                         "x" => { after = "x" },
