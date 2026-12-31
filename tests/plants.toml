@@ -1689,7 +1689,7 @@ file = "lay/lay.lu"
 within = "pub fn footer("
 edits = [["v.nodes[last].kind == page.ROW", "v.nodes[last].kind == page.LINE"]]
 families = ["modal", "scenes"]
-red = ["modal.tall.footer", "modal.tall.tab", "modal.tall.under", "scenes.tall-dark-1", "scenes.tall-dark-2", "scenes.tall-light-1", "scenes.tall-light-2"]
+red = ["modal.tall.footer", "modal.tall.again", "modal.tall.tab", "modal.tall.under", "scenes.tall-dark-1", "scenes.tall-dark-2", "scenes.tall-light-1", "scenes.tall-light-2"]
 
 [[plant]]
 name = "let what is scrolled out of a tall dialog be seen"
@@ -1721,7 +1721,7 @@ file = "hands/hands.lu"
 within = "pub fn scroll("
 edits = [["roll_sheet(mut h, now + notches * lay.px(h.scale, NOTCH_POINTS) + pixels)", "roll_sheet(mut h, now)"]]
 families = ["modal"]
-red = ["modal.tall.wheel", "modal.tall.end", "modal.tall.kept", "modal.tall.again", "modal.tall.whole"]
+red = ["modal.tall.wheel", "modal.tall.end", "modal.tall.kept", "modal.tall.whole"]
 
 [[plant]]
 name = "leave out the thumb of a scrolled dialog"
