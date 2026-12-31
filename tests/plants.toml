@@ -1835,3 +1835,42 @@ within = "pub fn set_dark("
 edits = [["    u.follows = false\n", ""]]
 families = ["window"]
 red = ["window.look.own"]
+
+[[plant]]
+name = "press the button that destroys from anywhere"
+file = "page/page.lu"
+within = "pub fn danger("
+edits = [["button(mut v, key, label, enabled, false)", "button(mut v, key, label, enabled, true)"]]
+families = ["danger"]
+red = ["danger.enter.elsewhere"]
+
+[[plant]]
+name = "start a dialog at the button that destroys"
+file = "page/page.lu"
+within = "pub fn finish("
+edits = [["                    v.nodes[v.modal].dangerous = true\n", ""]]
+families = ["danger"]
+red = ["danger.first", "danger.first.enter"]
+
+[[plant]]
+name = "let a dialog destroy without a Cancel"
+file = "page/page.lu"
+within = "pub fn finish("
+edits = [["if cancel == \"\" then return", "if false then return"]]
+families = ["danger"]
+red = ["danger.no.cancel"]
+
+[[plant]]
+name = "show no ring where the program named the button"
+file = "hands/hands.lu"
+within = "pub fn learn("
+edits = [["    if opens { h.ringed = true }\n", "    if opens && wanted == \"\" { h.ringed = true }\n"]]
+families = ["modal"]
+red = ["modal.focus.ring"]
+
+[[plant]]
+name = "write white on the dark mode's pink"
+file = "theme/default.theme"
+edits = [["on_danger = #1e1e2e", "on_danger = #ffffff"]]
+families = ["contrast"]
+red = ["contrast.dark.on_danger"]
