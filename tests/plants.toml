@@ -1684,6 +1684,54 @@ families = ["modal"]
 red = ["modal.restore"]
 
 [[plant]]
+name = "let the last row of a tall dialog be scrolled away"
+file = "lay/lay.lu"
+within = "pub fn footer("
+edits = [["v.nodes[last].kind == page.ROW", "v.nodes[last].kind == page.LINE"]]
+families = ["modal", "scenes"]
+red = ["modal.tall.footer", "modal.tall.tab", "modal.tall.under", "scenes.tall-dark-1", "scenes.tall-dark-2", "scenes.tall-light-1", "scenes.tall-light-2"]
+
+[[plant]]
+name = "let what is scrolled out of a tall dialog be seen"
+file = "lay/lay.lu"
+within = "fn places("
+edits = [["up == v.modal && over > 0 && i != foot", "up == v.modal && over > 0 && i != foot && i < 0"]]
+families = ["modal", "scenes"]
+red = ["modal.tall.under", "scenes.tall-dark-1", "scenes.tall-dark-2", "scenes.tall-light-1", "scenes.tall-light-2"]
+
+[[plant]]
+name = "leave what the keyboard goes to out of sight in a tall dialog"
+file = "hands/hands.lu"
+within = "fn step("
+edits = [["let _seen = show_spot(mut h, at)\n", ""]]
+families = ["modal"]
+red = ["modal.tall.tab"]
+
+[[plant]]
+name = "open a dialog where it was left"
+file = "hands/hands.lu"
+within = "fn change_layer("
+edits = [["if gone >= 0 { h.rolls[gone].shift = 0 }", "if gone >= 0 {}"]]
+families = ["modal"]
+red = ["modal.tall.again"]
+
+[[plant]]
+name = "keep the wheel from a tall dialog"
+file = "hands/hands.lu"
+within = "pub fn scroll("
+edits = [["roll_sheet(mut h, now + notches * lay.px(h.scale, NOTCH_POINTS) + pixels)", "roll_sheet(mut h, now)"]]
+families = ["modal"]
+red = ["modal.tall.wheel", "modal.tall.end", "modal.tall.kept", "modal.tall.again", "modal.tall.whole"]
+
+[[plant]]
+name = "leave out the thumb of a scrolled dialog"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["of_sheet_bar(mut p, places[i], s)\n", ""]]
+families = ["scenes"]
+red = ["scenes.tall-dark-1", "scenes.tall-dark-2", "scenes.tall-light-1", "scenes.tall-light-2"]
+
+[[plant]]
 name = "hide the window behind the dialog instead of dimming it"
 file = "marks/marks.lu"
 within = "pub fn build("
