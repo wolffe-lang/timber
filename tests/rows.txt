@@ -411,6 +411,10 @@ scenes.danger-dark-1
 scenes.danger-dark-2
 scenes.danger-light-1
 scenes.danger-light-2
+scenes.menu-dark-1
+scenes.menu-dark-2
+scenes.menu-light-1
+scenes.menu-light-2
 scenes.pressed-dark-1
 scenes.pressed-dark-2
 scenes.pressed-light-1

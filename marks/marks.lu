@@ -385,6 +385,19 @@ fn ring_around(mut p: Picture, at: pigment.Rect, around: pigment.Rect, radius: i
     add(mut p, take m)
 }
 
+// The sign of what is on, in a square of 16 points.
+fn tick(mut p: Picture, x: int, y: int, clip: pigment.Rect, s: Style, ink: int) {
+    for step in 0..9 {
+        let across = step + 3
+        let down = if step <= 3 then 7 + step else 13 - step
+        let left = lay.px(s.scale, across)
+        let top = lay.px(s.scale, down)
+        let wide = lay.px(s.scale, across + 2) - left
+        let high = lay.px(s.scale, down + 2) - top
+        shape(mut p, pigment.rect(x + left, y + top, wide, high), clip, 0, ink)
+    }
+}
+
 fn of_check(
     mut p: Picture,
     n: page.Node,
@@ -427,24 +440,7 @@ fn of_check(
         ring_around(mut p, o.at, around, radius, s)
     }
     if n.chosen {
-        for step in 0..9 {
-            let x = step + 3
-            let y = if step <= 3 then 7 + step else 13 - step
-            let from = lay.px(s.scale, x)
-            let above = lay.px(s.scale, y)
-            shape(
-                mut p,
-                pigment.rect(
-                    o.at.x + from,
-                    top + above,
-                    lay.px(s.scale, x + 2) - from,
-                    lay.px(s.scale, y + 2) - above,
-                ),
-                o.clip,
-                0,
-                colour(s, accent),
-            )
-        }
+        tick(mut p, o.at.x, top, o.clip, s, colour(s, accent))
     }
 }
 
