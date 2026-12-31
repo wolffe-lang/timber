@@ -306,6 +306,7 @@ red = [
     "window.steady.own",
     "window.steady.font",
     "window.steady.copy",
+    "window.steady.menu",
 ]
 
 [[plant]]
@@ -721,6 +722,15 @@ maybe = [
     "window.files.copy",
     "window.files.cut",
     "window.files.move",
+    "window.menu",
+    "window.menu.several",
+    "window.menu.submenu",
+    "window.menu.keys",
+    "window.menu.held",
+    "window.menu.held.submenu",
+    "window.menu.held.back",
+    "window.menu.long",
+    "window.steady.menu",
 ]
 
 [[plant]]
@@ -793,11 +803,7 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["    region part {\n", "    if true {\n"]]
 families = ["window"]
-red = [
-    "window.steady.used",
-    "window.steady.font",
-    "window.steady.copy",
-]
+red = ["window.steady.used", "window.steady.font", "window.steady.copy", "window.steady.menu"]
 
 [[plant]]
 name = "keep a little at every wake of a program's own wait"
@@ -1257,6 +1263,17 @@ red = [
     "window.look",
     "window.look.first",
     "window.look.own",
+    "window.menu",
+    "window.menu.several",
+    "window.menu.submenu",
+    "window.menu.keys",
+    "window.menu.held",
+    "window.menu.held.submenu",
+    "window.menu.held.back",
+    "window.menu.long",
+    "window.steady.menu",
+    "window.menu.away",
+    "window.menu.unasked",
 ]
 
 [[plant]]
@@ -1312,6 +1329,15 @@ red = [
     "window.files.cut",
     "window.files.move",
     "window.look.own",
+    "window.menu",
+    "window.menu.several",
+    "window.menu.submenu",
+    "window.menu.keys",
+    "window.menu.held",
+    "window.menu.held.submenu",
+    "window.menu.held.back",
+    "window.menu.long",
+    "window.steady.menu",
 ]
 
 [[plant]]
@@ -1515,6 +1541,7 @@ red = [
     "window.files.copy",
     "window.files.cut",
     "window.files.move",
+    "window.menu.keys",
 ]
 
 [[plant]]
@@ -1958,3 +1985,99 @@ within = "pub fn reopen("
 edits = [["        l.from = numbers[i * STATES + 2]\n", ""]]
 families = ["menu"]
 red = ["menu.pack"]
+
+[[plant]]
+name = "open a menu for a row that is not selected"
+file = "hands/menus.lu"
+within = "pub fn press_other("
+edits = [["if row >= 0 && is_chosen(h, at, row) {", "if row >= 0 {"]]
+families = ["ask"]
+red = ["ask.row.other"]
+
+[[plant]]
+name = "give up the selection for a menu"
+file = "hands/menus.lu"
+within = "pub fn press_other("
+edits = [["if row >= 0 && is_chosen(h, at, row) {", "if false {"]]
+families = ["ask"]
+red = ["ask.row.chosen"]
+
+[[plant]]
+name = "open a menu for what is behind a dialog"
+file = "hands/menus.lu"
+within = "pub fn press_other("
+edits = [["if h.modal.len > 0 then act(NOTHING) else on(ASKED", "if false then act(NOTHING) else on(ASKED"]]
+families = ["ask"]
+red = ["ask.dialog"]
+
+[[plant]]
+name = "open a menu again and again while its key is held"
+file = "hands/hands.lu"
+within = "pub fn key("
+edits = [["return if again then act(NOTHING) else ask_by_key(mut h)", "return ask_by_key(mut h)"]]
+families = ["ask"]
+red = ["ask.key.held"]
+
+[[plant]]
+name = "open a menu beside a row that is out of sight"
+file = "hands/menus.lu"
+within = "pub fn place_of("
+edits = [["return if pigment.is_empty(row) then copy h.spots[i].at else row", "return row"]]
+families = ["ask"]
+red = ["ask.place.unseen"]
+
+[[plant]]
+name = "do not follow the pointer into a menu while the button is held"
+file = "ui/menus.lu"
+within = "fn felt_menu("
+edits = [["if u.menus.holds {", "if false {"]]
+families = ["window"]
+red = ["window.menu.held", "window.menu.held.submenu"]
+
+[[plant]]
+name = "leave a menu on the screen when it is over"
+file = "ui/menus.lu"
+within = "fn tend("
+edits = [["    if u.menus.is == NO_MENU {\n        close_from(mut u, 0)\n", "    if u.menus.is == NO_MENU {\n"]]
+families = ["window"]
+red = ["window.menu", "window.menu.submenu", "window.menu.keys", "window.menu.held", "window.menu.held.submenu", "window.menu.held.back"]
+
+[[plant]]
+name = "keep the memory of a menu that was closed"
+file = "ui/sheet.lu"
+within = "fn renew("
+edits = [["        forget_pool(mut k, mut s)\n", ""]]
+families = ["window"]
+red = ["window.steady.menu"]
+
+[[plant]]
+name = "do not say that a menu was closed from outside"
+file = "ui/menus.lu"
+within = "fn heed_menu("
+edits = [["return over(mut u, CLOSED, -1)", "let _said = over(mut u, CLOSED, -1)"]]
+families = ["window"]
+red = ["window.menu.away", "window.menu.unasked"]
+
+[[plant]]
+name = "put every level of a menu beside the window"
+file = "ui/menus.lu"
+within = "fn put_popup("
+edits = [["id: if n == 0 then u.sheet.surface.id else u.menus.shown[n - 1].sheet.surface.id", "id: u.sheet.surface.id"]]
+families = ["window"]
+red = ["window.menu.submenu", "window.menu.held.submenu", "window.menu.keys"]
+
+[[plant]]
+name = "let keys through a menu to the window"
+file = "ui/menus.lu"
+within = "fn felt_menu("
+edits = [["if m.press == horizon.PRESS_RELEASED then return plain(NOTHING)", "if m.press != horizon.PRESS_RELEASED then return plain(PASSED)"]]
+families = ["window"]
+red = ["window.menu", "window.menu.several", "window.menu.keys"]
+
+[[plant]]
+name = "open a menu on a window that is not on the screen yet"
+file = "ui/menus.lu"
+within = "fn tend("
+edits = [["        if under == 0 { break }\n", ""]]
+families = ["window"]
+red = ["window.menu.unasked"]
