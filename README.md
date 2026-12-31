@@ -5,9 +5,9 @@ The toolkit of aurora, a desktop for [PAX](https://github.com/wolffe-lang/pax), 
 the one theme that every program shares, and draws again only what changed.
 
 **Status: early.** A program can open one window at the display server of [horizon](https://github.com/wolffe-lang/horizon),
-with boxes, texts, buttons and lists that the pointer and the keyboard use, in dark or light. A list may have millions of
-rows, since only those in sight are described. There are no column headers, fields or menus yet, and a plain frame stands for
-every icon. Nothing has run on PAX. Names will change, so do not depend on it yet.
+with boxes, text, icons, buttons, fields, progress bars, and lists and grids in dark or light. A list may have millions of
+rows, since only those in sight are described. Lists can have column headings. There are no menus yet. Nothing has run on
+PAX. Names will change, so do not depend on it yet.
 
 ```wolf
 var v = page.page(theme.STRIP)
@@ -17,6 +17,10 @@ page.button(mut v, "cancel", "Cancel", true, false)
 page.button(mut v, "save", "Save", true, true)
 page.end(mut v)
 ```
+
+Use `page.progress(mut v, "copy", "Copying files", "12 copied", 12, 0, page.FILL)` to show work in progress. Pass a
+positive total to show how much is done. With no known total, the bar stays empty and the detail can still count the work.
+A change to the counts that leaves the same pixels does not damage the picture. Use a separate button to offer Cancel.
 
 ## How it works
 
