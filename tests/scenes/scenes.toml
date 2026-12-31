@@ -447,7 +447,7 @@ draw = [
     "picture 128 72 32 file tone1 tone2 255",
     "picture 8 112 64 folder folder1 folder2 255",
     "picture 80 112 64 file.image tone1 tone2 128",
-    "icon 152 128 32 quiet 255",
+    "icon 152 112 32 quiet 255",
 ]
 
 [[scene]]
