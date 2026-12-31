@@ -1878,3 +1878,83 @@ file = "theme/default.theme"
 edits = [["on_danger = #1e1e2e", "on_danger = #ffffff"]]
 families = ["contrast"]
 red = ["contrast.dark.on_danger"]
+
+[[plant]]
+name = "take an item name twice in a menu"
+file = "menu/menu.lu"
+within = "pub fn fault("
+edits = [["        there[name] = true\n", ""]]
+families = ["menu"]
+red = ["menu.fault.twice"]
+
+[[plant]]
+name = "count what is in a submenu among the items beside it"
+file = "menu/menu.lu"
+within = "pub fn within("
+edits = [["i = m.items[i].past", "i += 1"]]
+families = ["menu"]
+red = ["menu.within", "menu.within.submenu", "menu.long", "menu.place", "menu.place.scale", "menu.keys", "menu.keys.submenu", "menu.pointer", "menu.release"]
+
+[[plant]]
+name = "choose an item that is disabled"
+file = "menu/open.lu"
+within = "fn is_able("
+edits = [["o.menu.items[n].enabled && o.menu.items[n].kind != LINE", "o.menu.items[n].kind != LINE"]]
+families = ["menu"]
+red = ["menu.keys.submenu"]
+
+[[plant]]
+name = "leave a submenu open beside another item"
+file = "menu/open.lu"
+within = "fn choose("
+edits = [["    if o.levels[depth].at != i { cut(mut o, depth + 1) }\n", ""]]
+families = ["menu"]
+red = ["menu.pointer", "menu.pointer.submenu", "menu.pointer.leave"]
+
+[[plant]]
+name = "close a submenu on the way to it"
+file = "menu/open.lu"
+within = "pub fn point("
+edits = [["was < 0 || o.levels.len > depth + 1", "was < 0"]]
+families = ["menu"]
+red = ["menu.pointer"]
+
+[[plant]]
+name = "open a submenu only on a click"
+file = "menu/open.lu"
+within = "pub fn point("
+edits = [["if o.menu.items[n].kind == SUBMENU {", "if false {"]]
+families = ["menu"]
+red = ["menu.pointer", "menu.pointer.submenu", "menu.pointer.leave", "menu.release"]
+
+[[plant]]
+name = "do not scroll a menu to the chosen item"
+file = "menu/open.lu"
+within = "fn go("
+edits = [["            show(mut o, depth)\n", ""]]
+families = ["menu"]
+red = ["menu.scroll.keys"]
+
+[[plant]]
+name = "begin the search for a letter at the first item"
+file = "menu/open.lu"
+within = "pub fn types("
+edits = [["let from = o.levels[depth].at", "let from = -1"]]
+families = ["menu"]
+red = ["menu.letters"]
+
+[[plant]]
+name = "draw the sign of an item that is off"
+file = "marks/menus.lu"
+within = "fn of_choice("
+edits = [["item.checked && item.kind == menu.CHECK", "item.kind == menu.CHECK || item.kind == menu.ACTION"]]
+families = ["scenes"]
+red = ["scenes.menu-dark-1", "scenes.menu-dark-2", "scenes.menu-light-1", "scenes.menu-light-2"]
+
+[[plant]]
+name = "forget how far a kept menu is scrolled"
+file = "menu/pack.lu"
+within = "pub fn reopen("
+edits = [["        l.from = numbers[i * STATES + 2]\n", ""]]
+families = ["menu"]
+red = ["menu.pack"]
