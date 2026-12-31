@@ -1,6 +1,10 @@
 //! A menu as a value: what is in what, and what is wrong with it.
 
+use timber.hands
+use timber.lay
+use timber.letters
 use timber.menu
+use timber.theme
 
 fn check(name: str, got: str, want: str) {
     if got == want {
@@ -20,6 +24,149 @@ fn one(name: str, label: str) -> menu.Menu {
     var m = menu.menu()
     menu.item(mut m, name, label, "", true)
     m
+}
+
+// Each open level: what is chosen in it, and how far it is scrolled.
+fn told(o: menu.Open) -> str {
+    var s = ""
+    for l in o.levels {
+        s = s + (if l.at < 0 then "-" else o.menu.items[l.rows[l.at]].name)
+        s = s + (if l.from == 0 then " " else "@{l.from} ")
+    }
+    s
+}
+
+// All that there is to say of it.
+fn whole(o: menu.Open) -> str {
+    var s = told(o)
+    for i in o.menu.items {
+        s = s +
+            "{i.kind} {i.up} {i.past} {i.name} {i.label} {i.shortcut} {i.enabled} {i.checked} {i.danger}, "
+    }
+    for l in o.levels {
+        s = s + "{l.up} {l.rows.len} {l.wide}x{l.high} {l.seen} {l.from} {l.signs}, "
+    }
+    s
+}
+
+fn opened(m: menu.Menu) {
+    let f = letters.face(1, 1) else return
+    let t = theme.usual()
+    let s = lay.Scale { num: 1, den: 1 }
+    // Rows of 28 between rooms of 5, a line of 9. Letters are 8 wide: 5 + 8 + 20 for signs + 9 letters + 24 + 6 letters + 8 + 5.
+    var o = menu.open(m, false, s, t, f)
+    var tops = ""
+    for y in o.levels[0].tops { tops = tops + "{y} " }
+    check("place", "{o.levels[0].wide}x{o.levels[0].high}, {tops}", "190x103, 5 33 61 70 98 ")
+    var twice = menu.open(m, false, lay.Scale { num: 2, den: 1 }, t, f)
+    check("place.scale", "{twice.levels[0].tops[1]} {twice.levels[0].high}", "66 206")
+
+    // By key: around the ends, past the line; into a submenu and back.
+    o = menu.open(m, true, s, t, f)
+    var way = told(o)
+    for symbol in [
+        hands.DOWN,
+        hands.DOWN,
+        hands.DOWN,
+        hands.UP,
+        hands.HOME,
+        hands.RIGHT,
+        hands.END,
+        hands.UP,
+    ] {
+        let _k = menu.key(mut o, symbol, s, t, f)
+        way = way + told(o)
+    }
+    check("keys", way, "open with hidden open hidden open open hidden with ")
+    way = ""
+    for symbol in [
+        hands.RIGHT,
+        hands.DOWN,
+        hands.ENTER,
+        hands.LEFT,
+        hands.UP,
+        hands.ESCAPE,
+        hands.LEFT,
+    ] {
+        let _k = menu.key(mut o, symbol, s, t, f)
+        way = way + told(o) + "| "
+    }
+    // What is in the deepest one is disabled, so nothing in it is chosen, and the keys stay with the one above.
+    check(
+        "keys.submenu",
+        way,
+        "with with.a | with with.more | with with.more - | with with.more | with with.a | with | with | ",
+    )
+    let over = menu.key(mut o, hands.ESCAPE, s, t, f)
+    check("keys.escape", "{over.kind}", "{menu.CLOSED}")
+    let _home = menu.key(mut o, hands.HOME, s, t, f)
+    let chosen = menu.key(mut o, hands.ENTER, s, t, f)
+    check("keys.enter", "{chosen.kind} {chosen.item}", "{menu.CHOSE} 0")
+
+    // The next that begins with it, in either case, from the chosen one on.
+    way = ""
+    for text in ["o", "O", "h", "x", " "] {
+        let _t = menu.types(mut o, text)
+        way = way + told(o)
+    }
+    check("letters", way, "with open hidden hidden hidden ")
+
+    // The pointer: a submenu opens when it is pointed at, stays open over a line, and closes at another item.
+    way = ""
+    for y in [10, 40, 65, 66, 2, 75] {
+        let _p = menu.point(mut o, 0, y, s, t, f)
+        way = way + told(o) + "| "
+    }
+    check("pointer", way, "open | with - | with - | with - | with - | hidden | ")
+    let _with = menu.point(mut o, 0, 40, s, t, f)
+    let _more = menu.point(mut o, 1, 10, s, t, f)
+    check("pointer.submenu", told(o), "with with.a ")
+    let _out = menu.leave(mut o)
+    check("pointer.leave", told(o), "with - ")
+    let none = menu.release(o, 0, 40)
+    let line = menu.release(o, 0, 65)
+    let one = menu.release(o, 1, 10)
+    check("release", "{none.kind} {line.kind} {one.kind} {one.item}", "0 0 {menu.CHOSE} 2")
+
+    let late = menu.point(mut o, 5, 10, s, t, f)
+    let gone = menu.release(o, 5, 10)
+    menu.given(mut o, 5, 10)
+    check("late", "{late.kind} {gone.kind} {menu.scroll(mut o, 5, 10)}", "0 0 false")
+
+    // Less room than it needs: it scrolls to what is chosen, and shows the room beyond the last and the first.
+    var long = menu.menu()
+    for i in 0..1000 { menu.item(mut long, "f{i}", "Font {i}", "", true) }
+    o = menu.open(long, true, s, t, f)
+    menu.given(mut o, 0, 100)
+    way = told(o)
+    for symbol in [hands.DOWN, hands.DOWN, hands.DOWN, hands.UP, hands.END, hands.DOWN] {
+        let _k = menu.key(mut o, symbol, s, t, f)
+        way = way + told(o)
+    }
+    check("scroll.keys", way, "f0 f1 f2 f3@17 f2@17 f999@27910 f0 ")
+    let down = menu.scroll(mut o, 0, 50)
+    let row = menu.row_at(o.levels[0], 0)
+    let far = menu.scroll(mut o, 0, 1000000)
+    let end = o.levels[0].from
+    let no = menu.scroll(mut o, 0, 1)
+    check("scroll", "{down} {row} {far} {end} {no}", "true 1 true 27910 false")
+
+    // As numbers and bytes, and back: the same menu, with the same levels open.
+    o = menu.open(m, true, s, t, f)
+    for symbol in [hands.DOWN, hands.RIGHT, hands.DOWN] {
+        let _k = menu.key(mut o, symbol, s, t, f)
+    }
+    menu.given(mut o, 0, 50)
+    let was = whole(o)
+    var numbers = List[int]()
+    var bytes = List[byte]()
+    var levels = List[int]()
+    menu.pack(m, mut numbers, mut bytes)
+    menu.note(o, mut levels)
+    let back = whole(menu.reopen(menu.unpack(numbers, bytes), levels, s, t, f))
+    menu.pack(m, mut numbers, mut bytes)
+    check("pack", if back == was && was.len > 100 then "same {numbers.len}" else back, "same 56")
+    letters.end(take f)
 }
 
 fn main() -> int {
@@ -64,6 +211,7 @@ fn main() -> int {
     menu.item(mut long, "bottom", "Bottom", "", true)
     for _ in 0..40 { menu.end(mut long) }
     check("long", menu.fault(long) + "{menu.within(long, -1).len}", "5001")
+    opened(m)
     print("DONE menu")
     0
 }

@@ -1,0 +1,89 @@
+// A menu and what is open of it as plain numbers and bytes. Whoever keeps a menu for longer than the turn in which it was said keeps
+// it like this: a value would end with the turn.
+
+use timber.lay
+use timber.letters
+use timber.theme
+
+// How many numbers there are for an item: kind, submenu, end, three lengths, and three signs in one.
+const PARTS: int = 7
+
+// And for a level: its submenu, the chosen row, how far it is scrolled, and how high it is seen.
+const STATES: int = 4
+
+fn put_text(mut bytes: List[byte], s: str) -> int {
+    let b = s.bytes()
+    for x in b { (mut bytes).push(x) }
+    b.len
+}
+
+/// Write a menu into these lists, in the place of what was in them.
+pub fn pack(m: Menu, mut numbers: List[int], mut bytes: List[byte]) {
+    (mut numbers).reset()
+    (mut bytes).reset()
+    for i in 0..m.items.len {
+        (mut numbers).push(m.items[i].kind)
+        (mut numbers).push(m.items[i].up)
+        (mut numbers).push(m.items[i].past)
+        (mut numbers).push(put_text(mut bytes, m.items[i].name))
+        (mut numbers).push(put_text(mut bytes, m.items[i].label))
+        (mut numbers).push(put_text(mut bytes, m.items[i].shortcut))
+        (mut numbers).push(
+            (if m.items[i].enabled then 1 else 0) |
+                (if m.items[i].checked then 2 else 0) |
+                (if m.items[i].danger then 4 else 0),
+        )
+    }
+}
+
+/// The menu that `pack` wrote.
+pub fn unpack(numbers: List[int], bytes: List[byte]) -> Menu {
+    var m = menu()
+    var from = 0
+    for i in 0..numbers.len / PARTS {
+        let at = i * PARTS
+        var texts = List[str]()
+        for k in 3..6 {
+            let to = from + numbers[at + k]
+            (mut texts).push(str_from_utf8(bytes[from..to]) else "")
+            from = to
+        }
+        let signs = numbers[at + 6]
+        (mut m.items).push(Item {
+            kind: numbers[at],
+            up: numbers[at + 1],
+            past: numbers[at + 2],
+            name: copy texts[0],
+            label: copy texts[1],
+            shortcut: copy texts[2],
+            enabled: signs & 1 != 0,
+            checked: signs & 2 != 0,
+            danger: signs & 4 != 0,
+        })
+    }
+    m
+}
+
+/// Write which levels are open and what is chosen in them into this list, in the place of what was in it.
+pub fn note(o: Open, mut numbers: List[int]) {
+    (mut numbers).reset()
+    for i in 0..o.levels.len {
+        (mut numbers).push(o.levels[i].up)
+        (mut numbers).push(o.levels[i].at)
+        (mut numbers).push(o.levels[i].from)
+        (mut numbers).push(o.levels[i].seen)
+    }
+}
+
+/// The menu open again as `note` wrote it.
+pub fn reopen(m: Menu, numbers: List[int], s: lay.Scale, t: theme.Theme, f: letters.Face) -> Open {
+    var o = Open { menu: copy m, levels: List[Level]() }
+    for i in 0..numbers.len / STATES {
+        var l = level(o.menu, numbers[i * STATES], s, t, f)
+        l.at = numbers[i * STATES + 1]
+        l.from = numbers[i * STATES + 2]
+        l.seen = numbers[i * STATES + 3]
+        (mut o.levels).push(l)
+    }
+    o
+}
