@@ -1,0 +1,10 @@
+//! A program that uses `page`, to be built without a warning.
+
+use timber.page
+use timber.theme
+
+fn main() -> int {
+    let v = page.page(theme.SHEET)
+    print("{v.nodes.len}")
+    0
+}

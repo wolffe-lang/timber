@@ -13,7 +13,8 @@ that all three engines accept.
 A program prints PASS or FAIL for each row, and DONE at its end. tests/rows.txt names every row there is, and each must be
 printed once by each engine; any difference between what two engines print is a failure. The families `changes` and `lay` run once
 more natively, for much longer. The family `scenes` prints pictures, natively only, and each must be the one in
-tests/scenes/goldens. The family `contrast` is tools/check-theme.
+tests/scenes/goldens. The family `contrast` is tools/check-theme. The family `user` has a small program for each module, which must
+build without a warning, since whoever uses timber gets the warnings of its source too.
 The family `window` runs a small program against the display server without a screen, given with --server
 (tools/build-server makes it): each row of tests/window/rows.toml is a file of steps for the server, and four rows are
 written here.
@@ -165,6 +166,28 @@ def scenes(wanted, failures):
             a, b = made[name].splitlines(), want.splitlines()
             first = next((n for n, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
             failures.append(f"native scenes: {name} (got another picture, first in its row {first - 1})")
+
+
+def users(wanted, failures):
+    home = stage("user")
+    programs = {x.stem: x.read_text() for x in home.glob("*.lu")}
+    for path in home.glob("*.lu"):
+        path.unlink()
+    modules = {x.name for x in ROOT.iterdir() if x.is_dir() and any(x.glob("*.lu"))}
+    for name in sorted({"user." + x for x in modules | set(programs)} ^ set(wanted)):
+        failures.append(f"native user: {name} is not both a row and a module")
+    for name in wanted:
+        module = name[5:]
+        if module not in programs:
+            failures.append(f"native user: {name} (got no program that uses it)")
+            continue
+        (home / "main.lu").write_text(programs[module])
+        # From the cache nothing would be said again.
+        got = run([tool("wolf"), "build", "--no-cache", "main.lu", "-o", "main.bin"], home)
+        said = re.findall(r"^(?:warning|error)\[.*\n.*", got.stdout + got.stderr, re.M)
+        if got.returncode or said:
+            what = "; ".join(" ".join(x.split()) for x in said) or f"exit {got.returncode}"
+            failures.append(f"native user: {name} (got {what[:600]})")
 
 
 def until(done, seconds=5, pause=0.02):
@@ -924,6 +947,11 @@ def main():
                 print("NOTE scenes were not run: only the native build draws them")
                 continue
             scenes(rows[family], failures)
+        elif family == "user":
+            if "native" not in engines:
+                print("NOTE user was not run: only the compiler warns")
+                continue
+            users(rows[family], failures)
         else:
             plain(family, engines, rows[family], failures)
         count += len(rows[family])

@@ -1,0 +1,9 @@
+//! A program that uses `edit`, to be built without a warning.
+
+use timber.edit
+
+fn main() -> int {
+    let e = edit.edit("text")
+    print(edit.text(e))
+    0
+}

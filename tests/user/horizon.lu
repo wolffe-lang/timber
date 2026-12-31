@@ -1,0 +1,8 @@
+//! A program that uses `horizon`, to be built without a warning.
+
+use timber.horizon
+
+fn main() -> int {
+    print(horizon.name_of(1))
+    0
+}

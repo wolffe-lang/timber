@@ -1,0 +1,9 @@
+//! A program that uses `marks`, to be built without a warning.
+
+use timber.marks
+
+fn main() -> int {
+    let p = marks.picture()
+    print("{p.marks.len}")
+    0
+}

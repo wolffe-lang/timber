@@ -1,0 +1,9 @@
+//! A program that uses `theme`, to be built without a warning.
+
+use timber.theme
+
+fn main() -> int {
+    let t = theme.usual()
+    print("{theme.measure(t, theme.ROW)}")
+    0
+}

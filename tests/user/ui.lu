@@ -1,0 +1,8 @@
+//! A program that uses `ui`, to be built without a warning.
+
+use timber.ui
+
+fn main() -> int {
+    print("{ui.KEY}")
+    0
+}

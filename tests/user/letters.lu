@@ -1,0 +1,9 @@
+//! A program that uses `letters`, to be built without a warning.
+
+use timber.letters
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    letters.end(take f)
+    0
+}
