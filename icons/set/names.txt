@@ -1,5 +1,6 @@
 badge.broken both
 badge.link both
+check outline
 chevron.down outline
 chevron.right outline
 close outline
