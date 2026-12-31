@@ -1,0 +1,90 @@
+//! A button that destroys: pressed only by whoever means it.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS danger.{name}")
+    } else {
+        print("FAIL danger.{name} (got {got})")
+    }
+}
+
+fn hit(a: hands.Act) -> str {
+    if a.kind == hands.PRESSED then a.path else "kind {a.kind}"
+}
+
+// A page with one, or a dialog over it with one, whose program says nothing about danger.
+fn page_of(asks: bool, cancel: str, enabled: bool) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.field(mut v, "name", "Name", "", 0, 0, "", 100)
+    page.check(mut v, "sure", "Sure", false, true)
+    page.danger(mut v, "erase", "Erase", enabled)
+    if asks {
+        page.dialog(mut v, "ask", "Erase it?", cancel, 160, false)
+        page.danger(mut v, "erase", "Erase", true)
+        page.button(mut v, "back", "Back", true, false)
+        page.end(mut v)
+    }
+    v
+}
+
+fn show(mut h: hands.Hands, v: page.Page, t: theme.Theme, f: letters.Face) -> str {
+    var p = copy v
+    let bad = page.finish(mut p)
+    if bad != "" then return bad
+    let s = lay.Scale { num: 1, den: 1 }
+    let places = lay.arrange(p, 240, 180, s, t, f)
+    let _again = hands.learn(mut h, p, places, s, t)
+    ""
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+    var h = hands.hands()
+    let _page = show(mut h, page_of(false, "", true), t, f)
+    // Nobody has the keyboard, then the field, then the box.
+    var way = hit(hands.key(mut h, hands.ENTER, 0, false))
+    hands.give(mut h, "/name")
+    way = way + ", " + hit(hands.key(mut h, hands.ENTER, 0, false))
+    hands.give(mut h, "/sure")
+    way = way + ", " + hit(hands.key(mut h, hands.ENTER, 0, false))
+    check(
+        "enter.elsewhere",
+        way,
+        "kind {hands.UNUSED}, kind {hands.SUBMITTED}, kind {hands.UNUSED}",
+    )
+    let _tab = hands.key(mut h, hands.TAB, 0, false)
+    check("tab", hands.focused(h), "/erase")
+    check("enter", hit(hands.key(mut h, hands.ENTER, 0, false)), "/erase")
+    check("space", hit(hands.key(mut h, 32, 0, false)), "/erase")
+    let _over = hands.move_to(mut h, 10, 56)
+    let _down = hands.press(mut h, 0, 1)
+    check("pointer", hit(hands.release(mut h)), "/erase")
+    let _off = show(mut h, page_of(false, "", false), t, f)
+    let _again = hands.press(mut h, 0, 2)
+    check("disabled", hit(hands.release(mut h)), "kind {hands.NOTHING}")
+
+    var asked = hands.hands()
+    let _asks = show(mut asked, page_of(true, "back", true), t, f)
+    check("first", hands.focused(asked), "/ask/back")
+    check("first.enter", hit(hands.key(mut asked, hands.ENTER, 0, false)), "/ask/back")
+    check(
+        "no.cancel",
+        show(mut asked, page_of(true, "", true), t, f),
+        "/ask: a dialog that can destroy something has no Cancel",
+    )
+    check(
+        "cancel.destroys",
+        show(mut asked, page_of(true, "erase", true), t, f),
+        "/ask/erase: Cancel must not destroy anything",
+    )
+    letters.end(take f)
+    print("DONE danger")
+    0
+}
