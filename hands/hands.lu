@@ -67,6 +67,9 @@ pub const CUTS: int = 17
 /// What was copied is wanted in a field.
 pub const PASTES: int = 18
 
+/// A menu is asked for: about a row, a control, or the window if there is no path.
+pub const ASKED: int = 19
+
 /// The key Home.
 pub const HOME: int = 1114186
 
@@ -1383,6 +1386,9 @@ fn inside_layer(h: Hands, take a: Act) -> Act {
 pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
     h.by_key = true
     let held = modifiers & (SHIFT | CTRL | ALT | SUPER)
+    if symbol == MENU_KEY && held == 0 || symbol == F10 && held == SHIFT {
+        return if again then act(NOTHING) else ask_by_key(mut h)
+    }
     if symbol == TAB && held & (CTRL | ALT | SUPER) == 0 {
         let a = step(mut h, if held & SHIFT != 0 then -1 else 1)
         return inside_layer(h, take a)
