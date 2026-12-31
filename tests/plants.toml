@@ -588,7 +588,7 @@ red = ["hands.give.ring"]
 name = "give the keyboard to a disabled control"
 file = "hands/hands.lu"
 within = "fn takes_keys("
-edits = [["is_stop(v.nodes[i].kind) && v.nodes[i].enabled &&", "is_stop(v.nodes[i].kind) &&"]]
+edits = [["is_stop(v.nodes[i].kind) && enabled(v.nodes[i]) &&", "is_stop(v.nodes[i].kind) &&"]]
 families = ["hands"]
 red = ["hands.give.disabled"]
 
@@ -1595,3 +1595,43 @@ within = "pub fn build("
 edits = [["colour(s, theme.DIM)", "colour(s, theme.SHEET)"]]
 families = ["scenes"]
 red = ["scenes.installer-dark-1", "scenes.installer-dark-2", "scenes.installer-light-1", "scenes.installer-light-2"]
+
+[[plant]]
+name = "take the check mark off a checked setting"
+file = "marks/marks.lu"
+within = "fn of_check("
+edits = [["if n.chosen {", "if n.chosen && side < 0 {"]]
+families = ["scenes"]
+red = ["scenes.options-dark-1", "scenes.options-dark-2", "scenes.options-light-1", "scenes.options-light-2"]
+
+[[plant]]
+name = "stop at a disabled option instead of moving past it"
+file = "hands/hands.lu"
+within = "fn choice_key("
+edits = [["if !h.spots[group + 1 + index].enabled { continue }", "if !h.spots[group + 1 + index].enabled { return act(NOTHING) }"]]
+families = ["options"]
+red = ["options.choice.right", "options.choice.wrap", "options.choice.new.value"]
+
+[[plant]]
+name = "let Tab visit every option separately"
+file = "hands/hands.lu"
+within = "fn is_stop("
+edits = [["kind == page.CHOICE", "kind == page.CHOICE || kind == page.OPTION"]]
+families = ["options"]
+red = ["options.choice.single"]
+
+[[plant]]
+name = "report the option path instead of the choice path on a click"
+file = "hands/hands.lu"
+within = "pub fn release("
+edits = [["on(PRESSED, path_at(h, group), -1, index)", "on(PRESSED, path_at(h, over), -1, index)"]]
+families = ["options"]
+red = ["options.choice.pointer"]
+
+[[plant]]
+name = "toggle a check box on Enter"
+file = "hands/hands.lu"
+within = "pub fn key("
+edits = [["h.spots[at].kind == page.CHECK && symbol != SPACE", "h.spots[at].kind == page.CHECK && symbol != SPACE && symbol != ENTER"]]
+families = ["options"]
+red = ["options.check.enter"]
