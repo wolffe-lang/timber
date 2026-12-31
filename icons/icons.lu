@@ -270,6 +270,11 @@ pub fn is_folder(name: str) -> bool {
     name == "folder" || name.starts_with("folder.")
 }
 
+/// Whether there is something to take. Asking costs no memory, so a window may ask at every turn.
+pub fn has_said(k: Icons) -> bool {
+    k.said.len > 0
+}
+
 /// What was wrong since this was last asked.
 pub fn take_said(mut k: Icons) -> List[str] {
     let out = copy k.said
