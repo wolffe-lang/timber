@@ -403,6 +403,7 @@ window.steady
 window.steady.used
 window.steady.own
 window.steady.font
+window.steady.copy
 window.server.gone
 window.server.gone.list
 window.lazy
@@ -414,6 +415,7 @@ window.copy
 window.copy.long
 window.copy.most
 window.copy.without
+window.field.cut.refused
 window.font
 window.font.scale
 window.font.none
