@@ -25,6 +25,11 @@ fn ink_of(c: int) -> pigment.Color {
     pigment.rgba(c >> 16 & 255, c >> 8 & 255, c & 255, c >> 24)
 }
 
+// The same colour with nothing seen through it.
+fn solid(c: int) -> pigment.Color {
+    pigment.rgba(c >> 16 & 255, c >> 8 & 255, c & 255, 255)
+}
+
 fn faded(c: int, strength: int) -> int {
     ((c >> 24) * strength * 2 + 255) / 510 << 24 | c & 0xffffff
 }
@@ -78,8 +83,8 @@ fn picture(mut b: pigment.Bitmap, a: pigment.Area, m: marks.Mark, mut files: ico
     if id < 0 then return false
     // pigment's tones are opaque; how much of the picture shows is the tone's alpha with the mark's strength.
     let tones = pigment.Tones {
-        one: ink_of(m.ink | 0xff000000),
-        two: ink_of(m.second | 0xff000000),
+        one: solid(m.ink),
+        two: solid(m.second),
     }
     let alpha = faded(m.ink, m.thick) >> 24
     pigment.draw_icon(
