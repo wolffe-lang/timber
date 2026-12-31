@@ -1,0 +1,97 @@
+//! What a menu is asked for: a row, a control or the window, with the other button and with the keys.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.pick
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS ask.{name}")
+    } else {
+        print("FAIL ask.{name} (got {got})")
+    }
+}
+
+fn told(a: hands.Act) -> str {
+    let what = if a.kind == hands.ASKED {
+        "asked"
+    } else if a.kind == hands.PICKED {
+        (if a.how == pick.NONE then "picked none" else "picked")
+    } else if a.kind == hands.NOTHING {
+        "nothing"
+    } else {
+        "kind {a.kind}"
+    }
+    "{what} {a.path} {a.index}"
+}
+
+// Ten rows, of which four are in sight, with a button below them and nothing below that. Perhaps a dialog over it.
+fn page_of(chosen: pick.Pick, asks: bool) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.list(mut v, "files", "Files", 10, chosen.lead, 28, page.box(page.FILL, 112))
+    for i in 0..10 {
+        page.item(mut v, i, pick.has(chosen, i), 0)
+        page.text(mut v, "name", "row {i}", page.look(theme.TEXT))
+        page.end(mut v)
+    }
+    page.end(mut v)
+    page.button(mut v, "open", "Open", true, true)
+    if asks {
+        page.dialog(mut v, "sure", "Sure?", "no", 100, false)
+        page.button(mut v, "no", "No", true, false)
+        page.end(mut v)
+    }
+    v
+}
+
+fn show(mut h: hands.Hands, v: page.Page, t: theme.Theme, f: letters.Face) {
+    var p = copy v
+    assert(page.finish(mut p) == "")
+    let s = lay.Scale { num: 1, den: 1 }
+    let places = lay.arrange(p, 240, 180, s, t, f)
+    let _again = hands.learn(mut h, p, places, s, t)
+}
+
+fn press_at(mut h: hands.Hands, x: int, y: int) -> str {
+    let _over = hands.move_to(mut h, x, y)
+    told(hands.press_other(mut h))
+}
+
+fn place(h: hands.Hands, path: str, index: int) -> str {
+    let r = hands.place_of(h, path, index)
+    "{r.x},{r.y} {r.w}x{r.h}"
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+    var h = hands.hands()
+    var chosen = pick.none()
+    show(mut h, page_of(chosen, false), t, f)
+    check("row.other", press_at(mut h, 50, 42), "picked /files 1")
+    pick.apply(mut chosen, pick.ONLY, 1, 10)
+    pick.apply(mut chosen, pick.ADD, 2, 10)
+    show(mut h, page_of(chosen, false), t, f)
+    // One of two that are selected: both stay.
+    check("row.chosen", press_at(mut h, 50, 42), "asked /files 1")
+    check("focus", hands.focused(h), "/files")
+    check("control", press_at(mut h, 10, 126), "asked /open -1")
+    check("window", press_at(mut h, 200, 170), "asked  -1")
+    hands.give(mut h, "/files")
+    check("key", told(hands.key(mut h, hands.MENU_KEY, 0, false)), "asked /files 1")
+    check("key.f10", told(hands.key(mut h, hands.F10, hands.SHIFT, false)), "asked /files 1")
+    check("key.held", told(hands.key(mut h, hands.MENU_KEY, 0, true)), "nothing  -1")
+    hands.give(mut h, "/open")
+    check("key.control", told(hands.key(mut h, hands.MENU_KEY, 0, false)), "asked /open -1")
+    check("place", place(h, "/files", 1), "0,28 240x28")
+    check("place.unseen", place(h, "/files", 8), "0,0 240x112")
+    check("place.gone", place(h, "/away", -1), "0,0 0x0")
+    show(mut h, page_of(chosen, true), t, f)
+    check("dialog", press_at(mut h, 5, 42), "nothing  -1")
+    letters.end(take f)
+    print("DONE ask")
+    0
+}
