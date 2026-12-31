@@ -40,7 +40,7 @@ file = "icons/icons.lu"
 within = "pub fn find("
 edits = [["in [THEME, OURS]", "in [OURS, THEME]"]]
 families = ["icons"]
-red = ["icons.find.theme", "icons.find.theme.style"]
+red = ["icons.find.theme", "icons.find.theme.style", "icons.lazy.damaged"]
 
 [[plant]]
 name = "draw the outline only below the small size"
