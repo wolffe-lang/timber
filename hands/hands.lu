@@ -357,18 +357,27 @@ fn find(h: Hands, path: List[byte]) -> int {
 
 // What the keyboard can be at.
 fn is_stop(kind: int) -> bool {
-    kind == page.BUTTON || kind == page.LIST || kind == page.HEADS || kind == page.FIELD
+    kind == page.BUTTON ||
+        kind == page.LIST ||
+        kind == page.HEADS ||
+        kind == page.FIELD ||
+        kind == page.CHECK ||
+        kind == page.CHOICE
 }
 
 // What the pointer can press.
 fn is_control(kind: int) -> bool {
-    is_stop(kind) || kind == page.BAR || kind == page.HEAD
+    is_stop(kind) || kind == page.BAR || kind == page.HEAD || kind == page.OPTION
+}
+
+fn enabled(n: page.Node) -> bool {
+    n.enabled && (n.kind != page.CHOICE || n.index > 0)
 }
 
 // Whether a control of this path is there in `v` and can be used.
 fn stays(v: page.Page, path: str) -> bool {
     for i in first_input(v)..v.nodes.len {
-        if is_control(v.nodes[i].kind) && v.nodes[i].enabled && v.paths[i] == path then return true
+        if is_control(v.nodes[i].kind) && enabled(v.nodes[i]) && v.paths[i] == path then return true
     }
     false
 }
@@ -597,7 +606,7 @@ pub fn learn(
         }
         let seen = pigment.meet(places[i].at, places[i].clip)
         spot[i] = h.spots.len
-        let can = i >= start && v.nodes[i].enabled
+        let can = i >= start && v.nodes[i].enabled && (kind != page.CHOICE || v.nodes[i].index > 0)
         if can && v.modal >= 0 {
             if first < 0 && is_stop(kind) { first = spot[i] }
             if field < 0 && kind == page.FIELD { field = spot[i] }
@@ -606,7 +615,7 @@ pub fn learn(
                 if v.nodes[i].usual { h.usual = spot[i] }
             }
         }
-        let of = if kind == page.BAR || kind == page.HEAD then up else i
+        let of = if kind == page.BAR || kind == page.HEAD || kind == page.OPTION then up else i
         (mut h.spots).push(Spot {
             from: from,
             to: to,
@@ -713,7 +722,7 @@ fn hit(h: Hands) -> int {
 // Whether the control of this path in `v` can have the keyboard.
 fn takes_keys(v: page.Page, path: str) -> bool {
     for i in first_input(v)..v.nodes.len {
-        if is_stop(v.nodes[i].kind) && v.nodes[i].enabled && v.paths[i] == path then return true
+        if is_stop(v.nodes[i].kind) && enabled(v.nodes[i]) && v.paths[i] == path then return true
     }
     false
 }
@@ -1180,7 +1189,7 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
     h.column = -1
     if take_edge(mut h) then return act(LOOKS)
     let over = hit(h)
-    if over < 0 || h.spots[over].kind == page.HEADS then return act(NOTHING)
+    if over < 0 || h.spots[over].kind == page.HEADS || h.spots[over].kind == page.CHOICE then return act(NOTHING)
     let path = path_at(h, over)
     let last = text(h.pressed_last)
     keep(mut h.pressed, path)
@@ -1194,7 +1203,12 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
     if h.spots[over].kind == page.HEAD {
         return act(LOOKS)
     }
-    keep(mut h.focused, path)
+    let focus = if h.spots[over].kind == page.OPTION {
+        path_at(h, h.spots[over].list)
+    } else {
+        copy path
+    }
+    keep(mut h.focused, focus)
     // It has the keyboard, but a ring would only say what the pointer already shows.
     h.ringed = false
     if h.spots[over].kind == page.FIELD then return placed(h, over, modifiers & SHIFT != 0)
@@ -1232,6 +1246,12 @@ pub fn release(mut h: Hands) -> Act {
         }
     }
     if h.spots[over].kind == page.BAR || h.spots[over].kind == page.FIELD then return act(LOOKS)
+    if h.spots[over].kind == page.OPTION {
+        let group = h.spots[over].list
+        let index = h.spots[over].index
+        h.spots[group].lead = index
+        return on(PRESSED, path_at(h, group), -1, index)
+    }
     on(PRESSED, held, -1, -1)
 }
 
@@ -1325,6 +1345,31 @@ fn list_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
     picked(mut h, i, path, if held == SHIFT then pick.RANGE else pick.ONLY, index)
 }
 
+// Its option spots immediately follow the group. Only this move looks at them; there is no work while it is idle.
+fn choice_key(mut h: Hands, group: int, symbol: int, held: int) -> Act {
+    if held != 0 then return not_for_control(h)
+    let by = if symbol == LEFT || symbol == UP {
+        -1
+    } else if symbol == RIGHT || symbol == DOWN {
+        1
+    } else {
+        0
+    }
+    let count = h.spots[group].count
+    if by == 0 || count == 0 then return not_for_control(h)
+    let was = h.spots[group].lead
+    var index = if was < 0 && by < 0 then 0 else was
+    for _ in 0..count {
+        index = (index + by + count) % count
+        if !h.spots[group + 1 + index].enabled { continue }
+        if was == index then return act(NOTHING)
+        h.spots[group].lead = index
+        h.ringed = true
+        return on(PRESSED, path_at(h, group), -1, index)
+    }
+    act(NOTHING)
+}
+
 fn not_for_control(h: Hands) -> Act {
     act(if h.modal.len == 0 then UNUSED else NOTHING)
 }
@@ -1393,6 +1438,8 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         let a = head_key(mut h, at, symbol, held, again)
         return inside_layer(h, take a)
     }
+    if at >= 0 && h.spots[at].kind == page.CHOICE then return choice_key(mut h, at, symbol, held)
+    if at >= 0 && h.spots[at].kind == page.CHECK && symbol != SPACE then return not_for_control(h)
     if held != 0 || symbol != ENTER && symbol != SPACE then return not_for_control(h)
     if at < 0 && symbol == ENTER {
         for i in 0..h.spots.len { if h.spots[i].usual && h.spots[i].enabled { at = i } }

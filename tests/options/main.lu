@@ -22,15 +22,15 @@ fn show(
     mut h: hands.Hands,
     skin: theme.Theme,
     face: letters.Face,
-    _chosen: int,
-    _checked: bool,
+    chosen: int,
+    checked: bool,
 ) -> str {
     var v = page.page(theme.SHEET)
-    page.button(mut v, "encrypt", "Encrypt", true, false)
-    page.row(mut v, "mode", page.box(page.FILL, page.NATURAL))
-    page.button(mut v, "try", "Try", true, false)
-    page.button(mut v, "wipe", "Wipe", false, false)
-    page.button(mut v, "keep", "Keep", true, false)
+    page.check(mut v, "encrypt", "Encrypt", checked, true)
+    page.choice(mut v, "mode", "Install mode", chosen, true, page.FILL)
+    page.option(mut v, "try", "Try", true)
+    page.option(mut v, "wipe", "Wipe", false)
+    page.option(mut v, "keep", "Keep", true)
     page.end(mut v)
     page.button(mut v, "next", "Next", true, true)
     let fault = page.finish(mut v)
@@ -62,7 +62,7 @@ fn main() -> int {
     check("choice.enter", tell(hands.key(mut h, hands.ENTER, 0, false)), "kind {hands.UNUSED}")
     let _three = hands.key(mut h, hands.TAB, 0, false)
     check("choice.single", hands.focused(h), "/next")
-    let _over_try = hands.move_to(mut h, 12, 42)
+    let _over_try = hands.move_to(mut h, 12, 30)
     let _try_down = hands.press(mut h, 0, 2)
     check("choice.pointer", tell(hands.release(mut h)), "/mode 0")
     check("choice.retains.focus", hands.focused(h), "/mode")

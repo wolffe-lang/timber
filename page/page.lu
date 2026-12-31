@@ -68,6 +68,15 @@ pub const PROGRESS: int = 17
 /// A dialog drawn over the window, which keeps its input to itself.
 pub const DIALOG: int = 18
 
+/// A setting that can be off or on.
+pub const CHECK: int = 19
+
+/// A group that lets the user choose one of its options.
+pub const CHOICE: int = 20
+
+/// One part of a choice group.
+pub const OPTION: int = 21
+
 /// The rows are not in the order of this column.
 pub const UNSORTED: int = 0
 
@@ -219,10 +228,10 @@ pub struct Node {
     pub usual: bool,
     /// A dialog opens with Cancel focused if its usual button is dangerous.
     pub dangerous: bool,
-    /// How many rows a list has in all, and which one the keyboard is at, or -1.
+    /// A list’s row count and lead, or a choice’s option count and selected index. The lead or selection may be -1.
     pub count: int,
     pub lead: int,
-    /// Which row of the list this is, and whether it is selected.
+    /// The row or option index, or the number of enabled options of a choice. A checkbox uses chosen for its checked value.
     pub index: int,
     pub chosen: bool,
     /// The order of the rows, for a heading.
@@ -540,6 +549,46 @@ pub fn button(mut v: Page, key: str, label: str, enabled: bool, usual: bool) {
     put(mut v, take n)
 }
 
+/// A check box. The program keeps `checked`: a press on the box or its label, or Space, asks the program to toggle it.
+pub fn check(mut v: Page, key: str, label: str, checked: bool, enabled: bool) {
+    var n = plain(CHECK, key)
+    n.text = label
+    n.chosen = checked
+    n.enabled = enabled
+    put(mut v, take n)
+}
+
+/// Begin one choice of several, with one stop for the keyboard. `selected` is the zero-based option, or -1.
+/// Follow it with `option` for each part, then `end`. Its width is in points, or FILL or NATURAL.
+pub fn choice(mut v: Page, key: str, name: str, selected: int, enabled: bool, wide: int) {
+    let at = v.nodes.len
+    begin(mut v, CHOICE, key, box(wide, NATURAL))
+    v.nodes[at].text = name
+    v.nodes[at].enabled = enabled
+    v.nodes[at].lead = selected
+    // How many of its options can be chosen; zero does not take the keyboard.
+    v.nodes[at].index = 0
+}
+
+/// An option in the group. A `PRESSED` event gives the group's path and the option's zero-based index.
+pub fn option(mut v: Page, key: str, label: str, enabled: bool) {
+    var n = plain(OPTION, key)
+    n.text = label
+    n.high = FILL
+    n.enabled = enabled
+    if v.open.len > 0 {
+        let up = v.open[v.open.len - 1]
+        if v.nodes[up].kind == CHOICE {
+            n.index = v.nodes[up].count
+            n.chosen = n.index == v.nodes[up].lead
+            n.enabled = n.enabled && v.nodes[up].enabled
+            v.nodes[up].count += 1
+            if n.enabled { v.nodes[up].index += 1 }
+        }
+    }
+    put(mut v, take n)
+}
+
 /// A progress bar `wide` points wide, or FILL or NATURAL. With a nonpositive total the bar stays empty. The program
 /// says both lines of text, so it can count work even without a total. The bar does not take the keyboard.
 pub fn progress(mut v: Page, key: str, label: str, detail: str, done: int, total: int, wide: int) {
@@ -648,6 +697,11 @@ pub fn finish(mut v: Page) -> str {
                 }
             }
         }
+        if kind == OPTION && v.nodes[up].kind != CHOICE then return "{path}: an option outside a choice"
+        if kind != OPTION && v.nodes[up].kind == CHOICE then return "{path}: a choice holds only options"
+        if kind == CHOICE && (v.nodes[i].lead < -1 || v.nodes[i].lead >= v.nodes[i].count) {
+            return "{path}: the choice has no such option"
+        }
         let one_of = kind == ITEM || kind == TILE
         if one_of && v.nodes[up].kind != LIST then return "{path}: a row outside of a list"
         if kind == DOT && (v.nodes[i].index < 1 || v.nodes[i].index > 7) then return "{path}: there are seven labels, from 1"
@@ -657,7 +711,14 @@ pub fn finish(mut v: Page) -> str {
             return "{path}: the list has no such row"
         }
         if kind == LIST && v.nodes[i].points < 1 then return "{path}: its rows have no height"
-        if kind == BUTTON || kind == LIST || kind == HEADS || kind == HEAD || kind == FIELD {
+        if kind == BUTTON ||
+            kind == LIST ||
+            kind == HEADS ||
+            kind == HEAD ||
+            kind == FIELD ||
+            kind == CHECK ||
+            kind == CHOICE ||
+            kind == OPTION {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }
