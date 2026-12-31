@@ -1780,3 +1780,26 @@ within = "fn of_icon("
 edits = [["else theme.program(n.other)", "else named"]]
 families = ["scenes"]
 red = ["scenes.programs-dark-1", "scenes.programs-dark-2", "scenes.programs-light-1", "scenes.programs-light-2"]
+
+[[plant]]
+name = "put no badge over an icon"
+file = "marks/marks.lu"
+edits = [["if n.badge != \"\" { of_badge(", "if n.badge == \"-\" { of_badge("]]
+families = ["scenes"]
+red = ["scenes.badges-dark-1", "scenes.badges-dark-2", "scenes.badges-light-1", "scenes.badges-light-2"]
+
+[[plant]]
+name = "take a badge for one that has no icon before it"
+file = "page/page.lu"
+within = "pub fn finish("
+edits = [["if v.stray then", "if v.stray && v.extra then"]]
+families = ["page"]
+red = ["page.wrong.badge"]
+
+[[plant]]
+name = "draw a broken link like a good one"
+file = "marks/marks.lu"
+within = "fn of_badge("
+edits = [["let broken = n.badge == \"badge.broken\"", "let broken = false"]]
+families = ["scenes"]
+red = ["scenes.badges-dark-1", "scenes.badges-dark-2", "scenes.badges-light-1", "scenes.badges-light-2"]
