@@ -22,6 +22,8 @@ OUT = ROOT / "tests/scenes/goldens"
 sys.path.insert(0, str(DEPS / "tools"))
 from coverage import covered  # noqa: E402
 sys.path.insert(0, str(ROOT / ".deps/glyph/tools"))
+import iconfile  # noqa: E402
+import icondraw  # noqa: E402
 import lines  # noqa: E402
 import pictures  # noqa: E402
 import reader  # noqa: E402
@@ -105,6 +107,17 @@ def picture(scene, colours, scale, glyphs, under=None):
                         if glyphs[ord(c)][j // scale] >> (7 - i // scale) & 1:
                             lay(x + i, y + j, role, strength, 255)
                 x += 8 * scale
+        elif what == "picture":
+            # An icon's file, drawn by pigment's second drawer in the colours of two roles.
+            x, y, side, name, one, two, strength = rest.split(" ")
+            x, y, side, strength = int(x) * scale, int(y) * scale, int(side) * scale, int(strength)
+            icon = iconfile.read((ROOT / "icons/set" / f"{name}.svg").read_bytes())
+            tones = [colours[one][:3], colours[two][:3]]
+            much = q(colours[one][3] * strength)
+            for j, line in enumerate(icondraw.draw(icon, side, tones)):
+                for i, (a, *rgb) in enumerate(line):
+                    rest_ = 255 - q(a * much)
+                    px[y + j][x + i] = tuple(q(c * much) + q(d * rest_) for c, d in zip(rgb, px[y + j][x + i]))
         elif what == "icon":
             x, y, side, role, strength = rest.split(" ")
             x, y, side = int(x) * scale, int(y) * scale, int(side) * scale

@@ -27,16 +27,16 @@ FIXED = {
 }
 USES = {
     "theme": {"pigment", "std.fs"},
-    "icons": {"std.fs"},
+    "icons": {"pigment", "std.fs"},
     "page": set(),
     "pick": set(),
     "edit": {"timber.letters"},
     "letters": {"glyph", "pigment", "timber.unicode"},
     "lay": {"pigment", "timber.letters", "timber.theme", "timber.page"},
     "marks": {"pigment", "timber.icons", "timber.lay", "timber.letters", "timber.theme", "timber.page"},
-    "draw": {"pigment", "timber.letters", "timber.marks"},
+    "draw": {"pigment", "timber.icons", "timber.letters", "timber.marks"},
     "hands": {"pigment", "timber.edit", "timber.lay", "timber.marks", "timber.page", "timber.pick", "timber.theme"},
-    "ui": {"pigment", "std.fs", "std.poll", "std.time", "timber.draw", "timber.edit", "timber.hands", "timber.horizon", "timber.icons", "timber.lay",
+    "ui": {"pigment", "std.env", "std.fs", "std.poll", "std.time", "timber.draw", "timber.edit", "timber.hands", "timber.horizon", "timber.icons", "timber.lay",
            "timber.letters", "timber.marks", "timber.page", "timber.pick", "timber.theme"},
 }
 COPIED = ("unicode", "horizon")
