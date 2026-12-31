@@ -73,6 +73,54 @@ pause 100
 save window
 '''
 
+# The desktop turns light and dark again at the same size, and the window with it.
+[[row]]
+name = "window.look"
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+look light
+wait picture
+pause 100
+save window-light
+look dark
+wait picture
+pause 100
+save window
+'''
+
+# The desktop is light from the beginning, though the program wished for a dark window: its first picture is light.
+[[row]]
+name = "window.look.first"
+steps = '''
+look light
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+save window-light
+'''
+
+# A program that has chosen for itself does not follow the desktop any more.
+[[row]]
+name = "window.look.own"
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+type l
+wait picture
+look light
+wait answered
+look dark
+wait answered
+pause 100
+save window-light
+'''
+
 [[row]]
 name = "window.press"
 steps = '''

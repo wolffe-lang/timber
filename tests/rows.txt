@@ -461,6 +461,9 @@ window.picture
 window.hover
 window.ring
 window.light
+window.look
+window.look.first
+window.look.own
 window.press
 window.press.taken.back
 window.keys
