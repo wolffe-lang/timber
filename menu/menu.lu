@@ -33,6 +33,7 @@ pub struct Item {
     pub danger: bool,
 }
 
+/// A menu: its items in the order in which they were said, each submenu before what is in it.
 pub struct Menu {
     pub items: List[Item],
     // The submenus that have not ended.
@@ -41,6 +42,7 @@ pub struct Menu {
     extra: bool,
 }
 
+/// Nothing said yet.
 pub fn menu() -> Menu {
     Menu { items: List[Item](), open: List[int](), extra: false }
 }
