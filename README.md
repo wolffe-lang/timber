@@ -39,6 +39,11 @@ The other mouse button, the menu key and Shift+F10 come as `MENU`, with what the
 it was nothing. Say the items with `menu.item`, `menu.check`, `menu.choice`, `menu.line`, and `menu.begin` to `menu.end` for
 a submenu.
 
+A program that has the same thing in a menu, on a button and as a shortcut says it once in a table: `command.add(mut c, "open",
+"Open", "Ctrl+O", true)`. `command.item` puts it into a menu and `command.button` on the page, and `ui.command_of` tells for each
+event which command it is. A control that uses a key comes first: Ctrl+C in a field copies its text. `command.fault` refuses
+shortcuts that belong to the desktop and those that would be typing.
+
 `page.danger` is a button for what cannot be undone. Enter presses it only while it has the keyboard.
 
 ## How it works
@@ -72,6 +77,7 @@ What is compared is exactly what is drawn, since the painter is given nothing bu
 | `lay/` | from the description to places in pixels |
 | `marks/` | from places to marks, and what differs between two lists of them |
 | `draw/` | from marks to pixels, through pigment |
+| `command/` | what a program can do, said once: the label, the shortcut and whether it can be done now |
 | `hands/` | what the pointer and the keyboard do to controls, and how far each list is scrolled |
 | `menu/` | what a program says about a menu, and what the pointer and the keys do to an open one |
 | `pick/` | which rows of a list are selected, for the program to keep |
