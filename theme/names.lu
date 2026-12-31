@@ -75,8 +75,14 @@ pub const GROW_EDGE: int = 29
 /// The translucent wash behind a dialog.
 pub const DIM: int = 30
 
+/// The letters on a button that destroys something; the button is DANGER.
+pub const ON_DANGER: int = 31
+
+/// That button under the pointer and while it is pressed.
+pub const DANGER_OVER: int = 32
+
 /// How many roles there are.
-pub const ROLES: int = 31
+pub const ROLES: int = 33
 
 /// The height of a row.
 pub const ROW: int = 0
@@ -201,6 +207,8 @@ fn role_names() -> List[str] {
         "away_edge",
         "grow_edge",
         "dim",
+        "on_danger",
+        "danger_over",
     ]
 }
 
