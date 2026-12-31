@@ -51,6 +51,17 @@ icons.add.no.name
 icons.dots
 icons.folder
 icons.gather
+icons.lazy.nothing
+icons.lazy.one
+icons.lazy.once
+icons.lazy.absent
+icons.lazy.damaged
+icons.lazy.large
+icons.lazy.not.file
+icons.lazy.turn
+icons.installed.usual
+icons.installed.said
+icons.installed.relative
 page.paths
 page.up
 page.share
