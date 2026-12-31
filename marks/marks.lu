@@ -333,7 +333,6 @@ fn ring_around(mut p: Picture, at: pigment.Rect, around: pigment.Rect, radius: i
     add(mut p, take m)
 }
 
-// The caret does not blink: that would wake the whole desktop twice in a second.
 fn of_check(
     mut p: Picture,
     n: page.Node,
@@ -425,6 +424,7 @@ fn of_option(
     write(mut p, f, label, size, x, y, o.clip, colour(s, ink))
 }
 
+// The caret does not blink: that would wake the whole desktop twice in a second.
 fn of_field(
     mut p: Picture,
     n: page.Node,
