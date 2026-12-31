@@ -461,3 +461,27 @@ draw = [
     "round 148 135 80 28 6 fill",
     "text 160 141 on_fill 255 Install",
 ]
+
+[[scene]]
+name = "options"
+size = [232, 70]
+draw = [
+    "flat 0 0 232 70 sheet",
+    "round 8 8 16 16 4 fill",
+    "flat 11 15 2 2 on_fill",
+    "flat 12 16 2 2 on_fill",
+    "flat 13 17 2 2 on_fill",
+    "flat 14 18 2 2 on_fill",
+    "flat 15 17 2 2 on_fill",
+    "flat 16 16 2 2 on_fill",
+    "flat 17 15 2 2 on_fill",
+    "flat 18 14 2 2 on_fill",
+    "flat 19 13 2 2 on_fill",
+    "text 32 8 text 255 Encrypt disk",
+    "round 8 32 216 28 7 control",
+    "frame 6 30 220 32 9 2 ring",
+    "text 32 38 text 255 Try",
+    "text 100 38 off 255 Wipe",
+    "round 152 32 72 28 6 fill",
+    "text 172 38 on_fill 255 Keep",
+]
