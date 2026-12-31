@@ -10,17 +10,13 @@ fn check(name: str, got: str, want: str) {
     if got == want { print("PASS modal.{name}") } else { print("FAIL modal.{name} (got {got})") }
 }
 
-fn page_of(open: bool, field: bool, _danger: bool, enabled: bool) -> page.Page {
+fn page_of(open: bool, field: bool, danger: bool, enabled: bool) -> page.Page {
     var v = page.page(theme.SHEET)
     page.button(mut v, "open", "Install", true, true)
     page.list(mut v, "disks", "Choose a disk", 40, 0, 28, page.box(page.FILL, 56))
     page.end(mut v)
     if open {
-        // Before there is a layer, this confirmation is just another column after the page.
-        var b = page.box(160, page.NATURAL)
-        b.pad = 12
-        b.gap = 8
-        page.column(mut v, "confirm", b)
+        page.dialog(mut v, "confirm", "Confirm install", "buttons/no", 160, danger)
         if field { page.field(mut v, "name", "Name", "", 0, 0, "Name", page.FILL) }
         var row = page.box(page.FILL, page.NATURAL)
         row.gap = 8

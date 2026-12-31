@@ -81,7 +81,7 @@ fn kin(v: page.Page) -> Kin {
     for back in 0..v.nodes.len {
         let i = v.nodes.len - 1 - back
         let up = v.nodes[i].up
-        if up < 0 { continue }
+        if up < 0 || i == v.modal { continue }
         k.next[i] = k.first[up]
         k.first[up] = i
         k.count[up] += 1
@@ -109,7 +109,8 @@ fn holds(kind: int) -> bool {
         kind == page.LIST ||
         kind == page.ITEM ||
         kind == page.TILE ||
-        kind == page.HEADS
+        kind == page.HEADS ||
+        kind == page.DIALOG
 }
 
 // Whether what a box of this kind holds stands side by side.
@@ -476,6 +477,11 @@ pub fn arrange(
     for turn in 0..2 {
         // How wide they are, from the outside in.
         w.out[0] = wide
+        if v.modal >= 0 {
+            let asked = w.said[v.modal]
+            let want = if asked > 0 then asked else px(s, theme.measure(t, theme.DIALOG))
+            w.out[v.modal] = smaller(want, wide)
+        }
         for i in 0..n {
             let kind = v.nodes[i].kind
             if !holds(kind) { continue }
@@ -511,11 +517,12 @@ pub fn arrange(
             }
         }
         h.out[0] = high
+        if v.modal >= 0 { h.out[v.modal] = smaller(h.natural[v.modal], high) }
         for i in 0..n {
             let kind = v.nodes[i].kind
             if !holds(kind) { continue }
             let inner = h.out[i] - 2 * above(v.nodes[i], s)
-            if kind == page.COLUMN || kind == page.TILE {
+            if kind == page.COLUMN || kind == page.TILE || kind == page.DIALOG {
                 along(mut h, k, i, least, px(s, v.nodes[i].gap), inner)
             } else {
                 across(mut h, k, i, inner)
@@ -571,6 +578,10 @@ fn places(
     }
     for i in 0..v.nodes.len {
         let up = v.nodes[i].up
+        if i == v.modal {
+            x[i] = shifted(page.CENTRE, w.out[0], w.out[i])
+            y[i] = shifted(page.CENTRE, h.out[0], h.out[i])
+        }
         let of = if v.nodes[i].kind == page.BAR then up else i
         let (across, cell) = cells(v.nodes[of], w.out[of], s, t)
         // With everything in sight there is no scroll bar.
