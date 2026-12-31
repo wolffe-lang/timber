@@ -285,7 +285,13 @@ file = "marks/marks.lu"
 within = "pub fn build("
 edits = [["    (mut p.bytes).reset()\n", ""]]
 families = ["window"]
-red = ["window.steady", "window.steady.used", "window.steady.own", "window.steady.font"]
+red = [
+    "window.steady",
+    "window.steady.used",
+    "window.steady.own",
+    "window.steady.font",
+    "window.steady.copy",
+]
 
 [[plant]]
 name = "take a wider border than before"
@@ -604,7 +610,14 @@ file = "ui/ui.lu"
 within = "pub fn next("
 edits = [["if u.holds then return plain(NOTHING)", "if false then return plain(NOTHING)"]]
 families = ["window"]
-red = ["window.hold.delete", "window.hold.delete.poll", "window.hold.sort", "window.focus.keys", "window.focus.press"]
+red = [
+    "window.hold.delete",
+    "window.hold.delete.poll",
+    "window.hold.sort",
+    "window.focus.keys",
+    "window.focus.press",
+    "window.field.copy.none",
+]
 
 [[plant]]
 name = "keep back every selection too"
@@ -628,10 +641,32 @@ file = "ui/ui.lu"
 within = "pub fn show("
 edits = [["        u.hurries = true\n", ""]]
 families = ["window"]
-red = ["window.hold.delete", "window.hold.sort", "window.hold.quiet", "window.focus.keys", "window.focus.press",
-       "window.alike", "window.different", "window.light", "window.list.turn", "window.newest", "window.paced",
-       "window.wrong", "window.keys", "window.focus", "window.list.first", "window.steady", "window.turn", "window.field",
-       "window.field.turn", "window.hold.again"]
+red = [
+    "window.hold.delete",
+    "window.hold.sort",
+    "window.hold.quiet",
+    "window.focus.keys",
+    "window.focus.press",
+    "window.alike",
+    "window.different",
+    "window.light",
+    "window.list.turn",
+    "window.newest",
+    "window.paced",
+    "window.wrong",
+    "window.keys",
+    "window.focus",
+    "window.list.first",
+    "window.steady",
+    "window.turn",
+    "window.field",
+    "window.field.turn",
+    "window.hold.again",
+    "window.field.copy.none",
+    "window.field.cut",
+    "window.field.paste",
+    "window.steady.copy",
+]
 
 [[plant]]
 name = "do not say that something was kept back"
@@ -703,7 +738,11 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["    region part {\n", "    if true {\n"]]
 families = ["window"]
-red = ["window.steady.used", "window.steady.font"]
+red = [
+    "window.steady.used",
+    "window.steady.font",
+    "window.steady.copy",
+]
 
 [[plant]]
 name = "keep a little at every wake of a program's own wait"
@@ -858,7 +897,14 @@ file = "ui/ui.lu"
 within = "fn felt("
 edits = [["a = hands.types(u.hands)", "a.kind = hands.UNUSED"]]
 families = ["window"]
-red = ["window.field", "window.field.turn"]
+red = [
+    "window.field",
+    "window.field.turn",
+    "window.field.cut",
+    "window.field.paste",
+    "window.field.paste.none",
+    "window.field.copy.none",
+]
 
 [[plant]]
 name = "do not scroll a field to its caret"
@@ -1119,6 +1165,17 @@ red = [
     "window.first.enter",
     "window.first.none",
     "window.first.order",
+    "window.field.copy",
+    "window.field.cut",
+    "window.field.paste",
+    "window.field.paste.none",
+    "window.field.copy.none",
+    "window.copy",
+    "window.copy.long",
+    "window.copy.most",
+    "window.copy.without",
+    "window.field.cut.refused",
+    "window.steady.copy",
 ]
 
 [[plant]]
@@ -1278,3 +1335,75 @@ within = "pub fn show("
 edits = [["    if u.holds { u.held = true }\n", "    u.held = u.holds\n"]]
 families = ["window"]
 red = ["window.hold.again", "window.alike"]
+
+[[plant]]
+name = "copy though nothing is selected"
+file = "hands/hands.lu"
+within = "fn field_key("
+edits = [["if again || h.spots[i].caret == h.spots[i].anchor then", "if again then"]]
+families = ["field"]
+red = ["field.clipboard"]
+
+[[plant]]
+name = "tell at once what follows a paste"
+file = "ui/ui.lu"
+within = "pub fn next("
+edits = [["if u.awaits != FREE && is_of_user(e.kind) {", "if false {"]]
+families = ["window"]
+red = ["window.field.paste"]
+
+[[plant]]
+name = "take a part of a text for the whole"
+file = "ui/ui.lu"
+within = "fn clipped("
+edits = [["        if u.came.len < u.length {", "        u.length = u.came.len\n        if false {"]]
+families = ["window"]
+red = ["window.copy.long", "window.copy.most"]
+
+[[plant]]
+name = "cut a long text in the middle of a character"
+file = "ui/ui.lu"
+within = "fn offer("
+edits = [["{ to -= 1 }", "{ break }"]]
+families = ["window"]
+red = ["window.copy.long"]
+
+[[plant]]
+name = "wait on when the clipboard is empty"
+file = "ui/ui.lu"
+within = "fn clipped("
+edits = [["    } else if e.kind != horizon.PASTE_ENDED {", "    } else {"]]
+families = ["window"]
+red = ["window.field.paste.none", "window.copy"]
+
+[[plant]]
+name = "take out of a field what was not kept"
+file = "ui/ui.lu"
+within = "fn clipped("
+edits = [["        if e.kind != horizon.OFFER_KEPT then return plain(NOTHING)\n", ""]]
+families = ["window"]
+red = ["window.field.cut.refused"]
+
+[[plant]]
+name = "ask for the clipboard without a key"
+file = "ui/ui.lu"
+within = "fn felt("
+edits = [["        if m.press == horizon.PRESS_PRESSED { u.pressed = m.serial }\n", ""]]
+families = ["window"]
+red = ["window.field.copy", "window.field.cut", "window.field.paste", "window.copy", "window.copy.long", "window.copy.most"]
+
+[[plant]]
+name = "open no window where the clipboard is another"
+file = "ui/ui.lu"
+within = "pub fn open_with("
+edits = [["    if desk.id == 0 {", "    if desk.id == 0 || horizon.root_clipboard(k.client).id == 0 {"]]
+families = ["window"]
+red = ["window.copy.without"]
+
+[[plant]]
+name = "never end what was copied"
+file = "ui/ui.lu"
+within = "fn clipped("
+edits = [["        let _end = horizon.offer_end(mut u.k.client, horizon.OfferId { id: e.object })\n", ""]]
+families = ["window"]
+red = ["window.steady.copy"]
