@@ -1,0 +1,74 @@
+//! One keyboard stop for a choice, and a toggle that the program owns.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS options.{name}")
+    } else {
+        print("FAIL options.{name} (got {got})")
+    }
+}
+
+fn tell(a: hands.Act) -> str {
+    if a.kind == hands.PRESSED then "{a.path} {a.index}" else "kind {a.kind}"
+}
+
+fn show(
+    mut h: hands.Hands,
+    skin: theme.Theme,
+    face: letters.Face,
+    _chosen: int,
+    _checked: bool,
+) -> str {
+    var v = page.page(theme.SHEET)
+    page.button(mut v, "encrypt", "Encrypt", true, false)
+    page.row(mut v, "mode", page.box(page.FILL, page.NATURAL))
+    page.button(mut v, "try", "Try", true, false)
+    page.button(mut v, "wipe", "Wipe", false, false)
+    page.button(mut v, "keep", "Keep", true, false)
+    page.end(mut v)
+    page.button(mut v, "next", "Next", true, true)
+    let fault = page.finish(mut v)
+    if fault != "" then return fault
+    let scale = lay.Scale { num: 1, den: 1 }
+    let positions = lay.arrange(v, 250, 110, scale, skin, face)
+    let _again = hands.learn(mut h, v, positions, scale, skin)
+    ""
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+    var h = hands.hands()
+    check("description", show(mut h, t, f, 0, false), "")
+    let _one = hands.key(mut h, hands.TAB, 0, false)
+    check("check.tab", hands.focused(h), "/encrypt")
+    check("check.space", tell(hands.key(mut h, 32, 0, false)), "/encrypt -1")
+    check("check.enter", tell(hands.key(mut h, hands.ENTER, 0, false)), "kind {hands.UNUSED}")
+    let _over_check = hands.move_to(mut h, 12, 14)
+    let _check_down = hands.press(mut h, 0, 1)
+    check("check.pointer", tell(hands.release(mut h)), "/encrypt -1")
+    let _two = hands.key(mut h, hands.TAB, 0, false)
+    check("choice.tab", hands.focused(h), "/mode")
+    check("choice.right", tell(hands.key(mut h, hands.RIGHT, 0, false)), "/mode 2")
+    check("choice.wrap", tell(hands.key(mut h, hands.RIGHT, 0, false)), "/mode 0")
+    check("choice.left", tell(hands.key(mut h, hands.LEFT, 0, false)), "/mode 2")
+    check("choice.space", tell(hands.key(mut h, 32, 0, false)), "kind {hands.UNUSED}")
+    check("choice.enter", tell(hands.key(mut h, hands.ENTER, 0, false)), "kind {hands.UNUSED}")
+    let _three = hands.key(mut h, hands.TAB, 0, false)
+    check("choice.single", hands.focused(h), "/next")
+    let _over_try = hands.move_to(mut h, 12, 42)
+    let _try_down = hands.press(mut h, 0, 2)
+    check("choice.pointer", tell(hands.release(mut h)), "/mode 0")
+    check("choice.retains.focus", hands.focused(h), "/mode")
+    let _update = show(mut h, t, f, 2, true)
+    check("choice.new.value", tell(hands.key(mut h, hands.LEFT, 0, false)), "/mode 0")
+    letters.end(take f)
+    print("DONE options")
+    0
+}
