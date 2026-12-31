@@ -109,8 +109,12 @@ def run(code, d, *more, is_told):
         p.wait()
 
 
+# What a window asks the display server for.
+USED = ("core", "clipboard")
+
+
 def pins():
-    """What is wrong with the daily look at the display server's trunk: it must see another `core`, and nothing that is not used."""
+    """What is wrong with the daily look at the display server's trunk: it must see another number of what is used, and of nothing else."""
     ours = (ROOT / "horizon/app.lu").read_text()
     number = re.compile(r'("(\w+)" => Known \{[^}]*?digest: )(\d+)', re.S)
     groups = [m[2] for m in number.finditer(ours)]
@@ -120,10 +124,10 @@ def pins():
             there.write_text(number.sub(lambda m: m[1] + str(int(m[3]) ^ 1) if m[2] == changed else m[0], ours))
             got = subprocess.run([sys.executable, "-I", str(ROOT / "tools/check-pins"), "--against", str(there)],
                                  capture_output=True, text=True)
-            is_red = changed == "core"
-            if got.returncode != is_red or is_red and "core" not in got.stdout:
+            is_red = changed in USED
+            if got.returncode != is_red or is_red and f"FAIL {changed}:" not in got.stdout:
                 return f"with another {changed or 'nothing'}: exit {got.returncode} {(got.stdout + got.stderr)[-300:]}"
-    return "" if "core" in groups else f"no core among {groups}"
+    return "" if set(USED) < set(groups) else f"not all of {USED} and one more among {groups}"
 
 
 def say(name, wrong):
