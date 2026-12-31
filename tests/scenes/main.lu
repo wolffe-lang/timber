@@ -406,12 +406,7 @@ fn installer() -> Scene {
     page.progress(mut v, "installing", "Installation progress", "0 / 8", 0, 8, page.FILL)
     page.button(mut v, "install", "Install", true, true)
     page.end(mut v)
-    var dialog = page.box(200, page.NATURAL)
-    dialog.pad = 12
-    dialog.gap = 8
-    dialog.ground = theme.MENU
-    dialog.round = 6
-    page.column(mut v, "confirm", dialog)
+    page.dialog(mut v, "confirm", "Confirm install", "actions/cancel", 200, true)
     page.text(mut v, "title", "Confirm install", page.look(theme.TEXT))
     page.text(mut v, "ask", "Use this disk?", page.look(theme.TEXT))
     var buttons = page.box(page.FILL, page.NATURAL)

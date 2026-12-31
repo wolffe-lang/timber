@@ -639,7 +639,9 @@ fn of_head(
 // boxes between, which only say where things stand.
 fn ground_of(v: page.Page, i: int) -> int {
     var at = v.nodes[i].up
-    while at > 0 && v.nodes[at].ground < 0 { at = v.nodes[at].up }
+    while at > 0 && v.nodes[at].ground < 0 && v.nodes[at].kind != page.DIALOG {
+        at = v.nodes[at].up
+    }
     at
 }
 
@@ -672,6 +674,11 @@ pub fn build(
             if empty && touch.ringed && is_live(mut p, v, i, touch) {
                 ring_in(mut p, beside_bar(v, places, i), s)
             }
+        } else if kind == page.DIALOG {
+            let window = copy places[0].clip
+            shape(mut p, window, window, 0, colour(s, theme.DIM))
+            let radius = lay.px(s.scale, theme.measure(s.theme, theme.SHEET_ROUND))
+            shape(mut p, places[i].at, places[i].clip, radius, colour(s, theme.MENU))
         } else if kind == page.ITEM {
             of_item(mut p, v, i, places[i], s, touch)
         } else if kind == page.TILE {
@@ -872,6 +879,7 @@ fn kind_name(kind: int) -> str {
         "name",
         "dot",
         "progress",
+        "dialog",
     ]
     copy names[kind]
 }

@@ -198,6 +198,12 @@ pub struct Hands {
     focused: List[byte],
     // What the program wants to have the keyboard, until the next description.
     wanted: List[byte],
+    // A dialog traps input without changing the spots that still report the background lists' visible rows.
+    modal: List[byte],
+    behind: List[byte],
+    behind_ring: bool,
+    cancel: int,
+    usual: int,
     // The last thing the user did was a key.
     by_key: bool,
     // The focus came by a key and is shown.
@@ -267,6 +273,11 @@ pub fn hands() -> Hands {
         pressed_last: List[byte](),
         focused: List[byte](),
         wanted: List[byte](),
+        modal: List[byte](),
+        behind: List[byte](),
+        behind_ring: false,
+        cancel: -1,
+        usual: -1,
         by_key: false,
         ringed: false,
         awake: true,
@@ -356,7 +367,7 @@ fn is_control(kind: int) -> bool {
 
 // Whether a control of this path is there in `v` and can be used.
 fn stays(v: page.Page, path: str) -> bool {
-    for i in 0..v.nodes.len {
+    for i in first_input(v)..v.nodes.len {
         if is_control(v.nodes[i].kind) && v.nodes[i].enabled && v.paths[i] == path then return true
     }
     false
@@ -488,6 +499,42 @@ pub fn place(h: Hands, mut v: page.Page) {
     }
 }
 
+fn first_input(v: page.Page) -> int {
+    if v.modal < 0 then 0 else v.modal + 1
+}
+
+fn let_go(mut h: Hands) {
+    (mut h.pressed).reset()
+    h.column = -1
+    h.grip = -1
+    h.waits = false
+    h.frames = false
+    h.may_frame = false
+}
+
+// Clear an in-flight press when a layer changes, and remember where to return the keyboard.
+fn change_layer(mut h: Hands, v: page.Page) -> bool {
+    let showing = if v.modal < 0 then "" else copy v.paths[v.modal]
+    if showing == text(h.modal) { return false }
+    if h.modal.len == 0 {
+        keep(mut h.behind, text(h.focused))
+        h.behind_ring = h.ringed
+    }
+    keep(mut h.modal, showing)
+    let_go(mut h)
+    (mut h.pressed_last).reset()
+    h.row = -1
+    (mut h.focused).reset()
+    if showing == "" {
+        let was = text(h.behind)
+        if takes_keys(v, was) { keep(mut h.focused, was) }
+        h.ringed = h.behind_ring
+        (mut h.behind).reset()
+        return false
+    }
+    true
+}
+
 /// The controls are these from now on. Answers whether a list must be laid out again, since a row that was to be brought
 /// into sight now is.
 pub fn learn(
@@ -497,6 +544,7 @@ pub fn learn(
     s: lay.Scale,
     t: theme.Theme,
 ) -> bool {
+    let opens = change_layer(mut h, v)
     hand_on(mut h, v)
     let wanted = text(h.wanted)
     (mut h.wanted).reset()
@@ -511,6 +559,12 @@ pub fn learn(
     (mut h.targets).reset()
     h.near = lay.px(s, TWICE_NEAR)
     h.scale = copy s
+    h.cancel = -1
+    h.usual = -1
+    let start = first_input(v)
+    let cancel = if v.modal >= 0 then v.paths[v.modal] + "/" + v.nodes[v.modal].other else ""
+    var first = -1
+    var field = -1
     if h.pressed.len == 0 { h.column = -1 }
     // The number of the control that each thing said is.
     var spot = List[int]()
@@ -543,12 +597,21 @@ pub fn learn(
         }
         let seen = pigment.meet(places[i].at, places[i].clip)
         spot[i] = h.spots.len
+        let can = i >= start && v.nodes[i].enabled
+        if can && v.modal >= 0 {
+            if first < 0 && is_stop(kind) { first = spot[i] }
+            if field < 0 && kind == page.FIELD { field = spot[i] }
+            if kind == page.BUTTON {
+                if v.paths[i] == cancel { h.cancel = spot[i] }
+                if v.nodes[i].usual { h.usual = spot[i] }
+            }
+        }
         let of = if kind == page.BAR || kind == page.HEAD then up else i
         (mut h.spots).push(Spot {
             from: from,
             to: to,
             at: seen,
-            enabled: v.nodes[i].enabled,
+            enabled: can,
             usual: v.nodes[i].usual,
             kind: kind,
             count: v.nodes[of].count,
@@ -571,6 +634,23 @@ pub fn learn(
             cell: places[of].cell,
         })
     }
+    let blocked = v.modal >= 0 && v.nodes[v.modal].dangerous && h.cancel < 0
+    if opens && h.focused.len == 0 {
+        let at = if field >= 0 {
+            field
+        } else if v.nodes[v.modal].dangerous && h.cancel >= 0 {
+            h.cancel
+        } else if h.usual >= 0 && !v.nodes[v.modal].dangerous {
+            h.usual
+        } else if blocked && first == h.usual {
+            -1
+        } else {
+            first
+        }
+        if at >= 0 { keep(mut h.focused, path_at(h, at)) }
+        h.ringed = true
+    }
+    if blocked { h.usual = -1 }
     var moved = false
     for i in 0..h.spots.len {
         if h.spots[i].kind != page.LIST { continue }
@@ -632,7 +712,7 @@ fn hit(h: Hands) -> int {
 
 // Whether the control of this path in `v` can have the keyboard.
 fn takes_keys(v: page.Page, path: str) -> bool {
-    for i in 0..v.nodes.len {
+    for i in first_input(v)..v.nodes.len {
         if is_stop(v.nodes[i].kind) && v.nodes[i].enabled && v.paths[i] == path then return true
     }
     false
@@ -756,7 +836,11 @@ fn widened(mut h: Hands, heads: int, index: int, wide: int) -> Act {
 fn take_edge(mut h: Hands) -> bool {
     if !h.inside then return false
     for i in 0..h.spots.len {
-        if h.spots[i].kind != page.HEADS || !pigment.contains(h.spots[i].at, h.x, h.y) { continue }
+        if !h.spots[i].enabled ||
+            h.spots[i].kind != page.HEADS ||
+            !pigment.contains(h.spots[i].at, h.x, h.y) {
+            continue
+        }
         let fills = filling(h, i)
         for n in 1..heading_count(h, i) {
             let before = copy h.spots[heading(h, i, n - 1)].at
@@ -862,7 +946,7 @@ fn field_key(h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
 /// Text was typed. The change to the field that has the keyboard, or UNUSED.
 pub fn types(h: Hands) -> Act {
     let i = find(h, h.focused)
-    if i < 0 || h.spots[i].kind != page.FIELD || !h.spots[i].enabled then return act(UNUSED)
+    if i < 0 || h.spots[i].kind != page.FIELD || !h.spots[i].enabled then return not_for_control(h)
     edited(h, i, edit.INSERT, false)
 }
 
@@ -1241,12 +1325,34 @@ fn list_key(mut h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
     picked(mut h, i, path, if held == SHIFT then pick.RANGE else pick.ONLY, index)
 }
 
+fn not_for_control(h: Hands) -> Act {
+    act(if h.modal.len == 0 then UNUSED else NOTHING)
+}
+
+fn inside_layer(h: Hands, take a: Act) -> Act {
+    if a.kind == UNUSED then not_for_control(h) else a
+}
+
 /// A key went down, by what it means without modifiers. `again`: it is held and repeats.
 pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
     h.by_key = true
     let held = modifiers & (SHIFT | CTRL | ALT | SUPER)
     if symbol == TAB && held & (CTRL | ALT | SUPER) == 0 {
-        return step(mut h, if held & SHIFT != 0 then -1 else 1)
+        let a = step(mut h, if held & SHIFT != 0 then -1 else 1)
+        return inside_layer(h, take a)
+    }
+    if h.modal.len > 0 && held == 0 && (symbol == ENTER || symbol == ESCAPE) {
+        if again then return act(NOTHING)
+        let here = find(h, h.focused)
+        let at = if symbol == ESCAPE {
+            h.cancel
+        } else if here >= 0 && h.spots[here].kind == page.BUTTON && h.spots[here].enabled {
+            here
+        } else {
+            h.usual
+        }
+        if symbol == ESCAPE { let_go(mut h) }
+        return if at < 0 then act(NOTHING) else on(PRESSED, path_at(h, at), -1, -1)
     }
     if symbol == ESCAPE && held == 0 && h.pressed.len > 0 {
         let heads = find(h, h.pressed)
@@ -1275,17 +1381,23 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         let a = list_key(mut h, at, symbol, held, again)
         // Space alone is the program's, and what a list does not use may be the window's.
         if a.kind != UNUSED || symbol != ENTER {
-            return a
+            return inside_layer(h, take a)
         }
         at = -1
     }
-    if at >= 0 && h.spots[at].kind == page.FIELD then return field_key(h, at, symbol, held, again)
-    if at >= 0 && h.spots[at].kind == page.HEADS then return head_key(mut h, at, symbol, held, again)
-    if held != 0 || symbol != ENTER && symbol != SPACE then return act(UNUSED)
+    if at >= 0 && h.spots[at].kind == page.FIELD {
+        let a = field_key(h, at, symbol, held, again)
+        return inside_layer(h, take a)
+    }
+    if at >= 0 && h.spots[at].kind == page.HEADS {
+        let a = head_key(mut h, at, symbol, held, again)
+        return inside_layer(h, take a)
+    }
+    if held != 0 || symbol != ENTER && symbol != SPACE then return not_for_control(h)
     if at < 0 && symbol == ENTER {
         for i in 0..h.spots.len { if h.spots[i].usual && h.spots[i].enabled { at = i } }
     }
-    if at < 0 then return act(UNUSED)
+    if at < 0 then return not_for_control(h)
     if again then return act(NOTHING)
     on(PRESSED, path_at(h, at), -1, -1)
 }
