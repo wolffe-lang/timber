@@ -284,7 +284,7 @@ fn files() -> Scene {
     page.icon(mut v, "none", "whale", "", 32, page.look(theme.TEXT))
     page.end(mut v)
     page.end(mut v)
-    Scene { v: v, wide: 184, high: 184, touch: marks.untouched() }
+    Scene { v: v, wide: 200, high: 184, touch: marks.untouched() }
 }
 
 // The signs of a menu and a box, on a sheet and as a selected line would have them.
