@@ -16,6 +16,12 @@ pub const STAND_IN: int = -1
 
 const SMALL_END: str = "-16"
 
+/// Where an installed system has the toolkit's pictures.
+pub const INSTALLED: str = "/usr/share/timber/icons"
+
+/// The largest file that is read for an icon: that of a theme file. The largest of ours has under 1 KiB.
+pub const LARGEST_FILE: int = 1048576
+
 /// The files there are, and what is wrong with them.
 pub struct Icons {
     // The files' names without their ending, those of the theme with a / before.
@@ -85,6 +91,14 @@ pub fn gather(mut k: Icons, from: int, dir: str) {
             (mut k.said).push(copy "{path} is not a name for an icon")
         }
     }
+}
+
+/// Where the pictures of the theme or ours are, to be read when one is first asked for. Nothing is read now.
+pub fn look_in(mut k: Icons, from: int, dir: str) {}
+
+/// The directory of the toolkit's pictures, given what the variable TIMBER_ICONS says, or "" if it is not set.
+pub fn installed(said: str) -> str {
+    ""
 }
 
 /// How many files there are. Their numbers go from 0.
