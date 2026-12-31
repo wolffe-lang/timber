@@ -1814,3 +1814,19 @@ file = "edit/secret.lu"
 edits = [["fn number_of(s: Secret, place: int) -> int {", "fn number_of(s: Secret, byte: int) -> int {"], ["    while p < place {", "    while p < byte {"]]
 families = ["user"]
 red = ["user.edit", "user.hands", "user.ui"]
+
+[[plant]]
+name = "do not follow the desktop from dark to light"
+file = "ui/ui.lu"
+within = "fn heed("
+edits = [["        u.said = m.scheme\n", ""]]
+families = ["window"]
+red = ["window.look", "window.look.first"]
+
+[[plant]]
+name = "follow the desktop against the program"
+file = "ui/ui.lu"
+within = "pub fn set_dark("
+edits = [["    u.follows = false\n", ""]]
+families = ["window"]
+red = ["window.look.own"]
