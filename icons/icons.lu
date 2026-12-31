@@ -3,6 +3,10 @@
 //! watched. Whoever reads is pigment, which also draws the picture and keeps it; `draw/` asks it to.
 //!
 //! A picture has two files: `NAME.svg` is filled, `NAME-16.svg` an outline for the small size.
+//!
+//! A program's own icon is the name in the `icon` line of the file that offers it, and it is asked for with `unknown` as the
+//! second name, which is the plain one. A program that brings a picture of its own installs `NAME.svg` and `NAME-16.svg` beside
+//! ours, writes plain colours in the filled one, and takes a name of lower-case letters, digits, dots and hyphens.
 
 use pigment
 use std.fs
