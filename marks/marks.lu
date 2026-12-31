@@ -37,6 +37,8 @@ pub struct Mark {
     pub size: int,
     /// The thickness of a frame, or the strength of an icon.
     pub thick: int,
+    /// The colour of the shape that is drawn for an icon that has no picture.
+    pub plain: int,
     /// Where the letters are in the picture's bytes.
     pub from: int,
     pub to: int,
@@ -132,6 +134,7 @@ fn mark(kind: int, at: pigment.Rect, clip: pigment.Rect, ink: int) -> Mark {
         second: 0,
         size: 0,
         thick: 0,
+        plain: 0,
         from: 0,
         to: 0,
     }
@@ -264,7 +267,8 @@ fn of_progress(
 fn of_icon(mut p: Picture, n: page.Node, o: lay.Place, s: Style, mut k: icons.Icons) {
     let side = lay.px(s.scale, n.points)
     let small = theme.measure(s.theme, theme.ICON_SMALL)
-    let found = icons.find(mut k, n.icon, n.other, n.points, small)
+    // Only the number of the request: the file is read when the picture is drawn, between the turns.
+    let wanted = icons.want(mut k, n.icon, n.other, n.points <= small)
     let at = pigment.rect(
         o.at.x + spare(o.at.w, side, n.along),
         o.at.y + spare(o.at.h, side, page.CENTRE),
@@ -272,16 +276,19 @@ fn of_icon(mut p: Picture, n: page.Node, o: lay.Place, s: Style, mut k: icons.Ic
         side,
     )
     var m = mark(ICON, at, o.clip, colour(s, theme.QUIET))
-    m.size = found
+    m.size = wanted
     m.thick = n.strength
     if n.points <= small {
         // An outline has the colour of the text beside it.
         m.ink = colour(s, n.ink)
         m.second = m.ink
+        m.plain = m.ink
     } else if icons.is_folder(n.icon) {
         m.ink = colour(s, theme.FOLDER_1)
         m.second = colour(s, theme.FOLDER_2)
-    } else if found != icons.STAND_IN {
+        m.plain = m.ink
+    } else {
+        m.plain = m.ink
         m.ink = colour(s, theme.TONE_1)
         m.second = colour(s, theme.TONE_2)
     }
@@ -871,6 +878,7 @@ fn same(a: Picture, i: int, b: Picture, j: int) -> bool {
         a.marks[i].second == b.marks[j].second &&
         a.marks[i].size == b.marks[j].size &&
         a.marks[i].thick == b.marks[j].thick &&
+        a.marks[i].plain == b.marks[j].plain &&
         same_bytes(a, a.marks[i].from, a.marks[i].to, b, b.marks[j].from, b.marks[j].to)
 }
 
