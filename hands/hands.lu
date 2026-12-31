@@ -1438,8 +1438,11 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         let a = head_key(mut h, at, symbol, held, again)
         return inside_layer(h, take a)
     }
-    if at >= 0 && h.spots[at].kind == page.CHOICE then return choice_key(mut h, at, symbol, held)
-    if at >= 0 && h.spots[at].kind == page.CHECK && symbol != SPACE then return not_for_control(h)
+    // Enter is the window's at these, as at a list.
+    let is_choice = at >= 0 && h.spots[at].kind == page.CHOICE
+    let is_check = at >= 0 && h.spots[at].kind == page.CHECK
+    if is_choice && symbol != ENTER then return choice_key(mut h, at, symbol, held)
+    if (is_choice || is_check) && symbol == ENTER { at = -1 }
     if held != 0 || symbol != ENTER && symbol != SPACE then return not_for_control(h)
     if at < 0 && symbol == ENTER {
         for i in 0..h.spots.len { if h.spots[i].usual && h.spots[i].enabled { at = i } }
