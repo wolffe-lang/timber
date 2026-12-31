@@ -2,6 +2,7 @@
 # A name that is left out has the value it has here. Lengths are in points, strengths in percent.
 
 [dark]
+dim = #00000066
 strip = #181825
 sheet = #1e1e2e
 menu = #1e1e2e
@@ -35,6 +36,7 @@ away_edge = #f9e2af
 grow_edge = #a6e3a1
 
 [light]
+dim = #00000066
 strip = #e6e9ef
 sheet = #eff1f5
 menu = #eff1f5
