@@ -284,6 +284,10 @@ scenes.buttons-dark-1
 scenes.buttons-dark-2
 scenes.buttons-light-1
 scenes.buttons-light-2
+scenes.progress-dark-1
+scenes.progress-dark-2
+scenes.progress-light-1
+scenes.progress-light-2
 scenes.pressed-dark-1
 scenes.pressed-dark-2
 scenes.pressed-light-1

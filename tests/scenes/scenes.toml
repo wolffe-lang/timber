@@ -42,6 +42,20 @@ draw = [
 ]
 
 [[scene]]
+name = "progress"
+size = [144, 116]
+draw = [
+    "flat 0 0 144 116 sheet",
+    "text 8 8 text 255 Copy files",
+    "round 8 28 128 6 3 control",
+    "round 8 28 32 6 3 accent",
+    "text 8 38 quiet 255 12 / 48",
+    "text 8 62 text 255 Scan disk",
+    "round 8 82 128 6 3 control",
+    "text 8 92 quiet 255 13 found",
+]
+
+[[scene]]
 name = "pressed"
 size = [136, 44]
 draw = [

@@ -74,6 +74,26 @@ fn buttons() -> Scene {
     Scene { v: v, wide: 152, high: 80, touch: t }
 }
 
+// Before the widget is present, the space for each of the two tracks is still blank.
+fn progress_lines(mut v: page.Page, key: str, name: str, detail: str) {
+    var b = page.box(page.FILL, page.NATURAL)
+    b.gap = 4
+    page.column(mut v, key, b)
+    page.text(mut v, "label", name, page.look(theme.TEXT))
+    page.space(mut v, 6)
+    page.text(mut v, "detail", detail, page.look(theme.QUIET))
+    page.end(mut v)
+}
+
+fn progress() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 8))
+    progress_lines(mut v, "copy", "Copy files", "12 / 48")
+    progress_lines(mut v, "scan", "Scan disk", "13 found")
+    page.end(mut v)
+    Scene { v: v, wide: 144, high: 116, touch: marks.untouched() }
+}
+
 fn pressed() -> Scene {
     var v = page.page(theme.MENU)
     page.row(mut v, "in", inner(8, 8))
@@ -405,6 +425,7 @@ fn main() -> !int {
         for dark in [true, false] {
             let _a = show("panel", panel(), dark, scale)?
             let _b = show("buttons", buttons(), dark, scale)?
+            let _progress = show("progress", progress(), dark, scale)?
             let _c = show("pressed", pressed(), dark, scale)?
             let _d = show("texts", texts(), dark, scale)?
             let _e = show("paragraph", paragraph(), dark, scale)?
