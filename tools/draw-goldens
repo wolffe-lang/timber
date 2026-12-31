@@ -9,6 +9,7 @@ pixel and how a colour is laid over another is worked out from pigment's docs/PI
 tools/coverage.py, which uses no part of either library. The letters of a font with outlines are placed and drawn by glyph's
 second drawer, tools/pictures.py there, which shares nothing with glyph. Writes tests/scenes/goldens/, or with --check says whether those files are what would be written.
 """
+import math
 import struct
 import sys
 import tomllib
@@ -60,6 +61,61 @@ def roles(mode):
 
 def q(x):
     return (2 * x + 255) // 510
+
+
+def near(n, d):
+    """n / d to the nearest whole number, a half going up."""
+    return (2 * n + d) // (2 * d)
+
+
+def cover_of(contours, wide, high):
+    """How much of each pixel lies inside of closed contours, their points in 256ths of a pixel, by the rule for paths in pigment's
+    docs/PIXELS.md: 32 sample lines for a row of pixels, and inside is where the turns do not add up to nothing."""
+    out = [[0] * wide for _ in range(high)]
+    edges = [(a, b) for c in contours for a, b in zip(c, c[1:] + c[:1]) if a[1] != b[1]]
+    for y in range(high):
+        inside = [0] * wide
+        for line in range(4, 256, 8):
+            at, crossings = 256 * y + line, []
+            for a, b in edges:
+                turn, up, low = (1, a, b) if a[1] < b[1] else (-1, b, a)
+                if up[1] <= at < low[1]:
+                    crossings.append((up[0] + near((low[0] - up[0]) * (at - up[1]), low[1] - up[1]), turn))
+            crossings.sort()
+            passed = 0
+            for (x, turn), (past, _) in zip(crossings, crossings[1:]):
+                passed += turn
+                if passed:
+                    for i in range(max(0, x // 256), min(wide, (past + 255) // 256)):
+                        inside[i] += max(0, min(past, 256 * i + 256) - max(x, 256 * i))
+        out[y] = [(510 * n + 8192) // 16384 for n in inside]
+    return out
+
+
+def bent(points):
+    """The points of a curve with two handles, without its first, by the same rule."""
+    turn = max(abs(points[i][k] - 2 * points[i + 1][k] + points[i + 2][k]) for i in (0, 1) for k in (0, 1))
+    n = next((n for n in (1, 2, 4, 8, 16, 32, 64, 128) if 3 * turn <= 64 * n * n), 256)
+    weigh = lambda i, k: sum(w * p[k] for w, p in zip(((n - i) ** 3, 3 * i * (n - i) ** 2, 3 * i * i * (n - i), i ** 3), points))
+    return [(near(weigh(i, 0), n ** 3), near(weigh(i, 1), n ** 3)) for i in range(1, n + 1)]
+
+
+def stroked(points, thick):
+    """The contours that a round pen fills along a line."""
+    h, out = near(thick, 2), []
+    k = near(5522847498 * h, 10 ** 10)
+    for x, y in points:
+        ring = [(x + h, y)]
+        for a, b, c in (((h, k), (k, h), (0, h)), ((-k, h), (-h, k), (-h, 0)), ((-h, -k), (-k, -h), (0, -h)), ((k, -h), (h, -k), (h, 0))):
+            ring += bent([ring[-1], *((x + i, y + j) for i, j in (a, b, c))])
+        out.append(ring)
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        dx, dy = bx - ax, by - ay
+        if dx or dy:
+            long = math.isqrt(65536 * (dx * dx + dy * dy))
+            nx, ny = near(-dy * h * 256, long), near(dx * h * 256, long)
+            out.append([(ax - nx, ay - ny), (bx - nx, by - ny), (bx + nx, by + ny), (ax + nx, ay + ny)])
+    return out
 
 
 def picture(scene, colours, scale, glyphs, under=None):
@@ -134,6 +190,15 @@ def picture(scene, colours, scale, glyphs, under=None):
             n = [int(v) * scale for v in n]
             if what == "clip":
                 left, top, right, foot = n[0], n[1], n[0] + n[2], n[1] + n[3]
+            elif what in ("stroke", "filled"):
+                # The corner of the area in points, the thickness, then the points, in 64ths of a point from there.
+                x, y, thick, *n = (v // scale for v in n)
+                fine = lambda v: near(256 * v * scale, 64)
+                points = [((x * scale) * 256 + fine(a), (y * scale) * 256 + fine(b)) for a, b in zip(n[::2], n[1::2])]
+                m = cover_of([points] if what == "filled" else stroked(points, fine(thick)), wide, high)
+                for j in range(high):
+                    for i in range(wide):
+                        lay(i, j, role, 255, m[j][i])
             elif what == "wash":
                 shape(*n[:4], 0, role, n[4] // scale)
             elif what == "flat":
