@@ -620,7 +620,7 @@ def window(server, wanted, quiet, failures):
         """The steps that let a program stand still for the n-th time."""
         return f"type w\n{nudge}wait title stood {n}\n"
 
-    def look(at, n):
+    def look(at, host, n):
         """What memory a program has that stands still for the n-th time: resident, blocks, and KiB in them. Nothing if it does not
         come to that. It has gone on after this."""
         ends = []
@@ -633,7 +633,9 @@ def window(server, wanted, quiet, failures):
                 return False
             return True
 
-        if not until(is_there, seconds=50):
+        # One that has ended never comes to it, and to wait for it would let the others run out of their time.
+        until(lambda: is_there() or host.poll() is not None, seconds=50)
+        if not ends:
             return []
         try:
             pid = int(re.search(r"pid (\d+)", (at / "said").read_text())[1])
@@ -670,7 +672,7 @@ def window(server, wanted, quiet, failures):
     for n in range(1, 8):
         steps += f"type g\nwait title round {n}\npause 100\n" + {3: stand(1), 7: stand(2)}.get(n, "")
     host = play(at, steps)
-    read = look(at, 1) + look(at, 2)
+    read = look(at, host, 1) + look(at, host, 2)
     host.wait(timeout=60)
     finish(host)
     judge_memory("window.steady", host, read)
@@ -697,8 +699,8 @@ def window(server, wanted, quiet, failures):
         os.mkfifo(at / "home" / "gate")
         used.append((name, at, play(at, does, *more, fonts=there), []))
     for n in (1, 2):
-        for _, at, _, read in used:
-            read += look(at, n)
+        for _, at, host, read in used:
+            read += look(at, host, n)
     for name, at, host, read in used:
         host.wait(timeout=60)
         finish(host)
