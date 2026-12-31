@@ -329,10 +329,14 @@ fn main() -> int {
                         "described {if times <= 4 then "few" else "{times}"} at {chosen.lead}",
                     )
                 } else if e.kind == ui.KEY && e.modifiers & CTRL != 0 && e.symbol == LETTER_C {
-                    // The text it was given last, twice.
+                    // The text it was given last, twice, but not over and over.
                     let went = ui.copy_text(
                         mut u,
-                        if given == "" then "row {chosen.lead}" else given + given,
+                        if given == "" || given.len == 10 {
+                            "row {chosen.lead}"
+                        } else {
+                            given + given
+                        },
                     )
                     ui.title(mut u, "copied {went}")
                 } else if e.kind == ui.KEY && e.modifiers & CTRL != 0 && e.symbol == LETTER_V {
