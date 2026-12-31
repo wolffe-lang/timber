@@ -77,6 +77,21 @@ fn tall_of(open: bool, row: bool) -> page.Page {
     v
 }
 
+// A dialog of text, a little higher than the window, with its button in the row at its foot.
+fn notes_of() -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.button(mut v, "open", "Install", true, true)
+    page.dialog(mut v, "tall", "Notes", "", 160, false)
+    for i in 0..6 { page.text(mut v, "t{i}", "Line {i}", page.look(theme.TEXT)) }
+    var foot = page.box(page.FILL, page.NATURAL)
+    foot.gap = 8
+    page.row(mut v, "buttons", foot)
+    page.button(mut v, "yes", "Yes", true, true)
+    page.end(mut v)
+    page.end(mut v)
+    v
+}
+
 // How many pixels of the thing with this path can be seen, from the top: "y h".
 fn seen(mut h: hands.Hands, v: page.Page, path: str, f: letters.Face, t: theme.Theme) -> str {
     var p = copy v
@@ -118,7 +133,17 @@ fn tall(mut h: hands.Hands, f: letters.Face, t: theme.Theme) {
     let at4 = seen(mut h, v, "/tall/f0", f, t)
     check("tall.kept", "{hands.focused(h)} {at4}", "/tall/f0 none")
     let _close = seen(mut h, shut, "/open", f, t)
-    check("tall.again", seen(mut h, v, "/tall/f0", f, t), "12 28")
+    // Text and a row of buttons: what has the keyboard is at the foot, so only the dialog's own start shows the first line.
+    let n = notes_of()
+    let _read = seen(mut h, n, "/tall/t0", f, t)
+    let _above = hands.move_to(mut h, 120, 60)
+    let _turn = hands.scroll(mut h, 1, 0)
+    let _moved = seen(mut h, n, "/tall/t0", f, t)
+    let _gone = seen(mut h, shut, "/open", f, t)
+    let anew = seen(mut h, n, "/tall/t0", f, t)
+    check("tall.again", anew, "12 16")
+    let _done = seen(mut h, shut, "/open", f, t)
+    let _back = seen(mut h, v, "/tall/f0", f, t)
     for _ in 0..5 {
         let _tab = hands.key(mut h, hands.TAB, 0, false)
         let _shown = seen(mut h, v, "/tall/f0", f, t)
