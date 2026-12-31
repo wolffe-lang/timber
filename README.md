@@ -28,6 +28,10 @@ until the application leaves it out of the next description. Use a row for its b
 Enter presses the focused button, or the usual one when no button has focus. Escape presses the named Cancel button.
 Mark a destructive confirmation as dangerous to start on Cancel instead of its usual button when it has no field.
 
+A `page.check` sends `PRESSED` when clicked or when its user presses Space. The program keeps the checked value. For a
+`page.choice`, say each `page.option` then `page.end`. Tab gives the group one stop; arrows and clicks choose an available
+option. `PRESSED` names the group in `path` and the zero-based option in `index`; a button or check reports `index == -1`.
+
 ## How it works
 
 1. After its data changed, a program describes its whole window again, as plain values. There are no callbacks.
