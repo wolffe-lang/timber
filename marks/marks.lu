@@ -304,6 +304,30 @@ fn of_icon(mut p: Picture, n: page.Node, o: lay.Place, s: Style, mut k: icons.Ic
     add(mut p, take m)
 }
 
+// A badge over the lower right corner of the icon that was just added: 9 points on an icon for a row, half as large on
+// a larger one, and a point beyond it each way. A link is in the colour of what is selected, a broken one in that of danger.
+fn of_badge(mut p: Picture, n: page.Node, s: Style, mut k: icons.Icons) {
+    let small = theme.measure(s.theme, theme.ICON_SMALL)
+    let side = lay.px(s.scale, if n.points <= small then 9 else n.points / 2)
+    let under = copy p.marks[p.marks.len - 1].at
+    let more = lay.px(s.scale, 1)
+    let at = pigment.rect(
+        under.x + under.w - side + more,
+        under.y + under.h - side + more,
+        side,
+        side,
+    )
+    let clip = copy p.marks[p.marks.len - 1].clip
+    let broken = n.badge == "badge.broken"
+    var m = mark(ICON, at, clip, colour(s, if broken then theme.DANGER else theme.FILL))
+    m.second = colour(s, if broken then theme.SHEET else theme.ON_FILL)
+    m.plain = m.ink
+    // The filled file at every size: it is made to be read small.
+    m.size = icons.want(mut k, n.badge, "", false)
+    m.thick = n.strength
+    add(mut p, take m)
+}
+
 // Whether this control is the one that keys go to. Ask only where the answer changes the look: a picture that was asked is made
 // anew when the window gets the keyboard or loses it, and one that was not is left alone.
 fn has_keys(mut p: Picture, touch: Touch, path: str) -> bool {
@@ -834,6 +858,7 @@ pub fn build(
             // In a grid it stands on a plate and not on the colour of the selection.
             if v.nodes[v.nodes[i].up].kind != page.TILE { n.ink = ink_on(mut p, v, i, touch) }
             of_icon(mut p, n, places[i], s, mut k)
+            if n.badge != "" { of_badge(mut p, n, s, mut k) }
         } else if kind == page.DOT {
             let row = row_of(v, i)
             let on_fill = v.nodes[i].ink < 0 &&
