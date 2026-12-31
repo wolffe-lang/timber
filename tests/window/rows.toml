@@ -750,35 +750,47 @@ steps = '''
 wait windows 1
 copy before
 key tab
-key ctrl+c
+down ctrl
+wait answered
+key c
+wait answered
+up ctrl
 wait clipboard name
+wait answered
 key enter
 wait title named name at /all/name
 '''
 
 # What is cut is on the clipboard before it is gone from the text.
+# The program sleeps after its first change, so that all that follows is there when the text is cut.
 [[row]]
 name = "window.field.cut"
-run = ["field"]
+run = ["field", "doze"]
 steps = '''
 wait windows 1
 key tab
+wait answered
+key end
+key ctrl+a
 key ctrl+x
 type x
-wait clipboard name
 key ctrl+v
 key enter
 wait title named xname at /all/name
+wait clipboard name
 '''
 
 # All of it at once: what comes after a paste waits until the text is there.
 [[row]]
 name = "window.field.paste"
-run = ["field"]
+run = ["field", "doze"]
 steps = '''
 wait windows 1
 copy wölf 🐺
 key tab
+wait answered
+key end
+key ctrl+a
 key ctrl+v
 type x
 key ctrl+v
@@ -797,8 +809,15 @@ wait windows 1
 copy
 key tab
 key end
-key ctrl+v
+wait answered
+down ctrl
+wait answered
+key v
+wait answered
+up ctrl
+wait answered
 type z
+wait answered
 key enter
 wait title named namez at /all/name
 '''
@@ -812,9 +831,21 @@ wait windows 1
 copy before
 key tab
 key end
-key ctrl+c
-key ctrl+x
+wait answered
+down ctrl
+wait answered
+key c
+wait answered
+up ctrl
+wait answered
+down ctrl
+wait answered
+key x
+wait answered
+up ctrl
+wait answered
 type z
+wait answered
 key enter
 wait title named namez at /all/name
 wait clipboard before
@@ -829,14 +860,34 @@ wait windows 1
 copy
 key tab
 key down
-key ctrl+v
+wait answered
+down ctrl
+wait answered
+key v
+wait answered
+up ctrl
 wait title pasted 0
-key ctrl+c
+wait answered
+down ctrl
+wait answered
+key c
+wait answered
+up ctrl
 wait title copied true
 wait clipboard row 0
-key ctrl+v
+wait answered
+down ctrl
+wait answered
+key v
+wait answered
+up ctrl
 wait title pasted 5
-key ctrl+c
+wait answered
+down ctrl
+wait answered
+key c
+wait answered
+up ctrl
 wait clipboard row 0row 0
 '''
 

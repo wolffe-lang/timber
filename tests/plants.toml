@@ -616,7 +616,6 @@ red = [
     "window.hold.sort",
     "window.focus.keys",
     "window.focus.press",
-    "window.field.copy.none",
 ]
 
 [[plant]]
@@ -662,10 +661,9 @@ red = [
     "window.field",
     "window.field.turn",
     "window.hold.again",
-    "window.field.copy.none",
     "window.field.cut",
     "window.field.paste",
-    "window.steady.copy",
+    "window.field.cut.refused",
 ]
 
 [[plant]]
@@ -1214,6 +1212,17 @@ red = [
     "window.list.turn",
     "window.turn",
     "window.keys.alive",
+    "window.field.copy",
+    "window.field.cut",
+    "window.field.paste",
+    "window.field.paste.none",
+    "window.field.copy.none",
+    "window.copy",
+    "window.copy.long",
+    "window.copy.most",
+    "window.copy.without",
+    "window.field.cut.refused",
+    "window.steady.copy",
 ]
 
 [[plant]]
@@ -1350,7 +1359,10 @@ file = "ui/ui.lu"
 within = "pub fn next("
 edits = [["if u.awaits != FREE && is_of_user(e.kind) {", "if false {"]]
 families = ["window"]
-red = ["window.field.paste"]
+red = [
+    "window.field.cut",
+    "window.field.paste",
+]
 
 [[plant]]
 name = "take a part of a text for the whole"
@@ -1390,7 +1402,15 @@ file = "ui/ui.lu"
 within = "fn felt("
 edits = [["        if m.press == horizon.PRESS_PRESSED { u.pressed = m.serial }\n", ""]]
 families = ["window"]
-red = ["window.field.copy", "window.field.cut", "window.field.paste", "window.copy", "window.copy.long", "window.copy.most"]
+red = [
+    "window.field.copy",
+    "window.field.cut",
+    "window.field.paste",
+    "window.copy",
+    "window.copy.long",
+    "window.copy.most",
+    "window.field.cut.refused",
+]
 
 [[plant]]
 name = "open no window where the clipboard is another"
