@@ -23,6 +23,11 @@ Use `page.progress(mut v, "copy", "Copying files", "12 copied", 12, 0, page.FILL
 positive total to show how much is done. With no known total, the bar stays empty and the detail can still count the work.
 A change to the counts that leaves the same pixels does not damage the picture. Use a separate button to offer Cancel.
 
+Use `page.dialog` as the last box of a window. It dims the rest of the page and keeps Tab, the pointer, and keys inside it
+until the application leaves it out of the next description. Use a row for its buttons, with the usual button on the right.
+Enter presses the focused button, or the usual one when no button has focus. Escape presses the named Cancel button.
+Mark a destructive confirmation as dangerous to start on Cancel instead of its usual button when it has no field.
+
 ## How it works
 
 1. After its data changed, a program describes its whole window again, as plain values. There are no callbacks.
