@@ -195,6 +195,17 @@ danger.first
 danger.first.enter
 danger.no.cancel
 danger.cancel.destroys
+modal.tall.footer
+modal.tall.first
+modal.tall.below
+modal.tall.wheel
+modal.tall.end
+modal.tall.kept
+modal.tall.again
+modal.tall.tab
+modal.tall.back
+modal.tall.under
+modal.tall.whole
 options.description
 options.check.tab
 options.check.space
