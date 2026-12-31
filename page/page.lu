@@ -222,6 +222,8 @@ pub struct Node {
     /// An icon's name, and the one to take when there is none of that name.
     pub icon: str,
     pub other: str,
+    /// The small picture over the corner of an icon, or "".
+    pub badge: str,
     pub points: int,
     pub enabled: bool,
     /// The button that Enter presses.
@@ -263,6 +265,8 @@ pub struct Page {
     open: List[int],
     // An `end` too many.
     extra: bool,
+    // A badge that no icon stands before.
+    stray: bool,
 }
 
 /// Nothing said yet about a window whose ground has this role. What is said stands one under the other.
@@ -273,6 +277,7 @@ pub fn page(ground: int) -> Page {
         modal: -1,
         open: List[int](),
         extra: false,
+        stray: false,
     }
     var b = box(FILL, FILL)
     b.ground = ground
@@ -301,6 +306,7 @@ fn plain(kind: int, key: str) -> Node {
         text: "",
         icon: "",
         other: "",
+        badge: "",
         points: 0,
         enabled: true,
         usual: false,
@@ -516,7 +522,14 @@ pub fn icon(mut v: Page, key: str, name: str, other: str, points: int, l: Look) 
 }
 
 /// A small picture over the lower right corner of the icon just said: `badge.link` or `badge.broken`.
-pub fn badge(mut v: Page, name: str) {}
+pub fn badge(mut v: Page, name: str) {
+    let last = v.nodes.len - 1
+    if v.nodes[last].kind != ICON {
+        v.stray = true
+        return
+    }
+    v.nodes[last].badge = name
+}
 
 /// The dot of label 1 to 7, `points` wide. `ring` is a role of the theme for a ring at its edge, or -1. On a selected row it has
 /// one by itself, since a label may have the colour of the selection.
@@ -735,6 +748,7 @@ pub fn finish(mut v: Page) -> str {
     }
     if cancel != "" && !found_cancel then return "{cancel}: no such Cancel button in the dialog"
     if v.extra then return "an end with nothing to end"
+    if v.stray then return "a badge with no icon before it"
     if v.open.len > 1 then return "{v.paths[v.open[v.open.len - 1]]}: it was not ended"
     ""
 }
