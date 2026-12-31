@@ -1,8 +1,10 @@
 //! icons: from the name of an icon to its file. Which file that is depends on its size and on the theme, which may bring
-//! pictures of its own. Nothing is drawn here, and no file is read but by `gather`, at the start.
+//! pictures of its own. A file is read when its picture is first wanted, never before and never twice: nothing is listed or
+//! watched. Whoever reads is pigment, which also draws the picture and keeps it; `draw/` asks it to.
 //!
 //! A picture has two files: `NAME.svg` is filled, `NAME-16.svg` an outline for the small size.
 
+use pigment
 use std.fs
 
 /// The theme's own pictures. They go first.
@@ -15,6 +17,8 @@ pub const OURS: int = 1
 pub const STAND_IN: int = -1
 
 const SMALL_END: str = "-16"
+
+const UNREAD: int = -2
 
 /// Where an installed system has the toolkit's pictures.
 pub const INSTALLED: str = "/usr/share/timber/icons"
@@ -31,6 +35,18 @@ pub struct Icons {
     // Names for which nothing was found, so that each is said once.
     missed: Map[str, bool],
     said: List[str],
+    // Where pictures are read from, by THEME and OURS, or "" for nowhere.
+    dirs: List[str],
+    // Files that were wanted and cannot be had, so that none is looked at twice.
+    absent: Map[str, bool],
+    // What pigment calls each file's icon, or -1.
+    ids: List[int],
+    // What windows asked for, in the order of the first asking, and the file found for each, STAND_IN, or UNREAD.
+    wanted: Map[str, int],
+    asked: List[str],
+    found: List[int],
+    /// The icons that were read, and the pictures made of them.
+    pub drawn: pigment.Icons,
 }
 
 /// No files yet.
@@ -41,7 +57,21 @@ pub fn none() -> Icons {
         refused: List[bool](),
         missed: Map[str, bool](),
         said: List[str](),
+        dirs: ["", ""],
+        absent: Map[str, bool](),
+        ids: List[int](),
+        wanted: Map[str, int](),
+        asked: List[str](),
+        found: List[int](),
+        // No picture is kept until the window says how much room there is.
+        drawn: pigment.icons(0, pigment.ICON_WORK),
     }
+}
+
+/// Give the pictures' memory back.
+pub fn end(take k: Icons) {
+    var own = k
+    pigment.end_icons(take own.drawn)
 }
 
 // Lower-case words with a dot or a hyphen between them, never two together. So a name cannot lead out of its directory.
@@ -71,6 +101,7 @@ pub fn add(mut k: Icons, from: int, file: str, bytes: List[byte]) -> int {
     k.at[copy key(from, name)] = n
     (mut k.bytes).push(copy bytes)
     (mut k.refused).push(false)
+    (mut k.ids).push(-1)
     n
 }
 
@@ -94,16 +125,28 @@ pub fn gather(mut k: Icons, from: int, dir: str) {
 }
 
 /// Where the pictures of the theme or ours are, to be read when one is first asked for. Nothing is read now.
-pub fn look_in(mut k: Icons, from: int, dir: str) {}
+pub fn look_in(mut k: Icons, from: int, dir: str) {
+    k.dirs[from] = copy dir
+}
 
 /// The directory of the toolkit's pictures, given what the variable TIMBER_ICONS says, or "" if it is not set.
 pub fn installed(said: str) -> str {
-    ""
+    // A relative path would be seen from the current directory, which is whatever the user happens to be in.
+    if said.starts_with("/") {
+        copy said
+    } else {
+        copy INSTALLED
+    }
 }
 
 /// How many files there are. Their numbers go from 0.
 pub fn count(k: Icons) -> int {
     k.bytes.len
+}
+
+/// What pigment calls the icon of a file, for `draw`, or -1 if it was not read.
+pub fn id_of(k: Icons, icon: int) -> int {
+    k.ids[icon]
 }
 
 /// What a file holds.
@@ -118,9 +161,42 @@ pub fn refuse(mut k: Icons, icon: int, why: str) {
     (mut k.said).push(copy why)
 }
 
-fn good(k: Icons, name: str, from: int) -> int {
-    let n = k.at.get(key(from, name)) else return -1
-    if k.refused[n] then -1 else n
+// Read a file that has not been looked at, and hand it to pigment. Answers its number, or -1.
+fn read(mut k: Icons, name: str, from: int) -> int {
+    let at = key(from, name)
+    if k.absent.get(at) else false then return -1
+    let path = fs.join(k.dirs[from], "{name}.svg")
+    // Said once: whatever goes wrong below, the file is not looked at again.
+    k.absent[copy at] = true
+    if !fs.exists(path) then return -1
+    // A pipe or a device could be read for ever.
+    if !fs.is_file(path) {
+        return complain(mut k, path, "it is not an ordinary file")
+    }
+    if (fs.size(path) else 0) > LARGEST_FILE then return complain(mut k, path, "it is larger than 1 MiB")
+    let bytes = fs.read_bytes(path) else |_| { return complain(mut k, path, "it cannot be read") }
+    // The size could have changed since it was asked.
+    if bytes.len > LARGEST_FILE {
+        return complain(mut k, path, "it is larger than 1 MiB")
+    }
+    let icon = pigment.read_icon(bytes) else |_| {
+        let fault = pigment.icon_fault(bytes)
+        return complain(mut k, path, "line {fault.line}: {fault.why} {fault.name}")
+    }
+    let n = add(mut k, from, "{name}.svg", bytes)
+    k.ids[n] = pigment.add_icon(mut k.drawn, take icon)
+    n
+}
+
+fn complain(mut k: Icons, path: str, why: str) -> int {
+    (mut k.said).push(copy "{path}: {why}")
+    -1
+}
+
+fn good(mut k: Icons, name: str, from: int) -> int {
+    let held = k.at.get(key(from, name)) else -1
+    let n = if held < 0 && k.dirs[from] != "" then read(mut k, name, from) else held
+    if n < 0 || k.refused[n] then -1 else n
 }
 
 /// The file for an icon at a size in points, or STAND_IN. `other` is a second name, for when there is none of the first,
@@ -132,7 +208,7 @@ pub fn find(mut k: Icons, name: str, other: str, points: int, small: int) -> int
         let outline = wanted + SMALL_END
         for file in if points <= small then [outline, wanted] else [wanted, outline] {
             for from in [THEME, OURS] {
-                let n = good(k, file, from)
+                let n = good(mut k, file, from)
                 if n >= 0 then return n
             }
         }
@@ -142,6 +218,51 @@ pub fn find(mut k: Icons, name: str, other: str, points: int, small: int) -> int
         (mut k.said).push(copy "there is no icon {name}")
     }
     STAND_IN
+}
+
+/// Say that a picture is wanted, by its name, a second name and whether it is for the small size. The answer is a number for
+/// this request, the same each time. No file is read, so this may be called within a turn.
+pub fn want(mut k: Icons, name: str, other: str, is_small: bool) -> int {
+    let asked = "{name}\n{other}\n{is_small}"
+    let had = k.wanted.get(asked) else -1
+    if had >= 0 then return had
+    let n = k.found.len
+    k.wanted[copy asked] = n
+    (mut k.asked).push(copy asked)
+    (mut k.found).push(UNREAD)
+    n
+}
+
+/// Read the files of what was wanted and has not been read. Call it between the turns: what is read is kept for good.
+pub fn load(mut k: Icons) {
+    for n in 0..k.found.len {
+        if k.found[n] != UNREAD { continue }
+        let words = k.asked[n].split("\n")
+        // Sizes of 0 and 1 against a small size of 0 stand for small and large.
+        let points = if words[2] == "true" then 0 else 1
+        let file = find(mut k, words[0], words[1], points, 0)
+        k.found[n] = file
+    }
+}
+
+/// The file for a request, or STAND_IN if there is none or it has not been read.
+pub fn chosen(k: Icons, request: int) -> int {
+    if request < 0 || request >= k.found.len || k.found[request] < 0 {
+        STAND_IN
+    } else {
+        k.found[request]
+    }
+}
+
+/// Keep at most this many bytes of finished pictures. The window gives the size of its own picture: the icons in sight cannot
+/// cover more than that, so none is drawn a second time while it stays in sight.
+pub fn room(mut k: Icons, bytes: int) {
+    pigment.set_room(mut k.drawn, bytes)
+}
+
+/// The bytes of the finished pictures that are kept now.
+pub fn used(k: Icons) -> int {
+    pigment.icons_used(k.drawn)
 }
 
 /// Whether an icon has the tones of a folder.
@@ -154,22 +275,4 @@ pub fn take_said(mut k: Icons) -> List[str] {
     let out = copy k.said
     (mut k.said).reset()
     out
-}
-
-/// Give the pictures' memory back.
-pub fn end(take k: Icons) {
-    let _own = k
-}
-
-/// Say that a picture is wanted. The answer is a number for this request.
-pub fn want(mut k: Icons, name: str, other: str, is_small: bool) -> int {
-    -1
-}
-
-/// Read the files of what was wanted.
-pub fn load(mut k: Icons) {}
-
-/// The file for a request, or STAND_IN.
-pub fn chosen(k: Icons, request: int) -> int {
-    STAND_IN
 }
