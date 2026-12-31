@@ -89,6 +89,15 @@ fn main() -> int {
     let _close = show(mut h, page_of(false, false, false, true), 240, 180, f, t)
     let _usual = show(mut h, page_of(true, false, false, true), 240, 180, f, t)
     check("first.usual", hands.focused(h), "/confirm/buttons/yes")
+    // The program may name another one to start with, also after a click: with the ring, as every dialog.
+    let _shut = show(mut h, page_of(false, false, false, true), 240, 180, f, t)
+    let _there = hands.move_to(mut h, 10, 12)
+    let _clicked = hands.press(mut h, 0, 9)
+    let _done = hands.release(mut h)
+    hands.give(mut h, "/confirm/buttons/no")
+    let _named = show(mut h, page_of(true, false, false, true), 240, 180, f, t)
+    check("focus.named", hands.focused(h), "/confirm/buttons/no")
+    check("focus.ring", "{hands.touch(h).ringed}", "true")
     letters.end(take f)
     print("DONE modal")
     0

@@ -579,3 +579,20 @@ draw = [
     "picture 152 32 64 file tone1 tone2 255",
     "picture 184 64 32 badge.broken danger sheet 255",
 ]
+
+# Buttons that destroy: at rest, under the pointer, with the keyboard, and one that cannot be used.
+[[scene]]
+name = "danger"
+size = [160, 80]
+draw = [
+    "flat 0 0 160 80 sheet",
+    "round 8 8 64 28 6 danger",
+    "text 20 14 on_danger 255 Erase",
+    "round 80 8 72 28 6 danger_over",
+    "text 92 14 on_danger 255 Delete",
+    "round 8 44 64 28 6 control",
+    "text 20 50 off 255 Empty",
+    "round 80 44 56 28 6 danger",
+    "text 92 50 on_danger 255 Drop",
+    "frame 78 42 60 32 8 2 ring",
+]

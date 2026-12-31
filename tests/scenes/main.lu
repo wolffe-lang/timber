@@ -83,6 +83,27 @@ fn progress() -> Scene {
     Scene { v: v, wide: 144, high: 116, touch: marks.untouched() }
 }
 
+fn danger() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 8))
+    var b = page.box(page.FILL, page.NATURAL)
+    b.gap = 8
+    page.row(mut v, "one", b)
+    page.danger(mut v, "erase", "Erase", true)
+    page.danger(mut v, "delete", "Delete", true)
+    page.end(mut v)
+    page.row(mut v, "two", b)
+    page.danger(mut v, "empty", "Empty", false)
+    page.danger(mut v, "drop", "Drop", true)
+    page.end(mut v)
+    page.end(mut v)
+    var t = marks.untouched()
+    t.hovered = "/in/one/delete"
+    t.focused = "/in/two/drop"
+    t.ringed = true
+    Scene { v: v, wide: 160, high: 80, touch: t }
+}
+
 fn pressed() -> Scene {
     var v = page.page(theme.MENU)
     page.row(mut v, "in", inner(8, 8))
@@ -600,6 +621,7 @@ fn main() -> !int {
             let _progress = show("progress", progress(), dark, scale)?
             let _installer = show("installer", installer(), dark, scale)?
             let _options = show("options", options(), dark, scale)?
+            let _danger = show("danger", danger(), dark, scale)?
             let _c = show("pressed", pressed(), dark, scale)?
             let _d = show("texts", texts(), dark, scale)?
             let _e = show("paragraph", paragraph(), dark, scale)?
