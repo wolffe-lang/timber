@@ -109,10 +109,34 @@ pub fn end(mut m: Menu) {
 
 /// What is wrong with it, or "".
 pub fn fault(m: Menu) -> str {
+    if m.items.len == 0 then return "a menu without items"
+    var there = Map[str, bool]()
+    for i in 0..m.items.len {
+        if m.items[i].kind == LINE { continue }
+        let name = copy m.items[i].name
+        if name == "" then return "{m.items[i].label}: an item without a name"
+        if m.items[i].label == "" then return "{name}: an item without a label"
+        if there.get(name) else false then return "{name}: this name stands twice"
+        there[name] = true
+    }
+    if m.extra then return "an end with nothing to end"
+    if m.open.len > 0 then return "{m.items[m.open[m.open.len - 1]].name}: it was not ended"
+    for i in 0..m.items.len {
+        if m.items[i].kind == SUBMENU && m.items[i].past == i + 1 {
+            return "{m.items[i].name}: a submenu without items"
+        }
+    }
     ""
 }
 
 /// The numbers of the items that stand in a submenu, or for -1 in the menu itself.
 pub fn within(m: Menu, up: int) -> List[int] {
-    List[int]()
+    var all = List[int]()
+    var i = up + 1
+    let past = if up < 0 then m.items.len else m.items[up].past
+    while i < past {
+        (mut all).push(i)
+        i = m.items[i].past
+    }
+    all
 }
