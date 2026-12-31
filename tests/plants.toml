@@ -1519,3 +1519,35 @@ within = "fn felt("
 edits = [["        if hands.is_secret(u.hands, a.path) { out.at = out.at / page.MARK_BYTES }\n", ""]]
 families = ["window"]
 red = ["window.secret"]
+
+[[plant]]
+name = "let the page accept input behind the dialog"
+file = "hands/hands.lu"
+within = "pub fn learn("
+edits = [["i >= start && v.nodes[i].enabled", "v.nodes[i].enabled"]]
+families = ["modal"]
+red = ["modal.wrap", "modal.outside.wheel", "modal.outside.press", "modal.default.off"]
+
+[[plant]]
+name = "send Escape to the usual dialog button"
+file = "hands/hands.lu"
+within = "pub fn key("
+edits = [["            h.cancel\n", "            h.usual\n"]]
+families = ["modal"]
+red = ["modal.escape", "modal.field.escape"]
+
+[[plant]]
+name = "forget where focus was before the dialog"
+file = "hands/hands.lu"
+within = "fn change_layer("
+edits = [["if takes_keys(v, was)", "if was == \"\" && takes_keys(v, was)"]]
+families = ["modal"]
+red = ["modal.restore"]
+
+[[plant]]
+name = "hide the window behind the dialog instead of dimming it"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["colour(s, theme.DIM)", "colour(s, theme.SHEET)"]]
+families = ["scenes"]
+red = ["scenes.installer-dark-1", "scenes.installer-dark-2", "scenes.installer-light-1", "scenes.installer-light-2"]
