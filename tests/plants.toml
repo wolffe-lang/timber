@@ -1632,6 +1632,6 @@ red = ["options.choice.pointer"]
 name = "toggle a check box on Enter"
 file = "hands/hands.lu"
 within = "pub fn key("
-edits = [["h.spots[at].kind == page.CHECK && symbol != SPACE", "h.spots[at].kind == page.CHECK && symbol != SPACE && symbol != ENTER"]]
+edits = [["(is_choice || is_check) && symbol == ENTER", "is_choice && symbol == ENTER"]]
 families = ["options"]
 red = ["options.check.enter"]
