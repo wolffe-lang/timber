@@ -1,0 +1,98 @@
+//! A dialog over a page with controls. Geometry and paths were worked out by hand before the dialog was added.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want { print("PASS modal.{name}") } else { print("FAIL modal.{name} (got {got})") }
+}
+
+fn page_of(open: bool, field: bool, _danger: bool, enabled: bool) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.button(mut v, "open", "Install", true, true)
+    page.list(mut v, "disks", "Choose a disk", 40, 0, 28, page.box(page.FILL, 56))
+    page.end(mut v)
+    if open {
+        // Before there is a layer, this confirmation is just another column after the page.
+        var b = page.box(160, page.NATURAL)
+        b.pad = 12
+        b.gap = 8
+        page.column(mut v, "confirm", b)
+        if field { page.field(mut v, "name", "Name", "", 0, 0, "Name", page.FILL) }
+        var row = page.box(page.FILL, page.NATURAL)
+        row.gap = 8
+        page.row(mut v, "buttons", row)
+        page.button(mut v, "no", "No", true, false)
+        page.button(mut v, "yes", "Yes", enabled, true)
+        page.end(mut v)
+        page.end(mut v)
+    }
+    v
+}
+
+fn show(
+    mut h: hands.Hands,
+    v: page.Page,
+    wide: int,
+    high: int,
+    f: letters.Face,
+    t: theme.Theme,
+) -> str {
+    var p = copy v
+    let bad = page.finish(mut p)
+    if bad != "" then return bad
+    let s = lay.Scale { num: 1, den: 1 }
+    let places = lay.arrange(p, wide, high, s, t, f)
+    let _again = hands.learn(mut h, p, places, s, t)
+    if p.nodes.len < 5 then return ""
+    let r = copy places[4].at
+    "{r.x},{r.y} {r.w}x{r.h}"
+}
+
+fn hit(a: hands.Act) -> str {
+    if a.kind == hands.PRESSED then a.path else "kind {a.kind}"
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+    var h = hands.hands()
+    let _first = show(mut h, page_of(false, false, false, true), 240, 180, f, t)
+    hands.give(mut h, "/open")
+    let _move = hands.move_to(mut h, 10, 12)
+    let _down = hands.press(mut h, 0, 1)
+    let where = show(mut h, page_of(true, false, true, true), 240, 180, f, t)
+    check("place", where, "40,64 160x52")
+    check("danger", hands.focused(h), "/confirm/buttons/no")
+    check("late.release", hit(hands.release(mut h)), "kind {hands.NOTHING}")
+    check("danger.enter", hit(hands.key(mut h, hands.ENTER, 0, false)), "/confirm/buttons/no")
+    let _tab = hands.key(mut h, hands.TAB, 0, false)
+    check("next", hands.focused(h), "/confirm/buttons/yes")
+    let _wrap = hands.key(mut h, hands.TAB, 0, false)
+    check("wrap", hands.focused(h), "/confirm/buttons/no")
+    let _back = hands.key(mut h, hands.TAB, hands.SHIFT, false)
+    check("back", hands.focused(h), "/confirm/buttons/yes")
+    check("focused.enter", hit(hands.key(mut h, hands.ENTER, 0, false)), "/confirm/buttons/yes")
+    check("escape", hit(hands.key(mut h, hands.ESCAPE, 0, false)), "/confirm/buttons/no")
+    let _outside = hands.move_to(mut h, 4, 40)
+    check("outside.wheel", "{hands.scroll(mut h, 1, 0)}", "false")
+    check("outside.press", hit(hands.press(mut h, 0, 2)), "kind {hands.NOTHING}")
+    check("outside.text", hit(hands.types(h)), "kind {hands.NOTHING}")
+    let _closed = show(mut h, page_of(false, false, false, true), 240, 180, f, t)
+    check("restore", hands.focused(h), "/open")
+    let _open = show(mut h, page_of(true, true, false, true), 240, 180, f, t)
+    check("first.field", hands.focused(h), "/confirm/name")
+    check("default.enter", hit(hands.key(mut h, hands.ENTER, 0, false)), "/confirm/buttons/yes")
+    check("field.escape", hit(hands.key(mut h, hands.ESCAPE, 0, false)), "/confirm/buttons/no")
+    let _small = show(mut h, page_of(true, true, false, false), 1, 1, f, t)
+    check("default.off", hit(hands.key(mut h, hands.ENTER, 0, false)), "kind {hands.NOTHING}")
+    let _close = show(mut h, page_of(false, false, false, true), 240, 180, f, t)
+    let _usual = show(mut h, page_of(true, false, false, true), 240, 180, f, t)
+    check("first.usual", hands.focused(h), "/confirm/buttons/yes")
+    letters.end(take f)
+    print("DONE modal")
+    0
+}
