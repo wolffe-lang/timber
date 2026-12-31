@@ -1163,7 +1163,7 @@ red = [
 name = "draw during a program's turn"
 file = "ui/ui.lu"
 within = "fn put_up("
-edits = [["    u.wants = false\n    \"\"", "    u.wants = false\n    send_newest(mut u)\n    \"\""]]
+edits = [["    u.wants = false\n    \"\"", "    u.wants = false\n    make_canvas(mut u)\n    region drawing { put(mut u) }\n    horizon.write_ready(mut u.k)\n    \"\""]]
 families = ["window"]
 red = ["window.turn", "window.own.forgets"]
 
