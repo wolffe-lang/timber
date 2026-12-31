@@ -490,9 +490,9 @@ draw = [
 
 [[scene]]
 name = "files"
-size = [184, 184]
+size = [200, 184]
 draw = [
-    "flat 0 0 184 184 sheet",
+    "flat 0 0 200 184 sheet",
     "picture 8 8 16 folder-16 text text 255",
     "picture 32 8 16 file.text-16 text text 255",
     "picture 56 8 16 file.image-16 text text 255",
