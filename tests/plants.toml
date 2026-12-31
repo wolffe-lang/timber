@@ -731,6 +731,9 @@ maybe = [
     "window.menu.held.back",
     "window.menu.long",
     "window.steady.menu",
+    "window.command",
+    "window.command.field",
+    "window.command.order",
 ]
 
 [[plant]]
@@ -1274,6 +1277,9 @@ red = [
     "window.steady.menu",
     "window.menu.away",
     "window.menu.unasked",
+    "window.command",
+    "window.command.field",
+    "window.command.order",
 ]
 
 [[plant]]
@@ -1338,6 +1344,9 @@ red = [
     "window.menu.held.back",
     "window.menu.long",
     "window.steady.menu",
+    "window.command",
+    "window.command.field",
+    "window.command.order",
 ]
 
 [[plant]]
@@ -1542,6 +1551,8 @@ red = [
     "window.files.cut",
     "window.files.move",
     "window.menu.keys",
+    "window.command",
+    "window.command.field",
 ]
 
 [[plant]]
@@ -2088,3 +2099,59 @@ file = "tools/check-plants"
 edits = [["set(red) - want - may)", "set(red) - want)"]]
 families = ["runner"]
 red = ["runner.maybe"]
+
+[[plant]]
+name = "do a command again and again while its key is held"
+file = "command/command.lu"
+within = "pub fn by_key("
+edits = [["|| again && !c.all[i].repeats then", "then"]]
+families = ["command"]
+red = ["command.key.held"]
+
+[[plant]]
+name = "do a command that cannot be done by its key"
+file = "command/command.lu"
+within = "pub fn by_key("
+edits = [["if !c.all[i].enabled || again", "if again"]]
+families = ["command"]
+red = ["command.disabled"]
+
+[[plant]]
+name = "take a shortcut with more modifiers for one with fewer"
+file = "command/command.lu"
+within = "pub fn by_key("
+edits = [["want == held || is_sign", "want & held == want || is_sign"]]
+families = ["command"]
+red = ["command.key.exact"]
+
+[[plant]]
+name = "miss the sign that a key has only with Shift"
+file = "command/command.lu"
+within = "pub fn by_key("
+edits = [["want == held || is_sign {", "want == held {"]]
+families = ["command"]
+red = ["command.key.layout"]
+
+[[plant]]
+name = "give two commands one shortcut"
+file = "command/command.lu"
+within = "pub fn fault("
+edits = [["if other != \"\" then return", "if false then return"]]
+families = ["command"]
+red = ["command.fault.shortcut"]
+
+[[plant]]
+name = "take the desktop's shortcuts for a program"
+file = "command/command.lu"
+within = "fn refused("
+edits = [["let consoles = is_function_key(c.symbol) && (held == ALT || held == CTRL | ALT)", "let consoles = false"]]
+families = ["command"]
+red = ["command.fault.desktop"]
+
+[[plant]]
+name = "do no command that a menu offers"
+file = "ui/ui.lu"
+within = "pub fn command_of("
+edits = [["    if e.kind == CHOSE then return command.named(c, e.text)\n", ""]]
+families = ["window"]
+red = ["window.command", "window.command.field"]
