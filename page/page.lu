@@ -565,6 +565,12 @@ pub fn button(mut v: Page, key: str, label: str, enabled: bool, usual: bool) {
     put(mut v, take n)
 }
 
+/// A button that destroys something. It has the colour for that. Enter presses it only while it has the keyboard, and a dialog with
+/// one in it starts at its Cancel, which it must have.
+pub fn danger(mut v: Page, key: str, label: str, enabled: bool) {
+    button(mut v, key, label, enabled, false)
+}
+
 /// A check box. The program keeps `checked`: a press on the box or its label, or Space, asks the program to toggle it.
 pub fn check(mut v: Page, key: str, label: str, checked: bool, enabled: bool) {
     var n = plain(CHECK, key)
