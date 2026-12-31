@@ -423,3 +423,29 @@ draw = [
     "button +8 +0 28 6 control text Two",
     "button +8 +0 28 6 control off Off",
 ]
+
+# Icons from their files. Each size is drawn from the file that fits it: the outline at 16 points, the filled one above.
+
+[[scene]]
+name = "files"
+size = [184, 184]
+draw = [
+    "flat 0 0 184 184 sheet",
+    "picture 8 8 16 folder-16 text text 255",
+    "picture 32 8 16 file.text-16 text text 255",
+    "picture 56 8 16 file.image-16 text text 255",
+    "picture 80 8 16 file.archive-16 text text 255",
+    "picture 104 8 16 file.program-16 text text 255",
+    "picture 128 8 16 badge.link-16 text text 255",
+    "picture 152 8 16 file-16 text text 255",
+    "picture 8 32 32 folder folder1 folder2 255",
+    "picture 48 32 32 file.text tone1 tone2 255",
+    "picture 88 32 32 file.image tone1 tone2 255",
+    "picture 8 72 32 file.archive tone1 tone2 255",
+    "picture 48 72 32 file.program tone1 tone2 255",
+    "picture 88 72 32 badge.link tone1 tone2 255",
+    "picture 128 72 32 file tone1 tone2 255",
+    "picture 8 112 64 folder folder1 folder2 255",
+    "picture 80 112 64 file.image tone1 tone2 128",
+    "icon 152 128 32 quiet 255",
+]

@@ -58,7 +58,10 @@ icons.lazy.absent
 icons.lazy.damaged
 icons.lazy.large
 icons.lazy.not.file
-icons.lazy.turn
+icons.want.number
+icons.want.reads.nothing
+icons.want.load
+icons.want.no.number
 icons.installed.usual
 icons.installed.said
 icons.installed.relative
@@ -359,6 +362,10 @@ scenes.frame-dark-1
 scenes.frame-dark-2
 scenes.frame-light-1
 scenes.frame-light-2
+scenes.files-dark-1
+scenes.files-light-1
+scenes.files-dark-2
+scenes.files-light-2
 scenes.letters-dark-1
 scenes.letters-dark-1.5
 scenes.letters-dark-2

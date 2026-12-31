@@ -155,3 +155,21 @@ pub fn take_said(mut k: Icons) -> List[str] {
     (mut k.said).reset()
     out
 }
+
+/// Give the pictures' memory back.
+pub fn end(take k: Icons) {
+    let _own = k
+}
+
+/// Say that a picture is wanted. The answer is a number for this request.
+pub fn want(mut k: Icons, name: str, other: str, is_small: bool) -> int {
+    -1
+}
+
+/// Read the files of what was wanted.
+pub fn load(mut k: Icons) {}
+
+/// The file for a request, or STAND_IN.
+pub fn chosen(k: Icons, request: int) -> int {
+    STAND_IN
+}

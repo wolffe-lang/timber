@@ -1,6 +1,7 @@
 //! draw: from marks to pixels. Only this module and `letters` call pigment to draw. It draws the parts of a window that
 //! changed, and remembers for each of two shared buffers what it has not got yet.
 
+use timber.icons
 use timber.letters
 use timber.marks
 use pigment
@@ -90,6 +91,18 @@ pub fn paint(
             one(mut b, pigment.clipped(all, clip), p, i, mut k, mut f)
         }
     }
+}
+
+/// The same with pictures for the icons.
+pub fn paint_with(
+    mut b: pigment.Bitmap,
+    p: marks.Picture,
+    parts: List[pigment.Rect],
+    mut k: Tools,
+    mut f: letters.Face,
+    mut files: icons.Icons,
+) {
+    paint(mut b, p, parts, mut k, mut f)
 }
 
 /// What each of two buffers has missed since it was last brought up to date.

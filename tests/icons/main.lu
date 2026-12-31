@@ -118,14 +118,34 @@ fn check_lazy() {
     let kind = icons.take_said(mut k)
     let not = kind.len >= 1 && kind[0] == "work/mine/box.svg: it is not an ordinary file"
     check("icons.lazy.not.file", directory == icons.STAND_IN && not, "{directory} {kind.len}")
+}
 
-    // What is read during a turn is still there after it.
-    var inside: int = -1
+// A window says during a turn which pictures it wants; they are read between the turns, where what is read can be kept.
+fn check_wanted() {
+    var k = icons.none()
+    icons.look_in(mut k, icons.OURS, "work/mine")
+    var first: int = -1
+    var again: int = -1
+    var small: int = -1
+    var absent: int = -1
     region turn {
-        inside = icons.find(mut k, "long", "", 64, 16)
+        first = icons.want(mut k, "long", "", false)
+        again = icons.want(mut k, "long", "", false)
+        small = icons.want(mut k, "long", "", true)
+        absent = icons.want(mut k, "octopus", "long", false)
     }
-    let size_after = if inside >= 0 then icons.bytes_of(k, inside).len else 0
-    check("icons.lazy.turn", inside >= 0 && size_after == FINE.len, "{inside} {size_after}")
+    let numbers = "{first} {again} {small} {absent}"
+    check("icons.want.number", numbers == "0 0 1 2", numbers)
+    let before = "{icons.count(k)} {icons.chosen(k, first)}"
+    check("icons.want.reads.nothing", before == "0 -1", before)
+    icons.load(mut k)
+    let file = icons.chosen(k, first)
+    let size = if file >= 0 then icons.bytes_of(k, file).len else 0
+    let same = icons.chosen(k, small) == file && icons.chosen(k, absent) == file
+    check("icons.want.load", size == FINE.len && same && icons.count(k) == 1, "{file} {size}")
+    let never = "{icons.chosen(k, 7)} {icons.chosen(k, -1)}"
+    check("icons.want.no.number", never == "-1 -1", never)
+    icons.end(take k)
 }
 
 fn check_installed() {
@@ -219,6 +239,7 @@ fn main() {
     )
     check_ours()
     check_lazy()
+    check_wanted()
     check_installed()
     print("DONE icons")
 }

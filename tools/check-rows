@@ -73,7 +73,7 @@ def stage(family):
             (home / "timber" / path.name).symlink_to(path)
     for library in ("pigment", "glyph"):
         (home / library).symlink_to(ROOT / ".deps" / library)
-    if family == "icons" and (ROOT / "icons/set").is_dir():
+    if family in ("icons", "scenes") and (ROOT / "icons/set").is_dir():
         shutil.copytree(ROOT / "icons/set", home / "ours")
     return home
 

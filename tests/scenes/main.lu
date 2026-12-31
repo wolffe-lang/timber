@@ -252,6 +252,33 @@ fn grid() -> Scene {
     Scene { v: v, wide: 176, high: 160, touch: touch }
 }
 
+// Pictures by their names at the sizes of a row and of a grid, a cut one, and a name that nobody has.
+fn files() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 8))
+    var row = page.box(page.FILL, page.NATURAL)
+    row.gap = 8
+    page.row(mut v, "small", row)
+    let small = ["folder", "file.text", "file.image", "file.archive", "file.program", "badge.link", "file"]
+    for i in 0..small.len { page.icon(mut v, "{i}", small[i], "file", 16, page.look(theme.TEXT)) }
+    page.end(mut v)
+    page.row(mut v, "middle", row)
+    for i in 0..3 { page.icon(mut v, "{i}", small[i], "file", 32, page.look(theme.TEXT)) }
+    page.end(mut v)
+    page.row(mut v, "more", row)
+    for i in 3..small.len { page.icon(mut v, "{i}", small[i], "file", 32, page.look(theme.TEXT)) }
+    page.end(mut v)
+    page.row(mut v, "large", row)
+    page.icon(mut v, "folder", "folder", "", 64, page.look(theme.TEXT))
+    var cut = page.look(theme.TEXT)
+    cut.strength = 128
+    page.icon(mut v, "cut", "file.image", "file", 64, cut)
+    page.icon(mut v, "none", "whale", "", 32, page.look(theme.TEXT))
+    page.end(mut v)
+    page.end(mut v)
+    Scene { v: v, wide: 184, high: 184, touch: marks.untouched() }
+}
+
 fn dots() -> Scene {
     var v = page.page(theme.SHEET)
     page.list(mut v, "files", "Files", 2, 1, 28, page.box(page.FILL, page.FILL))
@@ -300,6 +327,8 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     }
     var k = draw.tools(16)?
     var files = icons.none()
+    // Only this window has the pictures there are; the others show what is drawn for one that is missing.
+    if name == "files" { icons.look_in(mut files, icons.OURS, "ours") }
     let style = marks.Style { theme: theme.usual(), dark: dark, scale: copy s }
     let wide = lay.px(s, c.wide)
     let high = lay.px(s, c.high)
@@ -307,7 +336,8 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     var p = marks.picture()
     marks.build(mut p, c.v, places, style, c.touch, f, mut files)
     var b = pigment.bitmap(wide, high, pigment.BGRX)?
-    draw.paint(mut b, p, marks.changes(marks.picture(), p), mut k, mut f)
+    icons.load(mut files)
+    draw.paint_with(mut b, p, marks.changes(marks.picture(), p), mut k, mut f, mut files)
     print("size {wide} {high}")
     for y in 0..high {
         region row {
@@ -430,6 +460,7 @@ fn main() -> !int {
             let _o = show("grid", grid(), dark, scale)?
             let _p = show("dots", dots(), dark, scale)?
             let _q = show("frame", frame(scale), dark, scale)?
+            let _r = show("files", files(), dark, scale)?
         }
     }
     print("DONE scenes")
