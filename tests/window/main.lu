@@ -191,14 +191,12 @@ fn show(mut u: ui.Ui, n: int) {
 
 // This one and `many` are for between the turns, where a picture goes out.
 fn wrong(mut u: ui.Ui) {
-    region one {
-        var v = page.page(theme.SHEET)
-        page.button(mut v, "nameless", "", true, false)
-        let before = u.sent
-        let said = ui.show(mut u, mut v)
-        let _interest = ui.interest(mut u)
-        ui.title(mut u, "{said}; {u.sent - before} sent")
-    }
+    var v = page.page(theme.SHEET)
+    page.button(mut v, "nameless", "", true, false)
+    let before = u.sent
+    let said = ui.show(mut u, mut v)
+    let _interest = ui.interest(mut u)
+    ui.title(mut u, "{said}; {u.sent - before} sent")
 }
 
 // How many pictures went out while `times` windows were shown, all alike or all different.
