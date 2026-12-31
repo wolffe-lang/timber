@@ -1,0 +1,8 @@
+//! A program that uses `unicode`, to be built without a warning.
+
+use timber.unicode
+
+fn main() -> int {
+    let _st = unicode.gb_init()
+    0
+}

@@ -1,0 +1,9 @@
+//! A program that uses `icons`, to be built without a warning.
+
+use timber.icons
+
+fn main() -> int {
+    let k = icons.none()
+    icons.end(take k)
+    0
+}

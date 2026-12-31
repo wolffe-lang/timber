@@ -1,0 +1,9 @@
+//! A program that uses `lay`, to be built without a warning.
+
+use timber.lay
+
+fn main() -> int {
+    let s = lay.Scale { num: 1, den: 1 }
+    print("{lay.px(s, 8)}")
+    0
+}
