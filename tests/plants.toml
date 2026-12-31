@@ -641,6 +641,7 @@ file = "ui/ui.lu"
 within = "pub fn show("
 edits = [["        u.hurries = true\n", ""]]
 families = ["window"]
+because = "The program sleeps while a message lies unread, and whether two come in one read is up to the system."
 red = [
     "window.hold.delete",
     "window.hold.sort",
@@ -666,7 +667,6 @@ red = [
     "window.field.paste",
     "window.field.cut.refused",
 ]
-because = "The program sleeps while a message lies unread, and whether two come in one read is up to the system."
 maybe = [
     "window.field.copy",
     "window.field.paste.none",
@@ -676,6 +676,8 @@ maybe = [
     "window.copy.most",
     "window.copy.without",
     "window.steady.copy",
+    "window.secret",
+    "window.secret.copy",
 ]
 
 [[plant]]
@@ -921,6 +923,8 @@ red = [
     "window.field.paste",
     "window.field.paste.none",
     "window.field.copy.none",
+    "window.secret",
+    "window.secret.copy",
 ]
 
 [[plant]]
@@ -1193,6 +1197,8 @@ red = [
     "window.copy.without",
     "window.field.cut.refused",
     "window.steady.copy",
+    "window.secret",
+    "window.secret.copy",
 ]
 
 [[plant]]
@@ -1242,6 +1248,8 @@ red = [
     "window.copy.without",
     "window.field.cut.refused",
     "window.steady.copy",
+    "window.secret",
+    "window.secret.copy",
 ]
 
 [[plant]]
@@ -1265,6 +1273,12 @@ red = [
     "scenes.letters-light-1",
     "scenes.letters-light-1.5",
     "scenes.letters-light-2",
+    "scenes.secret-dark-1",
+    "scenes.secret-dark-1.5",
+    "scenes.secret-dark-2",
+    "scenes.secret-light-1",
+    "scenes.secret-light-1.5",
+    "scenes.secret-light-2",
 ]
 
 [[plant]]
@@ -1280,6 +1294,8 @@ red = [
     "scenes.letters-light-1",
     "scenes.letters-light-1.5",
     "scenes.letters-light-2",
+    "scenes.secret-dark-1",
+    "scenes.secret-light-1",
 ]
 
 [[plant]]
@@ -1368,7 +1384,7 @@ red = ["window.hold.again", "window.alike"]
 name = "copy though nothing is selected"
 file = "hands/hands.lu"
 within = "fn field_key("
-edits = [["if again || h.spots[i].caret == h.spots[i].anchor then", "if again then"]]
+edits = [["let nothing = h.spots[i].caret == h.spots[i].anchor || h.spots[i].secret", "let nothing = h.spots[i].secret"]]
 families = ["field"]
 red = ["field.clipboard"]
 
@@ -1429,6 +1445,7 @@ red = [
     "window.copy.long",
     "window.copy.most",
     "window.field.cut.refused",
+    "window.secret.copy",
 ]
 
 [[plant]]
@@ -1446,3 +1463,59 @@ within = "fn clipped("
 edits = [["        let _end = horizon.offer_end(mut u.k.client, horizon.OfferId { id: e.object })\n", ""]]
 families = ["window"]
 red = ["window.steady.copy"]
+
+[[plant]]
+name = "leave a secret in its room when it was taken"
+file = "edit/secret.lu"
+within = "fn forget("
+edits = [["    for i in 0..s.room.len { s.room[i] = 0 as byte }\n", ""]]
+families = ["secret"]
+red = ["secret.room"]
+
+[[plant]]
+name = "leave the end of a secret behind when it gets shorter"
+file = "edit/secret.lu"
+within = "fn replace("
+edits = [["    for i in len..old { s.room[i] = 0 as byte }\n", ""]]
+families = ["secret"]
+red = ["secret.room"]
+
+[[plant]]
+name = "stop in a secret where a word may end"
+file = "edit/secret.lu"
+within = "pub fn apply_secret("
+edits = [["if how == WORD_LEFT || how == HOME { now = 0 }", "if how == HOME { now = 0 }\n    if how == WORD_LEFT { now = now - 1 }"]]
+families = ["secret"]
+red = ["secret.words"]
+
+[[plant]]
+name = "take line breaks into a secret"
+file = "edit/secret.lu"
+within = "fn stays("
+edits = [["b as int >= 32 && b as int != 127", "b as int >= 0"]]
+families = ["secret"]
+red = ["secret.paste"]
+
+[[plant]]
+name = "do not say that a secret is full"
+file = "edit/secret.lu"
+within = "fn replace("
+edits = [["        s.is_full = true\n", ""]]
+families = ["secret", "window"]
+red = ["secret.full", "window.secret.copy"]
+
+[[plant]]
+name = "copy the marks of a secret"
+file = "hands/hands.lu"
+within = "fn field_key("
+edits = [["h.spots[i].caret == h.spots[i].anchor || h.spots[i].secret", "h.spots[i].caret == h.spots[i].anchor"]]
+families = ["window"]
+red = ["window.secret.copy"]
+
+[[plant]]
+name = "count a secret in bytes after a press"
+file = "ui/ui.lu"
+within = "fn felt("
+edits = [["        if hands.is_secret(u.hands, a.path) { out.at = out.at / page.MARK_BYTES }\n", ""]]
+families = ["window"]
+red = ["window.secret"]
