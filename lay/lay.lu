@@ -314,6 +314,51 @@ pub const FIELD_ROOM: int = 8
 /// The width of a field that does not say one.
 const FIELD_WIDE: int = 200
 
+/// The height of a progress track, in points.
+pub const PROGRESS_HIGH: int = 6
+
+/// The room between the track and each line of text, in points.
+pub const PROGRESS_GAP: int = 4
+
+/// The nearest whole width of the filled part of a progress track. An unknown total has no filled part.
+pub fn progress_fill(wide: int, done: int, total: int) -> int {
+    if wide <= 0 || done <= 0 then return 0
+    if total <= 0 then return 0
+    if done >= total then return wide
+    let half = total / 2
+    if done <= (9223372036854775807 - half) / wide {
+        return (wide * done + half) / total
+    }
+    // When the product would overflow, add its binary parts as quotients and remainders. Subtract the room before
+    // adding or doubling a remainder that would cross the divisor. The running quotient never exceeds `wide`.
+    var bits = wide
+    var result: int = 0
+    var left = half
+    var part: int = 0
+    var remainder = done
+    while bits > 0 {
+        if bits % 2 != 0 {
+            result += part
+            if left >= total - remainder {
+                left -= total - remainder
+                result += 1
+            } else {
+                left += remainder
+            }
+        }
+        bits /= 2
+        if bits == 0 { break }
+        part *= 2
+        if remainder >= total - remainder {
+            remainder -= total - remainder
+            part += 1
+        } else {
+            remainder += remainder
+        }
+    }
+    result
+}
+
 // How wide a thing is by itself, if it holds no others.
 fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
     if n.kind == page.TEXT {
@@ -326,6 +371,9 @@ fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
         letters.width(f, n.text, letter_size(t, s, page.BODY)) + 2 * px(s, LABEL_ROOM)
     } else if n.kind == page.FIELD {
         px(s, FIELD_WIDE)
+    } else if n.kind == page.PROGRESS && n.wide == page.NATURAL {
+        let size = letter_size(t, s, page.BODY)
+        larger(letters.width(f, n.text, size), letters.width(f, n.value, size))
     } else {
         0
     }
@@ -353,6 +401,10 @@ fn own_height(n: page.Node, wide: int, s: Scale, t: theme.Theme, f: letters.Face
         name_lines(n, wide, s, t, f).len * letters.height(f, size)
     } else if n.kind == page.BUTTON || n.kind == page.FIELD {
         px(s, theme.measure(t, theme.CONTROL_HIGH))
+    } else if n.kind == page.PROGRESS {
+        2 * letters.height(f, letter_size(t, s, page.BODY)) +
+            2 * px(s, PROGRESS_GAP) +
+            px(s, PROGRESS_HIGH)
     } else {
         0
     }

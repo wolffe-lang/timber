@@ -233,6 +233,34 @@ fn of_text(
     }
 }
 
+fn of_progress(
+    mut p: Picture,
+    n: page.Node,
+    o: lay.Place,
+    around: pigment.Rect,
+    s: Style,
+    f: letters.Face,
+) {
+    let size = lay.letter_size(s.theme, s.scale, page.BODY)
+    let clip = sight(o, around, letters.reach(f, size))
+    let line = letters.height(f, size)
+    let gap = lay.px(s.scale, lay.PROGRESS_GAP)
+    let high = lay.px(s.scale, lay.PROGRESS_HIGH)
+    let radius = lay.px(s.scale, 3)
+    let label = letters.fit(f, n.text, size, o.at.w, false)
+    write(mut p, f, label, size, o.at.x, o.at.y, clip, colour(s, theme.TEXT))
+    let y = o.at.y + line + gap
+    let track = pigment.rect(o.at.x, y, o.at.w, high)
+    shape(mut p, track, o.clip, radius, colour(s, theme.CONTROL))
+    let detail = letters.fit(f, n.value, size, o.at.w, false)
+    write(mut p, f, detail, size, o.at.x, y + high + gap, clip, colour(s, theme.QUIET))
+    let fill = lay.progress_fill(o.at.w, n.done, n.total)
+    // The optional fill comes last, so adding it does not move the detail to a different position in the mark list.
+    if fill > 0 {
+        shape(mut p, pigment.rect(o.at.x, y, fill, high), o.clip, radius, colour(s, theme.ACCENT))
+    }
+}
+
 fn of_icon(mut p: Picture, n: page.Node, o: lay.Place, s: Style, mut k: icons.Icons) {
     let side = lay.px(s.scale, n.points)
     let small = theme.measure(s.theme, theme.ICON_SMALL)
@@ -671,6 +699,8 @@ pub fn build(
             var n = copy v.nodes[i]
             n.ink = ink_on(mut p, v, i, touch)
             of_text(mut p, n, places[i], places[room_of(v, i)].clip, s, f)
+        } else if kind == page.PROGRESS {
+            of_progress(mut p, v.nodes[i], places[i], places[room_of(v, i)].clip, s, f)
         } else if kind == page.ICON {
             var n = copy v.nodes[i]
             // In a grid it stands on a plate and not on the colour of the selection.
@@ -841,6 +871,7 @@ fn kind_name(kind: int) -> str {
         "tile",
         "name",
         "dot",
+        "progress",
     ]
     copy names[kind]
 }

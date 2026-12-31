@@ -62,6 +62,9 @@ pub const NAME: int = 15
 /// The dot of a label.
 pub const DOT: int = 16
 
+/// A line of progress above a bar and its detail.
+pub const PROGRESS: int = 17
+
 /// The rows are not in the order of this column.
 pub const UNSORTED: int = 0
 
@@ -223,8 +226,12 @@ pub struct Node {
     pub shift: int,
     /// How wide a cell of a grid should be at least, in points. A list of rows has 0.
     pub cell: int,
-    /// What stands in a field, where its caret is and where the other end of the selection, in bytes.
+    /// How much work is done and how much there is. A progress bar with no known total has a nonpositive total.
+    pub done: int,
+    pub total: int,
+    /// What stands in a field, or the detail below a progress bar.
     pub value: str,
+    /// Where the caret is and where the other end of the selection is, in bytes.
     pub caret: int,
     pub anchor: int,
 }
@@ -280,6 +287,8 @@ fn plain(kind: int, key: str) -> Node {
         order: UNSORTED,
         shift: 0,
         cell: 0,
+        done: 0,
+        total: 0,
         value: "",
         caret: 0,
         anchor: 0,
@@ -497,6 +506,18 @@ pub fn button(mut v: Page, key: str, label: str, enabled: bool, usual: bool) {
     n.text = label
     n.enabled = enabled
     n.usual = usual
+    put(mut v, take n)
+}
+
+/// A progress bar `wide` points wide, or FILL or NATURAL. With a nonpositive total the bar stays empty. The program
+/// says both lines of text, so it can count work even without a total. The bar does not take the keyboard.
+pub fn progress(mut v: Page, key: str, label: str, detail: str, done: int, total: int, wide: int) {
+    var n = plain(PROGRESS, key)
+    n.text = label
+    n.value = detail
+    n.done = done
+    n.total = total
+    n.wide = wide
     put(mut v, take n)
 }
 

@@ -11,24 +11,26 @@ use timber.page
 use timber.theme
 
 fn check(name: str, got: str, want: str) {
-    if got == want { print("PASS progress.{name}") } else { print("FAIL progress.{name} (got {got})") }
+    if got == want {
+        print("PASS progress.{name}")
+    } else {
+        print("FAIL progress.{name} (got {got})")
+    }
 }
 
-// Before there is a progress widget, this is the composition with room reserved for the track.
-fn describe(mut v: page.Page, detail: str, _done: int, _total: int) {
-    var b = page.box(page.FILL, page.NATURAL)
-    b.gap = 4
-    page.column(mut v, "copy", b)
-    page.text(mut v, "label", "Copy files", page.look(theme.TEXT))
-    page.space(mut v, 6)
-    page.text(mut v, "detail", detail, page.look(theme.QUIET))
-    page.end(mut v)
+fn describe(mut v: page.Page, detail: str, done: int, total: int) {
+    page.progress(mut v, "copy", "Copy files", detail, done, total, page.FILL)
 }
 
-fn picture(num: int, wide: int, done: int, total: int, detail: str) -> marks.Picture {
+fn picture(
+    s: marks.Style,
+    f: letters.Face,
+    wide: int,
+    done: int,
+    total: int,
+    detail: str,
+) -> marks.Picture {
     var p = marks.picture()
-    let f = letters.face(num, 1) else return p
-    let s = marks.Style { theme: theme.usual(), dark: true, scale: lay.Scale { num: num, den: 1 } }
     var v = page.page(theme.SHEET)
     describe(mut v, detail, done, total)
     if page.finish(mut v) != "" then return p
@@ -42,13 +44,12 @@ fn rect(r: pigment.Rect) -> str {
     "{r.x},{r.y} {r.w}x{r.h}"
 }
 
-fn bars(p: marks.Picture) -> str {
-    let t = theme.usual()
+fn bars(p: marks.Picture, t: theme.Theme) -> str {
     let track = theme.colour(t, true, theme.CONTROL)
     let fill = theme.colour(t, true, theme.ACCENT)
     var got = ""
     for m in p.marks {
-        if m.kind != marks.SHAPE || (m.ink != track && m.ink != fill) { continue }
+        if m.kind != marks.SHAPE || m.ink != track && m.ink != fill { continue }
         let part = if m.ink == track then "track" else "fill"
         got = got + "{part} {rect(m.at)} r{m.size};"
     }
@@ -61,10 +62,7 @@ fn damage(old: marks.Picture, new: marks.Picture) -> str {
     got
 }
 
-fn focus() -> str {
-    let f = letters.face(1, 1) else return "no face"
-    let s = lay.Scale { num: 1, den: 1 }
-    let t = theme.usual()
+fn focus(s: lay.Scale, t: theme.Theme, f: letters.Face) -> str {
     var v = page.page(theme.SHEET)
     describe(mut v, "12 / 50", 12, 50)
     page.button(mut v, "cancel", "Cancel", true, false)
@@ -78,22 +76,39 @@ fn focus() -> str {
 }
 
 fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    let t = theme.usual()
+    let s = marks.Style { theme: copy t, dark: true, scale: lay.Scale { num: 1, den: 1 } }
     let track = "track 0,20 101x6 r3;"
-    let p = picture(1, 101, 1, 4, "12 / 50")
-    check("bar", bars(p), track + "fill 0,20 25x6 r3;")
-    check("half", bars(picture(1, 101, 1, 2, "half")), track + "fill 0,20 51x6 r3;")
-    check("scale", bars(picture(2, 202, 1, 4, "12 / 50")), "track 0,40 202x12 r6;fill 0,40 51x12 r6;")
-    check("unknown", bars(picture(1, 101, 13, 0, "13 copied")), track)
-    check("below", bars(picture(1, 101, -1, 4, "0 / 4")), track)
-    check("above", bars(picture(1, 101, 5, 4, "4 / 4")), track + "fill 0,20 101x6 r3;")
-    check("large", bars(picture(1, 101, 4611686018427387903, 9223372036854775807, "half")), track + "fill 0,20 50x6 r3;")
-    check("narrow", bars(picture(1, 1, 1, 4, "half")), "track 0,20 1x6 r3;")
+    let p = picture(s, f, 101, 1, 4, "12 / 50")
+    check("bar", bars(p, t), track + "fill 0,20 25x6 r3;")
+    check("half", bars(picture(s, f, 101, 1, 2, "half"), t), track + "fill 0,20 51x6 r3;")
+    var scaled = copy s
+    scaled.scale.num = 2
+    // A face painted at 2x is only needed when painting. These rows use 1x letters and 2x track/gaps at the same width
+    // as the scene that exercises the complete 2x pipeline.
+    check(
+        "scale",
+        bars(picture(scaled, f, 202, 1, 4, "12 / 50"), t),
+        "track 0,24 202x12 r6;fill 0,24 51x12 r6;",
+    )
+    check("unknown", bars(picture(s, f, 101, 13, 0, "13 copied"), t), track)
+    check("below", bars(picture(s, f, 101, -1, 4, "0 / 4"), t), track)
+    check("above", bars(picture(s, f, 101, 5, 4, "4 / 4"), t), track + "fill 0,20 101x6 r3;")
+    check(
+        "large",
+        bars(picture(s, f, 101, 4611686018427387903, 9223372036854775807, "half"), t),
+        track + "fill 0,20 50x6 r3;",
+    )
+    check("narrow", bars(picture(s, f, 1, 1, 4, "half"), t), "track 0,20 1x6 r3;")
     check("work", "{p.marks.len}", "5")
-    let before = picture(1, 101, 245, 1000, "12 / 50")
-    check("same.pixel", damage(before, picture(1, 101, 246, 1000, "12 / 50")), "")
-    check("new.pixel", damage(before, picture(1, 101, 253, 1000, "12 / 50")), "0,20 26x6;")
-    check("new.detail", damage(before, picture(1, 101, 245, 1000, "13 / 50")), "0,30 56x16;")
-    check("focus", focus(), "/cancel")
+    let before = picture(s, f, 101, 245, 1000, "12 / 50")
+    let empty = picture(s, f, 101, 0, 1000, "12 / 50")
+    check("same.pixel", damage(before, picture(s, f, 101, 246, 1000, "12 / 50")), "")
+    check("new.pixel", damage(empty, picture(s, f, 101, 253, 1000, "12 / 50")), "0,20 26x6;")
+    check("new.detail", damage(before, picture(s, f, 101, 245, 1000, "13 / 50")), "0,30 56x16;")
+    check("focus", focus(s.scale, t, f), "/cancel")
+    letters.end(take f)
     print("DONE progress")
     0
 }
