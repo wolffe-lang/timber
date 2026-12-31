@@ -592,6 +592,9 @@ window.menu.held.submenu
 window.menu.held.back
 window.menu.unasked
 window.menu.long
+window.command
+window.command.field
+window.command.order
 window.field.turn
 window.frame
 window.idle

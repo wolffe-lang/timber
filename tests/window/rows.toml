@@ -1427,3 +1427,94 @@ key escape
 wait title framed 1 at 0
 release left
 '''
+
+# One command three ways: its button, its shortcut, and its item in a menu. Before the menu the keyboard goes to the field, where
+# Enter does not press the button.
+[[row]]
+name = "window.command"
+run = ["commands"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+key tab
+wait answered
+key tab
+wait answered
+key space
+wait title ran open
+wait answered
+down ctrl
+wait answered
+key o
+wait title ran open open
+wait answered
+up ctrl
+wait answered
+key tab
+wait answered
+down shift
+wait answered
+key f10
+wait answered
+up shift
+wait popups 1
+wait answered
+key enter
+wait title ran open open open
+'''
+
+# The field takes Ctrl+C for its own text, and the item of the menu that shows it still does the command.
+[[row]]
+name = "window.command.field"
+run = ["commands"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+key tab
+wait answered
+down ctrl
+wait answered
+key a
+wait answered
+key c
+wait answered
+key n
+wait title ran new
+wait answered
+up ctrl
+wait answered
+down shift
+wait answered
+key f10
+wait answered
+up shift
+wait popups 1
+wait answered
+key end
+wait answered
+key enter
+wait title ran new copy
+'''
+
+# A shortcut and a button in one moment: both, in their order.
+[[row]]
+name = "window.command.order"
+run = ["commands"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+key tab
+wait answered
+key tab
+wait answered
+down ctrl
+key n
+up ctrl
+key space
+down ctrl
+key n
+wait title ran new open new
+'''
