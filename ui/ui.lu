@@ -89,6 +89,14 @@ pub const OVER: int = 5
 /// The text that `paste_text` asked for is here: `text`, or "" if there is none, or it is longer than MOST_COPIED.
 pub const PASTED: int = 15
 
+/// The files that `paste_files` asked for are here: `files` has their paths, or nothing if there are none, or too many. `how` is 1
+/// if they were cut: move them, and then call `moved`.
+pub const FILES: int = 16
+
+/// The files that this program cut last are not on the clipboard any more: `how` is 1 if they were moved, and 0 if something else
+/// was copied, or the display server refused them. They need not look cut any longer.
+pub const UNCUT: int = 17
+
 // Corners of up to so many pixels are drawn as they are.
 const CORNERS: int = 48
 
@@ -106,7 +114,8 @@ const NOBODY: int = -1
 // How much of a text one message to the clipboard may hold.
 const PIECE: int = 65512
 
-/// The longest text that `copy_text` takes and that a paste gives, in bytes.
+/// The longest text that `copy_text` takes and that a paste gives, in bytes. For files it is the length of all paths, with one more
+/// for each.
 pub const MOST_COPIED: int = 1048576
 
 // What the window waits for from the clipboard: nothing, a text for the field, one for the program, or the word that what is to be
@@ -118,6 +127,8 @@ const FOR_FIELD: int = 1
 const FOR_PROGRAM: int = 2
 
 const FOR_CUT: int = 3
+
+const FOR_FILES: int = 4
 
 /// Why there is no window.
 pub error OpenErrors = {
@@ -156,6 +167,7 @@ pub struct Event {
     pub extends: bool,
     pub at: int,
     pub frame: pick.Frame,
+    pub files: List[List[byte]],
 }
 
 /// What a window begins with.
@@ -244,6 +256,13 @@ pub struct Ui {
     awaits_at: List[byte],
     length: int,
     came: List[byte],
+    // For files: whether they were cut. The paste of a cut is there until the program has moved them.
+    was_cut: bool,
+    moving: int,
+    // The offer of the files that this program cut last, or 0; whether the server has it, and whether the user took it back before.
+    cutting: int,
+    is_cut_kept: bool,
+    is_regretted: bool,
     // What the user did meanwhile, to be told after that: three numbers for each event, its kind, its object and how many bytes it
     // has, and the bytes of all of them. Told are those before `kept_from` and `kept_at`. An event as such would end with the turn.
     kept: List[int],
@@ -336,6 +355,11 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
         awaits_at: List[byte](),
         length: 0,
         came: List[byte](),
+        was_cut: false,
+        moving: 0,
+        cutting: 0,
+        is_cut_kept: false,
+        is_regretted: false,
         kept: List[int](),
         kept_bytes: List[byte](),
         kept_from: 0,
@@ -454,7 +478,9 @@ fn may_change(kind: int) -> bool {
         kind == EDITED ||
         kind == SUBMITTED ||
         kind == CANCELLED ||
-        kind == PASTED
+        kind == PASTED ||
+        kind == FILES ||
+        kind == UNCUT
 }
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
@@ -556,6 +582,7 @@ fn plain(kind: int) -> Event {
         extends: false,
         at: 0,
         frame: pick.no_frame(),
+        files: List[List[byte]](),
     }
 }
 
@@ -639,6 +666,8 @@ fn is_of_clipboard(kind: int) -> bool {
         kind == horizon.OFFER_REFUSED ||
         kind == horizon.OFFER_GONE ||
         kind == horizon.PASTE_STARTS ||
+        kind == horizon.PASTE_STARTS_PATHS ||
+        kind == horizon.PASTE_PATH ||
         kind == horizon.PASTE_PART ||
         kind == horizon.PASTE_ENDED
 }
@@ -676,9 +705,70 @@ pub fn paste_text(mut u: Ui) -> bool {
     ask(mut u, FOR_PROGRAM, "")
 }
 
+/// Put files on the clipboard by their whole paths, because of the last key or button that the user pressed. If they are `cut`, the
+/// program that pastes them moves them, and UNCUT tells when they are not there any more. False if nothing was sent: as for a
+/// text, or a path does not begin with a slash or has a zero byte.
+pub fn copy_files(mut u: Ui, paths: List[List[byte]], cut: bool) -> bool {
+    if u.is_over || u.clip.id == 0 || u.pressed == 0 || paths.len == 0 then return false
+    var all = 0
+    for p in paths {
+        if p.len == 0 || p.len > PIECE || p[0] as int != 47 then return false
+        for b in p { if b as int == 0 then return false }
+        all += p.len + 1
+    }
+    if all > MOST_COPIED then return false
+    let one = horizon.clipboard_offer_paths(mut u.k.client, u.clip, u.pressed, all, cut)
+    if one.id == 0 then return false
+    for p in paths { let _sent = horizon.offer_add_path(mut u.k.client, one, p) }
+    let _done = horizon.offer_done(mut u.k.client, one)
+    if cut {
+        u.cutting = one.id
+        u.is_cut_kept = false
+        u.is_regretted = false
+    }
+    true
+}
+
+/// The user does not want to move the files that this program cut last. They leave the clipboard if they are still there, and need
+/// not look cut any longer. UNCUT does not come for them.
+pub fn take_back(mut u: Ui) {
+    if u.cutting == 0 then return
+    if u.is_cut_kept { withdraw(mut u) } else { u.is_regretted = true }
+}
+
+fn withdraw(mut u: Ui) {
+    let one = horizon.OfferId { id: u.cutting }
+    let _sent = horizon.offer_withdraw(mut u.k.client, one)
+    let _end = horizon.offer_end(mut u.k.client, one)
+    u.cutting = 0
+}
+
+/// Ask for the files on the clipboard, as `paste_text` does for a text. They come as FILES.
+pub fn paste_files(mut u: Ui) -> bool {
+    ask(mut u, FOR_FILES, "")
+}
+
+/// The files that FILES told of last, and that were cut, have been moved. The clipboard is empty then.
+pub fn moved(mut u: Ui) {
+    if u.moving == 0 then return
+    let one = horizon.PasteId { id: u.moving }
+    let _moved = horizon.paste_moved(mut u.k.client, one)
+    let _end = horizon.paste_end(mut u.k.client, one)
+    u.moving = 0
+}
+
 fn ask(mut u: Ui, what: int, path: str) -> bool {
     if u.is_over || u.clip.id == 0 || u.pressed == 0 || u.awaits != FREE then return false
-    let one = horizon.clipboard_paste(mut u.k.client, u.clip, u.pressed)
+    // Whoever asks again does not move what came before.
+    if u.moving != 0 {
+        let _end = horizon.paste_end(mut u.k.client, horizon.PasteId { id: u.moving })
+        u.moving = 0
+    }
+    let one = if what == FOR_FILES {
+        horizon.clipboard_paste_paths(mut u.k.client, u.clip, u.pressed)
+    } else {
+        horizon.clipboard_paste(mut u.k.client, u.clip, u.pressed)
+    }
     if one.id == 0 then return false
     await(mut u, what, one.id, path)
     true
@@ -688,6 +778,7 @@ fn await(mut u: Ui, what: int, id: int, path: str) {
     u.awaits = what
     u.awaited = id
     u.length = 0
+    u.was_cut = false
     (mut u.came).reset()
     (mut u.awaits_at).reset()
     for b in path.bytes() { (mut u.awaits_at).push(b) }
@@ -698,6 +789,24 @@ fn clipped(mut u: Ui, e: horizon.Event) -> Event {
     if e.kind == horizon.OFFER_KEPT ||
         e.kind == horizon.OFFER_REFUSED ||
         e.kind == horizon.OFFER_GONE {
+        // Of files that were cut it is still to be told that they are gone.
+        if e.object == u.cutting {
+            if e.kind == horizon.OFFER_KEPT {
+                u.is_cut_kept = true
+                if u.is_regretted { withdraw(mut u) }
+                return plain(NOTHING)
+            }
+            let _end = horizon.offer_end(mut u.k.client, horizon.OfferId { id: e.object })
+            u.cutting = 0
+            if u.is_regretted then return plain(NOTHING)
+            var out = plain(UNCUT)
+            out.how = 0
+            if e.kind == horizon.OFFER_GONE {
+                let m = horizon.as_offer_gone(e) else return out
+                if m.why == horizon.GONE_WHY_MOVED { out.how = 1 }
+            }
+            return out
+        }
         // What was kept stays there.
         let _end = horizon.offer_end(mut u.k.client, horizon.OfferId { id: e.object })
         if u.awaits != FOR_CUT || e.object != u.awaited then return plain(NOTHING)
@@ -711,6 +820,16 @@ fn clipped(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_paste_starts(e) else return plain(NOTHING)
         u.length = m.bytes
         if m.bytes <= MOST_COPIED then return plain(NOTHING)
+    } else if e.kind == horizon.PASTE_STARTS_PATHS {
+        let m = horizon.as_paste_starts_paths(e) else return plain(NOTHING)
+        u.length = m.bytes
+        u.was_cut = m.cut
+        if m.bytes <= MOST_COPIED then return plain(NOTHING)
+    } else if e.kind == horizon.PASTE_PATH {
+        let m = horizon.as_paste_path(e) else return plain(NOTHING)
+        for b in m.path { (mut u.came).push(b) }
+        (mut u.came).push(0 as byte)
+        if u.came.len < u.length then return plain(NOTHING)
     } else if e.kind == horizon.PASTE_PART {
         let m = horizon.as_paste_part(e) else return plain(NOTHING)
         for b in m.text.bytes() { (mut u.came).push(b) }
@@ -722,8 +841,9 @@ fn clipped(mut u: Ui, e: horizon.Event) -> Event {
         return plain(NOTHING)
     }
     // It is whole, or there is none.
-    let _end = horizon.paste_end(mut u.k.client, one)
     let whole = u.length > 0 && u.came.len == u.length
+    if u.awaits == FOR_FILES then return files_came(mut u, one, whole)
+    let _end = horizon.paste_end(mut u.k.client, one)
     let s = if whole then (str_from_utf8(u.came) else "") else ""
     let what = u.awaits
     u.awaits = FREE
@@ -731,6 +851,28 @@ fn clipped(mut u: Ui, e: horizon.Event) -> Event {
     if what == FOR_FIELD then return if s == "" then plain(NOTHING) else changed(mut u, edit.INSERT, s)
     var out = plain(PASTED)
     out.text = s
+    out
+}
+
+fn files_came(mut u: Ui, one: horizon.PasteId, whole: bool) -> Event {
+    var out = plain(FILES)
+    out.how = if whole && u.was_cut then 1 else 0
+    if whole {
+        var from = 0
+        for i in 0..u.came.len {
+            if u.came[i] as int == 0 {
+                (mut out.files).push(copy u.came[from..i])
+                from = i + 1
+            }
+        }
+    }
+    if out.how == 1 {
+        u.moving = one.id
+    } else {
+        let _end = horizon.paste_end(mut u.k.client, one)
+    }
+    u.awaits = FREE
+    (mut u.came).reset()
     out
 }
 
