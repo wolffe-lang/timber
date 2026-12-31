@@ -1323,7 +1323,7 @@ red = ["icons.installed.relative"]
 name = "draw an icon in its first tone alone"
 file = "draw/draw.lu"
 within = "fn picture("
-edits = [["two: ink_of(m.second | 0xff000000)", "two: ink_of(m.ink | 0xff000000)"]]
+edits = [["two: solid(m.second)", "two: solid(m.ink)"]]
 families = ["scenes"]
 red = ["scenes.files-dark-1", "scenes.files-dark-2", "scenes.files-light-1", "scenes.files-light-2"]
 
