@@ -1,0 +1,9 @@
+//! A program that uses `hands`, to be built without a warning.
+
+use timber.hands
+
+fn main() -> int {
+    let h = hands.hands()
+    print(hands.focused(h))
+    0
+}

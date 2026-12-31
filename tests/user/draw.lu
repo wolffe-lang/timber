@@ -1,0 +1,9 @@
+//! A program that uses `draw`, to be built without a warning.
+
+use timber.draw
+
+fn main() -> int {
+    let k = draw.tools(8) else return 1
+    draw.end(take k)
+    0
+}

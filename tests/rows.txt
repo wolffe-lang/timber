@@ -555,3 +555,16 @@ contrast.light.danger
 contrast.light.ring
 contrast.light.edges
 contrast.light.apart
+user.draw
+user.edit
+user.hands
+user.horizon
+user.icons
+user.lay
+user.letters
+user.marks
+user.page
+user.pick
+user.theme
+user.ui
+user.unicode

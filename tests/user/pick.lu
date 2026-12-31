@@ -1,0 +1,9 @@
+//! A program that uses `pick`, to be built without a warning.
+
+use timber.pick
+
+fn main() -> int {
+    let p = pick.none()
+    print("{pick.count(p)}")
+    0
+}
