@@ -433,3 +433,31 @@ draw = [
     "button +8 +0 28 6 control text Two",
     "button +8 +0 28 6 control off Off",
 ]
+
+[[scene]]
+name = "installer"
+size = [280, 250]
+draw = [
+    "flat 0 0 280 250 sheet",
+    "text 8 8 text 255 Choose a disk",
+    "round 8 32 264 28 6 fill_idle",
+    "text 16 38 text 255 Disk 1 (64 GB)",
+    "text 16 66 text 255 Disk 2 (128 GB)",
+    "text 8 96 text 255 User name",
+    "round 8 120 264 28 7 control",
+    "text 16 126 text 255 sam",
+    "text 8 156 text 255 Installation progress",
+    "round 8 176 264 6 3 control",
+    "text 8 186 quiet 255 0 / 8",
+    "round 8 210 80 28 6 fill",
+    "text 20 216 on_fill 255 Install",
+    "flat 0 0 280 250 dim",
+    "round 40 75 200 100 6 menu",
+    "text 52 87 text 255 Confirm install",
+    "text 52 111 text 255 Use this disk?",
+    "round 68 135 72 28 6 control",
+    "text 80 141 text 255 Cancel",
+    "frame 66 133 76 32 8 2 ring",
+    "round 148 135 80 28 6 fill",
+    "text 160 141 on_fill 255 Install",
+]

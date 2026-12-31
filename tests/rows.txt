@@ -315,6 +315,10 @@ scenes.progress-dark-1
 scenes.progress-dark-2
 scenes.progress-light-1
 scenes.progress-light-2
+scenes.installer-dark-1
+scenes.installer-dark-2
+scenes.installer-light-1
+scenes.installer-light-2
 scenes.pressed-dark-1
 scenes.pressed-dark-2
 scenes.pressed-light-1
