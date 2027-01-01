@@ -288,6 +288,10 @@ pub struct Node {
     pub moves: bool,
     /// The shape of the pointer over it.
     pub shape: int,
+    /// Of a row whose middle may be left out: the number of the first child that may go, or -1. Its sign, a button, has the same.
+    pub fold: int,
+    /// Of such a row: the number of its sign, or -1.
+    pub sign: int,
     /// The button that Enter presses.
     pub usual: bool,
     /// A button destroys something. A dialog with one starts at its Cancel, and so does one whose usual button is said to.
@@ -386,6 +390,8 @@ fn plain(kind: int, key: str) -> Node {
         enabled: true,
         hears: false,
         shape: ARROW,
+        fold: -1,
+        sign: -1,
         moves: false,
         usual: false,
         dangerous: false,
@@ -431,6 +437,49 @@ fn begin(mut v: Page, kind: int, key: str, b: Box) {
 /// Begin a box whose things stand side by side. The key may be left empty where nothing needs to find the box again.
 pub fn row(mut v: Page, key: str, b: Box) {
     begin(mut v, ROW, key, b)
+}
+
+/// Begin a row that leaves out some of its middle when it is too narrow. What is said in it has the numbers 0, 1 and so on: those
+/// before `first` always stay, and the last one too. Of the others the earliest go, as few as needed, and a button `…` stands in
+/// their place. A press on that is a MENU with the path of the row, `index` the first one left out and `wide` how many.
+pub fn folding(mut v: Page, key: str, _first: int, b: Box) {
+    begin(mut v, ROW, key, b)
+}
+
+/// Whether this is the sign of a row that leaves some of its middle out.
+pub fn is_sign(n: Node) -> bool {
+    n.kind == BUTTON && n.fold >= 0
+}
+
+// Put the sign of each row that may leave something out before the first thing that may go. All that stands behind it has another
+// number then, so this comes before anything else is made of the numbers.
+fn place_signs(mut v: Page) {
+    var any = false
+    for i in 0..v.nodes.len { if v.nodes[i].fold >= 0 && v.nodes[i].sign < 0 { any = true } }
+    if !any then return
+    var out = List[Node]()
+    var now = List[int]()
+    var inside = List[int]()
+    for i in 0..v.nodes.len {
+        let up = v.nodes[i].up
+        // A page that is shown again has its signs already.
+        if up >= 0 && v.nodes[up].fold == inside[up] && v.nodes[up].sign < 0 {
+            var n = plain(BUTTON, "")
+            n.text = "…"
+            n.fold = v.nodes[up].fold
+            n.up = now[up]
+            out[now[up]].sign = out.len
+            (mut out).push(n)
+        }
+        if up >= 0 { inside[up] += 1 }
+        (mut inside).push(0)
+        (mut now).push(out.len)
+        var own = copy v.nodes[i]
+        own.up = if up < 0 then -1 else now[up]
+        (mut out).push(own)
+    }
+    for i in 0..v.open.len { v.open[i] = now[v.open[i]] }
+    v.nodes = out
 }
 
 /// Begin a box whose things stand one under the other.
@@ -893,6 +942,7 @@ fn fault_of_part(v: Page, i: int) -> str {
 
 /// Nothing more will be said. Answers what is wrong with it, beginning with the place, or "".
 pub fn finish(mut v: Page) -> str {
+    place_signs(mut v)
     (mut v.paths).reset()
     var there = Map[str, bool]()
     v.modal = -1
@@ -911,12 +961,24 @@ pub fn finish(mut v: Page) -> str {
             continue
         }
         let nth = inside[up]
-        inside[up] = nth + 1
+        // A sign does not count, or those behind it without a key would have another name by it.
+        let sign = is_sign(v.nodes[i])
+        if !sign { inside[up] = nth + 1 }
         let key = v.nodes[i].key
         let kind = v.nodes[i].kind
         let path = v.paths[up] +
             "/" +
-            (if kind == BAR then "#bar" else if key == "" then "#{nth}" else key)
+            (
+                if kind == BAR {
+                    "#bar"
+                } else if sign {
+                    "#more"
+                } else if key == "" {
+                    "#{nth}"
+                } else {
+                    key
+                }
+            )
         if key.contains("/") || key.starts_with("#") then return "{path}: a key has no / and does not begin with #"
         if there.get(path) else false then return "{path}: this key stands twice"
         there[path] = true
@@ -975,7 +1037,7 @@ pub fn finish(mut v: Page) -> str {
             kind == DRAWING ||
             kind == PAINTED ||
             kind == TRACK {
-            if key == "" then return "{path}: a control without a key"
+            if key == "" && !sign then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }
         if v.nodes[i].shape < HIDDEN || v.nodes[i].shape > DOWN then return "{path}: there is no such pointer"

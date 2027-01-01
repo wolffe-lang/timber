@@ -101,7 +101,8 @@ pub const UNCUT: int = 17
 
 /// A menu is asked for, by the other button or by a key: about the row `index` of the list at `path`, about the control at `path`
 /// if that is -1, or about the window if `path` is "". Answer with `open_menu`, or not at all. A row that was not selected is
-/// selected first, told by a PICKED before this.
+/// selected first, told by a PICKED before this. Or the sign of a row that leaves out some of its middle was pressed: then `path` is
+/// that row, `index` the number of the first thing left out, and `wide` how many; else `wide` is 0.
 pub const MENU: int = 18
 
 /// The item with the name `text` was chosen in the menu that was opened for `path` and `index`.
@@ -1199,6 +1200,10 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
             u.menus.since = m.time as int
             a = hands.press_other(mut u.hands)
             if a.kind == hands.NOTHING then return plain(NOTHING)
+            if a.kind == hands.UNFOLDS {
+                unfolds(mut u, a)
+                return plain(NOTHING)
+            }
             asked(mut u, a)
             u.wants = true
             if a.kind == hands.ASKED then return plain(NOTHING)
@@ -1294,6 +1299,10 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         typed = m.text
     }
     if a.kind == hands.SCROLLED || a.kind == hands.HEARD { return of_area(mut u, a) }
+    if a.kind == hands.UNFOLDS {
+        unfolds(mut u, a)
+        return plain(NOTHING)
+    }
     if a.kind != hands.NOTHING && a.kind != hands.UNUSED { u.wants = true }
     let kind = told(a.kind)
     if kind == NOTHING then return plain(NOTHING)
