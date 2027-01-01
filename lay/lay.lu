@@ -165,21 +165,43 @@ pub struct Thumb {
     pub length: int,
 }
 
-/// The thumb of a bar that is `track` long beside a list of `total` pixels, all but the last `most` of them passed at
-/// `shift`. It is never shorter than `least`, but for a bar that is.
+/// The thumb of a bar that is `track` long beside a list of `total` pixels, as many of them in sight as the bar is long, and
+/// `shift` of them above those. It is never shorter than `least`, but for a bar that is.
 pub fn thumb(track: int, total: int, shift: int, least: int) -> Thumb {
-    let most = larger(total - track, 0)
+    thumb_of(track, total, track, shift, least)
+}
+
+// So large a number can be multiplied by the length of any bar.
+const EXACT: int = 1099511627776
+
+// `length` times `some`, divided by `all`, which is not less than `some`. Beyond EXACT both lose their last digits first, which is
+// less than a pixel.
+fn share(length: int, some: int, all: int) -> int {
+    let by = all / EXACT + 1
+    if some == all then length else length * (some / by) / (all / by)
+}
+
+/// The same where `seen` of the `total` are in sight, in whatever unit: that need not be the length of the bar. No number but the
+/// shift may be below 0, and none is too large.
+pub fn thumb_of(track: int, total: int, seen: int, shift: int, least: int) -> Thumb {
+    let most = larger(total - seen, 0)
     if most == 0 then return Thumb { at: 0, length: track }
-    let length = smaller(larger(track * track / total, least), track)
-    Thumb { at: (track - length) * shift / most, length: length }
+    let length = smaller(larger(share(track, seen, total), least), track)
+    Thumb { at: share(track - length, larger(smaller(shift, most), 0), most), length: length }
 }
 
 /// The scroll position at which the thumb begins `at` pixels from the bar's beginning.
 pub fn shift_at(track: int, total: int, length: int, at: int) -> int {
+    shift_of(track, total, track, length, at)
+}
+
+/// The same where `seen` of the `total` are in sight. To the nearest, and no number is too large.
+pub fn shift_of(track: int, total: int, seen: int, length: int, at: int) -> int {
     let room = track - length
     if room <= 0 then return 0
     let to = larger(smaller(at, room), 0)
-    (to * larger(total - track, 0) * 2 + room) / (2 * room)
+    let most = larger(total - seen, 0)
+    to * (most / room) + (to * (most % room) * 2 + room) / (2 * room)
 }
 
 // Which of its things a list or a grid shows.
@@ -491,7 +513,7 @@ pub fn arrange(
         }
         if kind == page.HEADS { said_h = px(s, theme.measure(t, theme.HEADER)) }
         if kind == page.CHOICE { said_h = px(s, theme.measure(t, theme.CONTROL_HIGH)) }
-        if kind == page.BAR {
+        if kind == page.BAR || kind == page.TRACK {
             said_w = px(s, theme.measure(t, theme.BAR))
             said_h = page.FILL
         }

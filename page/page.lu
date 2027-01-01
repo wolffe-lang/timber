@@ -110,6 +110,9 @@ pub const SHAPE: int = 25
 /// A picture that the program paints itself.
 pub const PAINTED: int = 26
 
+/// A scroll bar for what the program scrolls itself.
+pub const TRACK: int = 27
+
 // Further than any painting reaches, in pixels.
 const PAST_ALL: int = 1073741824
 
@@ -701,6 +704,26 @@ pub fn painted(
     put(mut v, take n)
 }
 
+fn from_nothing(n: int) -> int {
+    if n < 0 then 0 else n
+}
+
+/// An upright scroll bar for what the program scrolls itself, such as a painting: `total` is how long that is, `seen` how much of
+/// it is in sight, and `shift` how much lies above that, all in one unit, for a painting its pixels. Any number will do: one below 0
+/// counts as 0, and a shift past the end as the end. With everything in sight there is no thumb, but the room stays. The program
+/// keeps the shift: `ui.SCROLLED_TO` says where the user wants to be, and the thumb goes there with the next description.
+pub fn bar(mut v: Page, key: str, name: str, total: int, seen: int, shift: int) {
+    var n = plain(TRACK, key)
+    n.text = name
+    n.high = FILL
+    n.from = v.numbers.len
+    (mut v.numbers).push(from_nothing(total))
+    (mut v.numbers).push(from_nothing(seen))
+    (mut v.numbers).push(from_nothing(shift))
+    n.to = v.numbers.len
+    put(mut v, take n)
+}
+
 /// A check box. The program keeps `checked`: a press on the box or its label, or Space, asks the program to toggle it.
 pub fn check(mut v: Page, key: str, label: str, checked: bool, enabled: bool) {
     var n = plain(CHECK, key)
@@ -903,7 +926,8 @@ pub fn finish(mut v: Page) -> str {
             kind == CHOICE ||
             kind == OPTION ||
             kind == DRAWING ||
-            kind == PAINTED {
+            kind == PAINTED ||
+            kind == TRACK {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }
