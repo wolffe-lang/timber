@@ -596,6 +596,10 @@ window.painted.twice
 window.painted.away
 window.painted.dropped
 window.painted.hover
+window.size.wished
+window.size.resized
+window.size.scaled
+window.size.newest
 window.hover
 window.ring
 window.light

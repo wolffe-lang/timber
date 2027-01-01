@@ -165,6 +165,59 @@ pause 100
 save window-painted
 '''
 
+# The program asks how large its window is: before there was a size, and then at each description, which must be for that size.
+[[row]]
+name = "window.size.wished"
+run = ["sized"]
+steps = '''
+wait windows 1
+resize 300 90
+wait title wished 240x120, now 300x90
+'''
+
+[[row]]
+name = "window.size.resized"
+run = ["sized"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 900 700
+wait title wished 240x120, now 900x700
+resize 301 61
+wait title wished 240x120, now 301x61
+resize 901 701
+wait size 901 701
+wait title wished 240x120, now 901x701
+'''
+
+# Of 361 and 181 pixels, 240 and 120 points and two thirds of one: no more than fits.
+[[row]]
+name = "window.size.scaled"
+run = ["sized"]
+scale = "3/2"
+steps = '''
+wait windows 1
+resize 361 181
+wait title wished 240x120, now 240x120
+resize 451 301
+wait title wished 240x120, now 300x200
+'''
+
+# Two sizes come while the program sleeps. It describes its window for the last one.
+[[row]]
+name = "window.size.newest"
+run = ["sized"]
+steps = '''
+wait windows 1
+resize 300 90
+wait title wished 240x120, now 300x90
+type s
+pause 100
+resize 500 80
+resize 400 200
+wait title wished 240x120, now 400x200
+'''
+
 # The desktop turns light and dark again at the same size, and the window with it.
 [[row]]
 name = "window.look"

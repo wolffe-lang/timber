@@ -12,6 +12,12 @@ pub struct Scale {
     pub den: int,
 }
 
+/// How large something is, in points.
+pub struct Size {
+    pub wide: int,
+    pub high: int,
+}
+
 /// A length in pixels: to the nearest, halves up, as the display protocol says.
 pub fn px(s: Scale, points: int) -> int {
     let doubled = 2 * points * s.num + s.den
