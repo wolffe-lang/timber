@@ -45,6 +45,8 @@ struct Menus {
     // What it was asked for, with the place on the window, and by which press. Whether by a key.
     path: List[byte],
     index: int,
+    // And of how many things, when a row left them out.
+    out: int,
     x: int,
     y: int,
     wide: int,
@@ -102,6 +104,7 @@ fn no_menus() -> Menus {
         levels: List[int](),
         path: List[byte](),
         index: -1,
+        out: 0,
         x: 0,
         y: 0,
         wide: 0,
@@ -160,6 +163,7 @@ fn asked_at(mut u: Ui, path: str, index: int, r: pigment.Rect) {
     (mut u.menus.path).reset()
     for b in path.bytes() { (mut u.menus.path).push(b) }
     u.menus.index = index
+    u.menus.out = 0
     u.menus.x = r.x
     u.menus.y = r.y
     u.menus.wide = r.w
@@ -182,6 +186,16 @@ fn asked(mut u: Ui, a: hands.Act) {
     u.menus.is_due = true
 }
 
+// The sign of a row that leaves some of its middle out was pressed: a menu of that is wanted, under the sign.
+fn unfolds(mut u: Ui, a: hands.Act) {
+    asked_at(mut u, a.path, a.index, hands.place_of(u.hands, a.path + hands.SIGN, -1))
+    u.menus.out = a.wide
+    u.menus.area_x = 0
+    u.menus.area_y = 0
+    u.menus.is_due = true
+    u.wants = true
+}
+
 // The MENU or the CLOSED that is due.
 fn wanted(mut u: Ui) -> Event {
     if u.menus.is_ended {
@@ -192,6 +206,7 @@ fn wanted(mut u: Ui) -> Event {
     var out = plain(MENU)
     out.path = str_from_utf8(u.menus.path) else ""
     out.index = u.menus.index
+    out.wide = u.menus.out
     out.x = u.menus.area_x
     out.y = u.menus.area_y
     out.by_key = u.menus.by_key

@@ -842,7 +842,15 @@ fn of_head(
         let r = pigment.rect(o.at.x - side, o.at.y, o.at.w + 2 * side, o.at.h)
         ring_in(
             mut p,
-            lay.Place { at: copy r, clip: copy p.whole, shift: 0, across: 1, cell: 0, inked: r },
+            lay.Place {
+                at: copy r,
+                clip: copy p.whole,
+                shift: 0,
+                across: 1,
+                cell: 0,
+                inked: r,
+                gone: false,
+            },
             s,
         )
     }
@@ -946,6 +954,7 @@ pub fn build(
     (mut p.owners).reset()
     p.minds_keys = false
     for i in 0..v.nodes.len {
+        if places[i].gone { continue }
         let from = p.bytes.len
         let to = keep(mut p, v.paths[i])
         let first = p.marks.len
@@ -1340,6 +1349,7 @@ fn kind_name(kind: int) -> str {
 pub fn listed(v: page.Page, places: List[lay.Place], touch: Touch) -> List[str] {
     var out = List[str]()
     for i in 0..v.nodes.len {
+        if places[i].gone { continue }
         let r = copy places[i].at
         var s = "{if i == 0 then "/" else v.paths[i]} {kind_name(v.nodes[i].kind)} {r.x},{r.y} {r.w}x{r.h}"
         if !v.nodes[i].enabled { s = s + " off" }

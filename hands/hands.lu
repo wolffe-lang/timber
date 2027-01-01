@@ -175,6 +175,8 @@ struct Spot {
     moves: bool,
     // The shape of the pointer over an area.
     shape: int,
+    // Of the sign of a row that left some of its middle out: how many. `index` is the number of the first. 0 for all else.
+    out: int,
     // Of a bar without a list: how long all is, how much is in sight, and how much is above that.
     total: int,
     part: int,
@@ -678,6 +680,7 @@ pub fn learn(
     var spot = List[int]()
     for i in 0..v.nodes.len {
         (mut spot).push(-1)
+        if places[i].gone { continue }
         let kind = v.nodes[i].kind
         let up = v.nodes[i].up
         if (kind == page.ITEM || kind == page.TILE) && v.nodes[i].chosen {
@@ -731,7 +734,7 @@ pub fn learn(
             high: places[of].at.h,
             list: spot[of],
             least: lay.px(s, theme.measure(t, theme.BAR_LEAST)),
-            index: v.nodes[i].index,
+            index: if page.is_sign(v.nodes[i]) then v.nodes[i].fold else v.nodes[i].index,
             wide: v.nodes[i].wide,
             floor: v.nodes[i].least,
             value_from: to,
@@ -748,11 +751,13 @@ pub fn learn(
             corner_y: if kind == page.PAINTED then v.numbers[v.nodes[i].from + 1] else 0,
             moves: v.nodes[i].moves,
             shape: v.nodes[i].shape,
+            out: if page.is_sign(v.nodes[i]) then left_out(v, places, i) else 0,
             total: if kind == page.TRACK then v.numbers[v.nodes[i].from] else 0,
             part: if kind == page.TRACK then v.numbers[v.nodes[i].from + 1] else 0,
             shift: if kind == page.TRACK then v.numbers[v.nodes[i].from + 2] else 0,
         })
     }
+    let _handed = hand_from_folded(mut h, v, places)
     let blocked = v.modal >= 0 && v.nodes[v.modal].dangerous && h.cancel < 0
     if opens && h.focused.len == 0 {
         let at = if field >= 0 {
@@ -1414,7 +1419,7 @@ pub fn release(mut h: Hands) -> Act {
         h.spots[group].lead = index
         return on(PRESSED, path_at(h, group), -1, index)
     }
-    on(PRESSED, held, -1, -1)
+    pressed(h, over)
 }
 
 /// The window has the keyboard, or no longer has it. Answers whether that is another state than before. Whether anything looks
@@ -1564,7 +1569,7 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
             h.usual
         }
         if symbol == ESCAPE { let_go(mut h) }
-        return if at < 0 then act(NOTHING) else on(PRESSED, path_at(h, at), -1, -1)
+        return if at < 0 then act(NOTHING) else pressed(h, at)
     }
     if symbol == ESCAPE && held == 0 && h.pressed.len > 0 {
         let heads = find(h, h.pressed)
@@ -1623,5 +1628,5 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
     }
     if at < 0 then return not_for_control(h)
     if again then return act(NOTHING)
-    on(PRESSED, path_at(h, at), -1, -1)
+    pressed(h, at)
 }

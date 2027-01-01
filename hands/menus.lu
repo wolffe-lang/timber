@@ -49,6 +49,7 @@ pub fn press_other(mut h: Hands) -> Act {
     let kind = h.spots[over].kind
     let holds = kind == page.BAR || kind == page.HEAD || kind == page.OPTION
     let at = if holds then h.spots[over].list else over
+    if h.spots[at].out > 0 then return pressed(h, at)
     let path = path_at(h, at)
     if is_area(kind) {
         keep(mut h.focused, path)
@@ -72,6 +73,7 @@ pub fn ask_by_key(mut h: Hands) -> Act {
     h.by_key = true
     let i = find(h, h.focused)
     if i < 0 then return if h.modal.len > 0 then act(NOTHING) else on(ASKED, "", -1, -1)
+    if h.spots[i].out > 0 then return pressed(h, i)
     let row = if h.spots[i].kind == page.LIST then h.spots[i].lead else -1
     on(ASKED, path_at(h, i), -1, row)
 }
