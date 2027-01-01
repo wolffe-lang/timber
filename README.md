@@ -72,6 +72,10 @@ in it is fine in a turn. `draw.strayed` finds a pixel that changed outside of th
 it, `ui.SCROLLED` how far it was scrolled, and keys come with its path. It is one stop for Tab, with a ring. timber drops none of
 it; for a program that does not keep up, the display server puts a newer move in the place of an older one.
 
+`page.bar` is an upright scroll bar for what the program scrolls itself, such as a painting beside it: how long all is, how much
+is in sight, and how much lies above that. `ui.SCROLLED_TO` says where the user wants to be, and the thumb goes there when the
+program describes its page with that. With everything in sight there is no thumb, but the room stays.
+
 `ui.extent_of` says how large the window is in points, before its page is described: a path bar can leave out its middle by that.
 
 `page.icon_button` is a button with an icon instead of its name, which it must have all the same: `Menu` for three lines.
