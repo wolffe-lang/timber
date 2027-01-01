@@ -2542,3 +2542,59 @@ within = "pub fn build("
 edits = [["            add(mut p, take m)\n            of_area(\n                mut p,\n                v.nodes[i],\n                v.paths[i],\n                places[i],\n                lay.within(v, places, ground_of(v, i), i),\n", "            add(mut p, take m)\n            of_area(\n                mut p,\n                v.nodes[i],\n                v.paths[i],\n                places[i],\n                places[ground_of(v, i)].clip,\n"]]
 families = ["hear"]
 red = ["hear.dialog.ring"]
+
+[[plant]]
+name = "go on by the length of a bar and not by what is in sight"
+file = "hands/tracks.lu"
+within = "fn press_track("
+edits = [["-h.spots[i].part else h.spots[i].part", "-h.spots[i].high else h.spots[i].high"]]
+families = ["bar"]
+red = ["bar.page", "bar.none.seen"]
+
+[[plant]]
+name = "let a bar without a list go past its end"
+file = "hands/tracks.lu"
+within = "fn go_by("
+edits = [["if by > left then left + now else ", ""]]
+families = ["bar"]
+red = ["bar.page", "bar.ends", "bar.largest", "bar.whole"]
+
+[[plant]]
+name = "let the thumb go beside the bar"
+file = "hands/tracks.lu"
+within = "fn drag_track("
+edits = [["if h.grip < 0 then", "if h.grip < 0 || hit(h) != i then"]]
+families = ["bar"]
+red = ["bar.drag", "bar.largest"]
+
+[[plant]]
+name = "tell where a bar is when that is nothing new"
+file = "hands/tracks.lu"
+within = "fn go_to("
+edits = [["    if to == track_at(h, i) then return act(LOOKS)\n", ""]]
+families = ["bar"]
+red = ["bar.ends", "bar.largest", "bar.none.seen", "bar.wheel", "bar.whole"]
+
+[[plant]]
+name = "count the second step of a bar from its description"
+file = "hands/tracks.lu"
+within = "fn go_to("
+edits = [["    h.spots[i].shift = to\n", ""]]
+families = ["bar", "window"]
+red = ["bar.twice", "window.bar", "bar.drag", "bar.largest", "bar.wheel"]
+
+[[plant]]
+name = "take the room of a bar away when everything is in sight"
+file = "lay/lay.lu"
+within = "pub fn arrange("
+edits = [["if kind == page.BAR || kind == page.TRACK {", "if kind == page.BAR || kind == page.TRACK && v.numbers[v.nodes[i].from] > v.numbers[v.nodes[i].from + 1] {"]]
+families = ["bar", "scenes"]
+red = ["bar.whole", "scenes.bars-dark-1", "scenes.bars-dark-2", "scenes.bars-light-1", "scenes.bars-light-2", "bar.largest"]
+
+[[plant]]
+name = "draw a thumb past the end of its bar"
+file = "lay/lay.lu"
+within = "pub fn thumb_of("
+edits = [["larger(smaller(shift, most), 0)", "larger(shift, 0)"]]
+families = ["scenes"]
+red = ["scenes.bars-dark-1", "scenes.bars-dark-2", "scenes.bars-light-1", "scenes.bars-light-2"]
