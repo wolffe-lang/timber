@@ -72,6 +72,10 @@ in it is fine in a turn. `draw.strayed` finds a pixel that changed outside of th
 it, `ui.SCROLLED` how far it was scrolled, and keys come with its path. It is one stop for Tab, with a ring. timber drops none of
 it; for a program that does not keep up, the display server puts a newer move in the place of an older one.
 
+`page.folding` is a row that leaves out some of its middle when it is too narrow, such as a path bar: as few things as needed, the
+earliest first, and never the last. A button `…` stands in their place, and a press on it is a `ui.MENU` that says which are left
+out, so the program can open a menu of them. The description is the same at every width.
+
 `page.pointer` after `page.hears` says which shape the pointer has over that area, such as `page.HAND` over a link. A text field
 and the edge of a column have theirs by themselves, and all else has the arrow. A drag keeps the shape of where it began.
 
