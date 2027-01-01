@@ -85,6 +85,28 @@ fn progress() -> Scene {
     Scene { v: v, wide: 144, high: 116, touch: marks.untouched() }
 }
 
+// Buttons that show an icon: one as it is, one under the pointer, one that cannot be pressed, and one with the keyboard.
+fn icon_buttons() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(8, 8))
+    var b = page.box(page.FILL, page.NATURAL)
+    b.gap = 8
+    page.row(mut v, "one", b)
+    page.icon_button(mut v, "menu", "Menu", "menu", true)
+    page.icon_button(mut v, "up", "Up", "go.up", true)
+    page.end(mut v)
+    page.row(mut v, "two", b)
+    page.icon_button(mut v, "off", "Menu", "menu", false)
+    page.icon_button(mut v, "keys", "Menu", "menu", true)
+    page.end(mut v)
+    page.end(mut v)
+    var t = marks.untouched()
+    t.hovered = "/in/one/up"
+    t.focused = "/in/two/keys"
+    t.ringed = true
+    Scene { v: v, wide: 104, high: 80, touch: t }
+}
+
 fn danger() -> Scene {
     var v = page.page(theme.SHEET)
     page.column(mut v, "in", inner(8, 8))
@@ -569,8 +591,12 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     // The live window holds corners up to 48 pixels; the choice ring already needs 18 at scale 2.
     var k = draw.tools(48)?
     var files = icons.none()
-    // Only this window has the pictures there are; the others show what is drawn for one that is missing.
-    if name == "files" || name == "signs" || name == "programs" || name == "badges" {
+    // Only these windows have the pictures there are; the others show what is drawn for one that is missing.
+    if name == "files" ||
+        name == "signs" ||
+        name == "programs" ||
+        name == "badges" ||
+        name == "icon-buttons" {
         icons.look_in(mut files, icons.OURS, "ours")
     }
     let style = marks.Style { theme: theme.usual(), dark: dark, scale: copy s }
@@ -769,6 +795,7 @@ fn main() -> !int {
             let _installer = show("installer", installer(), dark, scale)?
             let _options = show("options", options(), dark, scale)?
             let _danger = show("danger", danger(), dark, scale)?
+            let _icons = show("icon-buttons", icon_buttons(), dark, scale)?
             let _menu = show_menu(dark, scale)?
             let _drawing = show("drawing", drawing(), dark, scale)?
             let _cut = show("drawing-cut", drawing_cut(), dark, scale)?

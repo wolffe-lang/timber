@@ -597,6 +597,23 @@ draw = [
     "frame 78 42 60 32 8 2 ring",
 ]
 
+# Buttons that show an icon: there is no letter of their names.
+[[scene]]
+name = "icon-buttons"
+size = [104, 80]
+draw = [
+    "flat 0 0 104 80 sheet",
+    "round 8 8 40 28 6 control",
+    "picture 20 14 16 menu-16 text text 255",
+    "round 56 8 40 28 6 hover",
+    "picture 68 14 16 go.up-16 text text 255",
+    "round 8 44 40 28 6 control",
+    "picture 20 50 16 menu-16 off off 255",
+    "round 56 44 40 28 6 control",
+    "picture 68 50 16 menu-16 text text 255",
+    "frame 54 42 44 32 8 2 ring",
+]
+
 # A menu: one item is chosen and has a submenu, one is on, one is the choice of its group, one cannot be chosen, and one destroys.
 [[scene]]
 name = "menu"

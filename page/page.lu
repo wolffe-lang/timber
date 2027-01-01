@@ -582,6 +582,18 @@ pub fn space(mut v: Page, length: int) {
     put(mut v, take n)
 }
 
+/// A button that shows an icon of 16 points instead of its name, in the colour that a label has, and as high as any other. It must
+/// have a name all the same: that is what it is called for whoever cannot see it. `icon` is a name as for `icon`; without one the
+/// name is shown.
+pub fn icon_button(mut v: Page, key: str, name: str, icon: str, enabled: bool) {
+    var n = plain(BUTTON, key)
+    n.text = name
+    n.icon = icon
+    n.points = 16
+    n.enabled = enabled
+    put(mut v, take n)
+}
+
 /// A button. It must have a key and a label; `usual` marks the one that Enter presses.
 pub fn button(mut v: Page, key: str, label: str, enabled: bool, usual: bool) {
     var n = plain(BUTTON, key)
