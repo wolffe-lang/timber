@@ -32,6 +32,7 @@ go.back outline
 go.forward outline
 go.up outline
 grove both
+menu outline
 monitor both
 pane.split outline
 plus outline
