@@ -40,6 +40,8 @@
 //! asked to. `p` paints the next square and says nothing but where; `u` does so twice in one turn. After a letter the window is
 //! mostly to be described, for the key's release comes behind it: `k` waits until that is done, and paints then. `h` keeps the
 //! picture, and says what `show` thinks of that; `r` returns it. `d` ends it and shows a new one with all squares.
+//! With `sized` it says in its title what size it wished for, and for which one it described its window last; and "wrong", from then
+//! on, if that was ever not the size for which the window was laid out. `s` makes it sleep there too.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
 //! it sleep as well. With `list doze` it sleeps at the first selection instead, for after a selection nothing is kept back.
 
@@ -49,6 +51,7 @@ use std.time
 use pigment
 use timber.command
 use timber.edit
+use timber.lay
 use timber.menu
 use timber.page
 use timber.pick
@@ -333,6 +336,17 @@ fn fit_painting(mut u: ui.Ui, number: int, painted: int) -> () ! pigment.BitmapE
     }
 }
 
+// Whether the page that was shown last is as large as this, but for less than a point.
+fn is_laid_out(u: ui.Ui, s: lay.Size) -> bool {
+    let r = ui.pixels_of(u, "")
+    let k = ui.scale_of(u)
+    if pigment.is_empty(r) then return true
+    lay.px(k, s.wide) <= r.w &&
+        lay.px(k, s.wide + 1) > r.w &&
+        lay.px(k, s.high) <= r.h &&
+        lay.px(k, s.high + 1) > r.h
+}
+
 fn main() -> int {
     let wish = ui.Wish { name: "timber-rows", title: "ready", wide: 240, high: 120, dark: true }
     var u = ui.open_with(wish, env_get("FONTS") else "") else |e| {
@@ -369,6 +383,9 @@ fn main() -> int {
     var word = edit.secret(11)
     var name = edit.edit("name")
     let tabled = words.len > 0 && words[0] == "table"
+    let sized = words.len > 0 && words[0] == "sized"
+    let wished = ui.extent_of(u)
+    var is_right = true
     let painting = words.len > 0 && words[0] == "painted"
     let first_one = squares(1, 1, 0) else |_| { return 3 }
     var number = ui.add_painting(mut u, take first_one)
@@ -592,7 +609,9 @@ fn main() -> int {
                 } else if e.kind == ui.PASTED {
                     given = copy e.text
                     ui.title(mut u, "pasted {e.text.len}")
-                } else if (listed || paned || named) && e.kind == ui.TYPED && e.text == "s" {
+                } else if (listed || paned || named || sized) &&
+                    e.kind == ui.TYPED &&
+                    e.text == "s" {
                     at_sleep = described
                     time.sleep(time.millis(400))
                 } else if paned && (e.kind == ui.KEY || e.kind == ui.PICKED) {
@@ -751,6 +770,7 @@ fn main() -> int {
                 continue
             }
             if going {
+                let size_now = ui.extent_of(u)
                 let sight = ui.visible(u, "/files", 1000)
                 rows = sight.end - sight.first
                 described += 1
@@ -772,6 +792,13 @@ fn main() -> int {
                     describe(n)
                 }
                 assert(ui.show(mut u, mut v) == "")
+                if sized {
+                    if !is_laid_out(u, size_now) { is_right = false }
+                    ui.title(
+                        mut u,
+                        "wished {wished.wide}x{wished.high}, now {size_now.wide}x{size_now.high}{if is_right then "" else " wrong"}",
+                    )
+                }
                 if unasked && described == 2 {
                     assert(ui.open_menu_under(mut u, "/files", short_menu()) == "")
                 }

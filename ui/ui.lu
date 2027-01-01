@@ -538,6 +538,19 @@ pub fn pixels_of(u: Ui, path: str) -> pigment.Rect {
     marks.place_of(u.sheet.pictures[newest], path)
 }
 
+/// How large the page is for which the next `show` lays it out, in points: all of the window but its frame. In the turn in which a
+/// new size came it is that one already, so a page that depends on it is right from the first time. Before the display server said a
+/// size it is the one that the program wished for. Where a part of a point is left over it is rounded down, so that whatever is as
+/// wide as this fits. Nothing is made for it: it can be asked at any time.
+pub fn extent_of(u: Ui) -> lay.Size {
+    if !u.sheet.is_sized then return lay.Size { wide: u.usual_wide, high: u.usual_high }
+    let s = copy u.style.scale
+    lay.Size {
+        wide: u.sheet.asked.wide * s.den / s.num,
+        high: u.sheet.asked.high * s.den / s.num,
+    }
+}
+
 /// How many pixels a point has.
 pub fn scale_of(u: Ui) -> lay.Scale {
     copy u.style.scale

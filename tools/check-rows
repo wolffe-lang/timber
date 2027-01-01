@@ -547,7 +547,7 @@ def window(server, wanted, quiet, failures):
 
     for row in tomllib.loads((ROOT / "tests/window/rows.toml").read_text())["row"]:
         at = place()
-        host = play(at, row["steps"], *row.get("run", []))
+        host = play(at, row["steps"], *row.get("run", []), scale=row.get("scale", "1/1"))
         try:
             code = host.wait(timeout=60)
             wrong = "" if code == 0 else f"exit {code} {(at / 'said').read_text()}"

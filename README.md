@@ -66,6 +66,8 @@ draws the parts that were named, so the window need not be described again. Whil
 that shows it is drawn. A bitmap is made between the turns, since its memory ends with the region in which it was made; to paint
 in it is fine in a turn. `draw.strayed` finds a pixel that changed outside of the parts, for a program's own tests.
 
+`ui.extent_of` says how large the window is in points, before its page is described: a path bar can leave out its middle by that.
+
 `page.icon_button` is a button with an icon instead of its name, which it must have all the same: `Menu` for three lines.
 `page.danger` is a button for what cannot be undone. Enter presses it only while it has the keyboard.
 
