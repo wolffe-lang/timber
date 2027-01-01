@@ -87,6 +87,7 @@ page.wrong.not.ended
 page.wrong.ended.twice
 page.wrong.twice
 page.wrong.no.name
+page.wrong.icon.no.name
 page.wrong.no.key
 page.wrong.key
 page.wrong.badge
@@ -457,6 +458,10 @@ scenes.options-dark-1
 scenes.options-dark-2
 scenes.options-light-1
 scenes.options-light-2
+scenes.icon-buttons-dark-1
+scenes.icon-buttons-dark-2
+scenes.icon-buttons-light-1
+scenes.icon-buttons-light-2
 scenes.danger-dark-1
 scenes.danger-dark-2
 scenes.danger-light-1
