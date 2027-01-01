@@ -49,6 +49,7 @@ A program draws by saying what is there, not by drawing: `page.drawing` begins a
 point from the corner of the area, so a graph looks the same at every scale. When one point of a long curve moves, only that
 part of it is drawn again.
 
+`page.icon_button` is a button with an icon instead of its name, which it must have all the same: `Menu` for three lines.
 `page.danger` is a button for what cannot be undone. Enter presses it only while it has the keyboard.
 
 ## How it works
