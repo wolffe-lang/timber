@@ -375,6 +375,8 @@ fn own_width(n: page.Node, s: Scale, t: theme.Theme, f: letters.Face) -> int {
         letters.widest(f, n.text, letter_size(t, s, n.style))
     } else if n.kind == page.ICON || n.kind == page.DOT {
         px(s, n.points)
+    } else if n.kind == page.BUTTON && n.icon != "" {
+        px(s, n.points) + 2 * px(s, LABEL_ROOM)
     } else if n.kind == page.BUTTON || n.kind == page.OPTION {
         letters.width(f, n.text, letter_size(t, s, page.BODY)) + 2 * px(s, LABEL_ROOM)
     } else if n.kind == page.CHECK {

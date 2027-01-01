@@ -349,6 +349,7 @@ fn of_button(
     s: Style,
     touch: Touch,
     f: letters.Face,
+    mut k: icons.Icons,
 ) {
     let pressed = n.enabled && touch.pressed == path && touch.hovered == path
     let strong = n.enabled && (n.usual || pressed)
@@ -375,10 +376,17 @@ fn of_button(
     let radius = lay.px(s.scale, theme.measure(s.theme, theme.CONTROL_ROUND))
     shape(mut p, o.at, o.clip, radius, colour(s, ground))
     let size = lay.letter_size(s.theme, s.scale, page.BODY)
-    let text = letters.fit(f, n.text, size, o.at.w, false)
-    let x = o.at.x + spare(o.at.w, letters.width(f, text, size), page.CENTRE)
-    let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
-    write(mut p, f, text, size, x, y, o.clip, colour(s, ink))
+    if n.icon != "" {
+        var shown = copy n
+        shown.ink = ink
+        shown.along = page.CENTRE
+        of_icon(mut p, shown, o, s, mut k)
+    } else {
+        let text = letters.fit(f, n.text, size, o.at.w, false)
+        let x = o.at.x + spare(o.at.w, letters.width(f, text, size), page.CENTRE)
+        let y = o.at.y + spare(o.at.h, letters.height(f, size), page.CENTRE)
+        write(mut p, f, text, size, x, y, o.clip, colour(s, ink))
+    }
     if touch.ringed && n.enabled && has_keys(mut p, touch, path) {
         ring_around(mut p, o.at, around, radius, s)
     }
@@ -977,7 +985,17 @@ pub fn build(
             of_drawn(mut p, v, i, places[i], s)
         } else if kind == page.BUTTON {
             let sheet = ground_of(v, i)
-            of_button(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
+            of_button(
+                mut p,
+                v.nodes[i],
+                v.paths[i],
+                places[i],
+                places[sheet].clip,
+                s,
+                touch,
+                f,
+                mut k,
+            )
         } else if kind == page.FIELD {
             let sheet = ground_of(v, i)
             of_field(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
