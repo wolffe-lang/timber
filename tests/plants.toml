@@ -313,6 +313,7 @@ red = [
     "window.steady.copy",
     "window.steady.menu",
     "window.steady.painted",
+    "window.steady.asks",
 ]
 maybe = ["window.hear.flood"]
 
@@ -841,7 +842,14 @@ within = "pub fn wait("
 edits = [["    region part {\n", "    if true {\n"]]
 families = ["window"]
 because = "How many waits a flood of moves takes is up to the system, and only a Mac counts so little memory."
-red = ["window.steady.used", "window.steady.font", "window.steady.copy", "window.steady.menu", "window.steady.painted"]
+red = [
+    "window.steady.used",
+    "window.steady.font",
+    "window.steady.copy",
+    "window.steady.menu",
+    "window.steady.painted",
+    "window.steady.asks",
+]
 maybe = [
     "window.hear.flood",
 ]
@@ -1338,6 +1346,7 @@ red = [
     "window.bar",
     "window.shape",
     "window.fold",
+    "window.steady.asks",
 ]
 
 [[plant]]
@@ -2770,4 +2779,4 @@ file = "hands/hands.lu"
 within = "fn is_text("
 edits = [["to - from != s.len", "to - from < s.len"]]
 families = ["hands"]
-red = ["hands.focused.at"]
+red = ["hands.focused.at", "hands.give.absent", "hands.give.disabled", "hands.give.later"]
