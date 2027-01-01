@@ -355,7 +355,7 @@ fn of_area(
     s: Style,
     touch: Touch,
 ) {
-    if false && touch.ringed && n.hears && has_keys(mut p, touch, path) {
+    if touch.ringed && n.hears && has_keys(mut p, touch, path) {
         ring_around(mut p, o.at, around, 0, s)
     }
 }

@@ -40,8 +40,7 @@ const MIDDLE_BUTTON: int = 2
 const PARTS: int = 256
 
 fn is_area(kind: int) -> bool {
-    let _ = kind
-    false
+    kind == page.DRAWING || kind == page.PAINTED
 }
 
 // The area with this path, or -1.
