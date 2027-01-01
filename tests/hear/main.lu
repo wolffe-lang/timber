@@ -1,8 +1,10 @@
 //! What an area hears of the pointer and the keys: a painting and a drawing that are to hear, and some that are not.
 
 use timber.hands
+use timber.icons
 use timber.lay
 use timber.letters
+use timber.marks
 use timber.page
 use timber.theme
 
@@ -93,6 +95,38 @@ fn key(mut h: hands.Hands, symbol: int) -> str {
 fn focus(h: hands.Hands) -> str {
     let t = hands.touch(h)
     t.focused + (if t.ringed then "*" else "")
+}
+
+// A dialog higher than its window of 240 by 120, with an area of 200 in it and its button at its foot.
+fn tall() -> page.Page {
+    var v = page.page(theme.STRIP)
+    page.dialog(mut v, "ask", "Ask", "", 120, false)
+    page.painted(mut v, "q", "Inside", 1, 0, 0, 60, 200)
+    page.hears(mut v, false)
+    page.row(mut v, "foot", page.box(page.FILL, page.NATURAL))
+    page.button(mut v, "yes", "Yes", true, true)
+    page.end(mut v)
+    page.end(mut v)
+    v
+}
+
+// Learn it, and say how far down the area begins, where what is scrolled ends, and where the ring of the area does.
+fn learn_tall(mut h: hands.Hands, f: letters.Face) -> (int, int, int) {
+    var v = tall()
+    assert(page.finish(mut v) == "")
+    hands.place(h, mut v)
+    let s = lay.Scale { num: 1, den: 1 }
+    let t = theme.usual()
+    let places = lay.arrange(v, 240, 120, s, t, f)
+    let _moved = hands.learn(mut h, v, places, s, t)
+    var k = icons.none()
+    var touch = hands.touch(h)
+    touch.ringed = true
+    var p = marks.picture()
+    marks.build(mut p, v, places, marks.Style { theme: t, dark: false, scale: s }, touch, f, mut k)
+    var ring = -1
+    for m in p.marks { if m.kind == marks.FRAME && m.at.h > 200 { ring = m.clip.y + m.clip.h } }
+    (places[2].at.y, places[1].inked.y + places[1].inked.h, ring)
 }
 
 fn fault() -> str {
@@ -242,6 +276,26 @@ fn main() -> int {
     let enter = key(mut h, hands.ENTER)
     let escape = key(mut h, hands.ESCAPE)
     check("dialog", "{enter}; {escape}", "key /ask/q; pressed /ask/no")
+
+    // In a dialog that scrolls a wheel over the area is the area's alone, and beside it the dialog's.
+    var high = hands.hands()
+    let (from, _end, _ring) = learn_tall(mut high, f)
+    let _100 = hands.move_to(mut high, 90, 40)
+    let to_area = told(hands.scroll_area(mut high, 0, 1, 0, 0))
+    let both = hands.scroll(mut high, 1, 0)
+    let _101 = hands.move_to(mut high, 170, 40)
+    let to_dialog = hands.scroll(mut high, 1, 0)
+    let _102 = hands.move_to(mut high, 90, 40)
+    let (_x, down) = hands.place_at(high, "/ask/q")
+    let (now, _, _) = learn_tall(mut high, f)
+    check(
+        "dialog.wheel",
+        "{to_area}; {both} {to_dialog}; {from - now} {down == 40 - now}",
+        "scroll /ask/q 0,0 0,1; false true; 84 true",
+    )
+    hands.give(mut high, "/ask/q")
+    let (_, foot, ring) = learn_tall(mut high, f)
+    check("dialog.ring", "{ring - foot}", "0")
 
     var deaf = hands.hands()
     var quiet = usual()

@@ -326,6 +326,8 @@ hear.middle
 hear.menu
 hear.keys
 hear.dialog
+hear.dialog.wheel
+hear.dialog.ring
 hear.deaf
 hear.fault
 changes.picture
