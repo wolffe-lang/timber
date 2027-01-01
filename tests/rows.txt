@@ -362,6 +362,7 @@ fold.again
 fold.tab
 fold.keyboard
 fold.press
+fold.dialog
 changes.picture
 changes.outside
 changes.buffers
