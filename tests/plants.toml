@@ -248,7 +248,7 @@ red = ["hands.gone", "hands.gone.all", "field.gone"]
 name = "send a picture without waiting for the server's word"
 file = "ui/sheet.lu"
 within = "fn put("
-edits = [["!s.is_new || s.waits_for_frame then", "!s.is_new then"]]
+edits = [["if s.waits_for_frame then", "if false then"]]
 families = ["window"]
 red = ["window.burst"]
 
@@ -2256,3 +2256,83 @@ within = "fn comes_near("
 edits = [["high + pen >= from && low - pen <= past", "high >= from && low <= past"]]
 families = ["changes"]
 red = ["changes.picture"]
+
+[[plant]]
+name = "forget what was returned first when a painting is returned twice"
+file = "draw/paintings.lu"
+within = "fn renew("
+edits = [["if whole || count == MOST_PARTS {", "if true {"]]
+families = ["painted", "changes", "window"]
+red = ["painted.adds", "painted.parts", "painted.many", "changes.picture", "window.painted.twice"]
+
+[[plant]]
+name = "draw what is new in a painting only with the next description"
+file = "ui/sheet.lu"
+within = "fn put("
+edits = [["if !s.is_new && (parts.len == 0", "if !s.is_new && (parts.len >= 0"]]
+families = ["window"]
+red = ["window.painted.returned"]
+
+[[plant]]
+name = "take the parts of a painting from the corner of the window"
+file = "draw/paintings.lu"
+within = "pub fn join_new("
+edits = [["m.at.x - m.thick + one.at.x", "one.at.x"], ["m.at.y - m.plain + one.at.y", "one.at.y"]]
+families = ["painted", "changes"]
+red = ["painted.parts", "painted.adds", "painted.many", "painted.twice", "painted.picture", "changes.picture"]
+
+[[plant]]
+name = "let a part of a painting reach beyond its place"
+file = "draw/paintings.lu"
+within = "pub fn join_new("
+edits = [["pigment.meet(at, seen)", "at"]]
+families = ["painted"]
+red = ["painted.parts"]
+
+[[plant]]
+name = "draw while the program has a painting"
+file = "draw/paintings.lu"
+within = "pub fn lacks("
+edits = [["then return true }", "then return false }"]]
+families = ["painted"]
+red = ["painted.away"]
+
+[[plant]]
+name = "show a page though the program has its painting"
+file = "draw/paintings.lu"
+within = "pub fn fault("
+edits = [["if spot_lent(k, n) >= 0 then", "if false then"]]
+families = ["painted"]
+red = ["painted.away"]
+
+[[plant]]
+name = "show a painting always from its first pixel"
+file = "draw/paintings.lu"
+within = "fn painting("
+edits = [["pigment.rect(m.thick, m.plain,", "pigment.rect(0, 0,"]]
+families = ["scenes"]
+red = ["scenes.painted-dark-1", "scenes.painted-dark-2", "scenes.painted-light-1", "scenes.painted-light-2"]
+
+[[plant]]
+name = "draw only what was named of a painting that has another size"
+file = "draw/paintings.lu"
+within = "pub fn return_painting("
+edits = [["    if other {", "    if false {"]]
+families = ["painted"]
+red = ["painted.size"]
+
+[[plant]]
+name = "keep a painting that was dropped"
+file = "draw/paintings.lu"
+within = "pub fn drop_painting("
+edits = [["let b = take_out(mut k, at) else return \"painting {n} is not there\"\n        pigment.end_bitmap(take b)", "let _kept = at"]]
+families = ["painted"]
+red = ["painted.dropped"]
+
+[[plant]]
+name = "look for what strayed in the first row only"
+file = "draw/paintings.lu"
+within = "pub fn strayed("
+edits = [["for y in 0..high {", "for y in 0..1 {"]]
+families = ["painted"]
+red = ["painted.strayed"]
