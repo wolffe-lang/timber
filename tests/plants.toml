@@ -311,6 +311,7 @@ red = [
     "window.steady.font",
     "window.steady.copy",
     "window.steady.menu",
+    "window.steady.painted",
 ]
 
 [[plant]]
@@ -521,7 +522,9 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["    let rest = if u.hurries then 0 else -1\n", "    if u.hurries then return\n    let rest: int = -1\n"]]
 families = ["window"]
+because = "A key and its text are two messages, and whether both come in one read is up to the system."
 red = ["window.lazy", "window.server.gone.lazy"]
+maybe = ["window.painted.away"]
 
 [[plant]]
 name = "never rest once the window is over"
@@ -677,7 +680,9 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["        u.holds = false\n", ""]]
 families = ["window"]
+because = "A key and its text are two messages, and whether both come in one read is up to the system."
 red = ["window.hold.quiet"]
+maybe = ["window.painted.away"]
 
 [[plant]]
 name = "sleep over what was kept back"
@@ -738,6 +743,12 @@ maybe = [
     "window.command",
     "window.command.field",
     "window.command.order",
+    "window.painted.returned",
+    "window.painted.twice",
+    "window.painted.away",
+    "window.painted.dropped",
+    "window.painted.hover",
+    "window.steady.painted",
 ]
 
 [[plant]]
@@ -746,7 +757,9 @@ file = "ui/ui.lu"
 within = "pub fn show("
 edits = [["        u.wants = true\n", ""]]
 families = ["window"]
+because = "A key and its text are two messages, and whether both come in one read is up to the system."
 red = ["window.hold.delete.poll"]
+maybe = ["window.painted.twice"]
 
 [[plant]]
 name = "make headings wider than the rows beside a scroll bar"
@@ -810,7 +823,7 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["    region part {\n", "    if true {\n"]]
 families = ["window"]
-red = ["window.steady.used", "window.steady.font", "window.steady.copy", "window.steady.menu"]
+red = ["window.steady.used", "window.steady.font", "window.steady.copy", "window.steady.menu", "window.steady.painted"]
 
 [[plant]]
 name = "keep a little at every wake of a program's own wait"
@@ -1284,6 +1297,12 @@ red = [
     "window.command",
     "window.command.field",
     "window.command.order",
+    "window.painted.returned",
+    "window.painted.twice",
+    "window.painted.away",
+    "window.painted.dropped",
+    "window.painted.hover",
+    "window.steady.painted",
 ]
 
 [[plant]]
@@ -1351,6 +1370,7 @@ red = [
     "window.command",
     "window.command.field",
     "window.command.order",
+    "window.steady.painted",
 ]
 
 [[plant]]
