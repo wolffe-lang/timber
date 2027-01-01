@@ -193,7 +193,7 @@ fn make_canvas(mut s: Sheet) -> str {
     ""
 }
 
-// Draw and send the newest description, if it is due. All of it goes in one commit.
+// Draw and send the newest description, or what is new in a painting, if it is due. All of it goes in one commit.
 fn put(
     mut k: horizon.Connection,
     mut s: Sheet,
@@ -201,20 +201,26 @@ fn put(
     mut face: letters.Face,
     mut files: icons.Icons,
 ) -> str {
-    if !s.is_new || s.waits_for_frame then return ""
+    if s.waits_for_frame then return ""
+    let now = if s.is_new then 1 - s.shown else s.shown
+    if draw.lacks(tools, s.pictures[now]) then return ""
+    // What the program painted may be new in the picture that is there, if that has the size that was asked for.
+    var parts = List[pigment.Rect]()
+    draw.join_new(mut parts, tools, s.pictures[now])
+    if !s.is_new && (parts.len == 0 || s.is_blank || s.is_owed_size) then return ""
     make_room(mut k, mut s)
     if !fits(s) then return ""
     if !s.has_pool || s.room == 0 then return ""
     var which = NOBODY
     for i in 0..2 { if !s.slots[i].held { which = i } }
     if which < 0 then return ""
-    let now = 1 - s.shown
-    let parts = if s.is_blank {
-        [whole(s)]
-    } else {
-        marks.changes(s.pictures[s.shown], s.pictures[now])
+    if s.is_blank {
+        parts = [whole(s)]
+    } else if s.is_new {
+        for r in marks.changes(s.pictures[s.shown], s.pictures[now]) { marks.join(mut parts, r) }
     }
     s.is_new = false
+    draw.drawn(mut tools, s.pictures[now])
     if parts.len == 0 && !s.is_owed_size then return ""
     draw.paint_with(mut s.canvas[0], s.pictures[now], parts, mut tools, mut face, mut files)
     draw.note(mut s.owed, parts)

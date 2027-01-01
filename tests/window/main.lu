@@ -36,12 +36,17 @@
 //! first change, so that what is typed meanwhile comes all at once.
 //! With `lazy` it describes that list only once, though rows of it are missing then. With `deaf` it goes on when the window
 //! is over.
+//! With `painted` its window is a picture of squares that it paints itself, and a button. It describes its window only when it is
+//! asked to. `p` paints the next square and says nothing but where; `u` does so twice in one turn. After a letter the window is
+//! mostly to be described, for the key's release comes behind it: `k` waits until that is done, and paints then. `h` keeps the
+//! picture, and says what `show` thinks of that; `r` returns it. `d` ends it and shows a new one with all squares.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
 //! it sleep as well. With `list doze` it sleeps at the first selection instead, for after a selection nothing is kept back.
 
 use std.fs
 use std.poll
 use std.time
+use pigment
 use timber.command
 use timber.edit
 use timber.menu
@@ -253,6 +258,81 @@ fn long_menu() -> menu.Menu {
     m
 }
 
+const SQUARES: int = 3
+
+fn paint(mut b: pigment.Bitmap, r: pigment.Rect, c: pigment.Color) {
+    let a = pigment.area(b)
+    pigment.fill(mut b, a, r, c)
+}
+
+fn square(i: int) -> pigment.Rect {
+    pigment.rect(12 + 40 * i, 18, 24, 24)
+}
+
+fn paint_square(mut b: pigment.Bitmap, i: int) {
+    paint(mut b, square(i), pigment.rgba(200, 60 * i, 40, 255))
+}
+
+// A picture of this size with its first squares.
+fn squares(wide: int, high: int, count: int) -> pigment.Bitmap ! pigment.BitmapError {
+    var b = pigment.bitmap(wide, high, pigment.BGRX)?
+    paint(mut b, pigment.rect(0, 0, wide, high), pigment.rgba(32, 64, 96, 255))
+    for i in 0..count { paint_square(mut b, i) }
+    b
+}
+
+fn describe_painted(number: int) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 12
+    b.gap = 8
+    page.column(mut v, "in", b)
+    page.painted(mut v, "page", "Page", number, 0, 0, page.FILL, page.FILL)
+    page.row(mut v, "row", page.box(page.FILL, page.NATURAL))
+    page.button(mut v, "one", "One", true, false)
+    page.end(mut v)
+    page.end(mut v)
+    v
+}
+
+// Paint one more square.
+fn paint_next(mut u: ui.Ui, number: int, painted: int) {
+    var b = ui.borrow_painting(mut u, number) else return
+    let i = painted % SQUARES
+    paint_square(mut b, i)
+    assert(ui.return_painting(mut u, number, take b, [square(i)]) == "")
+}
+
+// Put a copy in the place of the picture. Like the next one this is for between the turns, where a list would be kept for good if
+// it had no region of its own.
+fn renew_painting(mut u: ui.Ui, number: int) -> () ! pigment.BitmapError {
+    let b = ui.borrow_painting(mut u, number) else return
+    let other = pigment.clone(b)?
+    pigment.end_bitmap(take b)
+    region back {
+        assert(ui.return_painting(mut u, number, take other, List[pigment.Rect]()) == "")
+    }
+}
+
+// After a `show`: a picture of the size that its place has now.
+fn fit_painting(mut u: ui.Ui, number: int, painted: int) -> () ! pigment.BitmapError {
+    let r = ui.pixels_of(u, "/in/page")
+    if pigment.is_empty(r) then return
+    var fits = false
+    region look {
+        let b = ui.borrow_painting(mut u, number) else return
+        fits = pigment.width(b) == r.w && pigment.height(b) == r.h
+        assert(ui.return_painting(mut u, number, take b, List[pigment.Rect]()) == "")
+    }
+    if fits then return
+    let new = squares(r.w, r.h, if painted < SQUARES then painted else SQUARES)?
+    region back {
+        let b = ui.borrow_painting(mut u, number) else return
+        pigment.end_bitmap(take b)
+        assert(ui.return_painting(mut u, number, take new, List[pigment.Rect]()) == "")
+    }
+}
+
 fn main() -> int {
     let wish = ui.Wish { name: "timber-rows", title: "ready", wide: 240, high: 120, dark: true }
     var u = ui.open_with(wish, env_get("FONTS") else "") else |e| {
@@ -289,6 +369,21 @@ fn main() -> int {
     var word = edit.secret(11)
     var name = edit.edit("name")
     let tabled = words.len > 0 && words[0] == "table"
+    let painting = words.len > 0 && words[0] == "painted"
+    let first_one = squares(1, 1, 0) else |_| { return 3 }
+    var number = ui.add_painting(mut u, take first_one)
+    // The window was described without its picture since.
+    var stale = false
+    // How many squares were painted, and the picture while the program has it.
+    var painted: int = 1
+    var held = List[pigment.Bitmap]()
+    // What is to be done with it after the turn.
+    var drops = false
+    var renews = false
+    var churns = false
+    // It is to be painted in the next turn in which nothing came and no description is due.
+    var later = false
+    var alone = false
     var size: int = 64
     let paned = words.len > 0 && words[0] == "panes"
     var chosen = pick.none()
@@ -335,6 +430,36 @@ fn main() -> int {
                     ui.title(mut u, "stood {stood}")
                 }
             }
+        }
+        if painting && held.len == 0 {
+            if drops {
+                drops = false
+                assert(ui.drop_painting(mut u, number) == "")
+                painted = SQUARES
+                let small = squares(1, 1, 0) else |_| { return 3 }
+                number = ui.add_painting(mut u, take small)
+                region again {
+                    var v = describe_painted(number)
+                    assert(ui.show(mut u, mut v) == "")
+                }
+            }
+            if renews {
+                renews = false
+                renew_painting(mut u, number) else |_| { return 3 }
+            }
+            if churns {
+                // A system puts copies at a few places in turn, and each counts from its first use: all of them before the first look.
+                churns = false
+                for _ in 0..2000 { renew_painting(mut u, number) else |_| { return 3 } }
+            }
+            fit_painting(mut u, number, painted) else |_| { return 3 }
+        }
+        if alone {
+            alone = false
+            // What was described before is settled by this, so the painting cannot go along with that.
+            let _interest = ui.interest(mut u)
+            region late { paint_next(mut u, number, painted) }
+            painted += 1
         }
         // Outside of the turn's region, as ui says.
         if !own { ui.wait(mut u) }
@@ -517,6 +642,34 @@ fn main() -> int {
                     ui.title(mut u, "wide {e.index} {e.wide}")
                 } else if e.kind == ui.TYPED {
                     match copy e.text {
+                        "p" => {
+                            paint_next(mut u, number, painted)
+                            painted += 1
+                            renews = renews || painted % 2 == 0
+                        },
+                        "u" => {
+                            paint_next(mut u, number, painted)
+                            paint_next(mut u, number, painted + 1)
+                            painted += 2
+                        },
+                        "h" => {
+                            let b = ui.borrow_painting(mut u, number) else return 3
+                            (mut held).push(b)
+                            var v = describe_painted(number)
+                            let wrong = ui.show(mut u, mut v)
+                            ui.title(mut u, wrong)
+                        },
+                        "r" => {
+                            let b = (mut held).pop() else return 3
+                            assert(
+                                ui.return_painting(mut u, number, take b, List[pigment.Rect]()) ==
+                                    "",
+                            )
+                        },
+                        "k" => { later = true },
+                        "d" => {
+                            drops = true
+                        },
                         // The key before it has said what there is to say.
                         "n" => {},
                         "l" => ui.set_dark(mut u, !ui.is_dark(u)),
@@ -559,6 +712,8 @@ fn main() -> int {
                                 assert(ui.show(mut u, mut v) == "")
                             }
                             ui.title(mut u, "big")
+                            stale = true
+                            churns = painting
                         },
                         "g" => { after = "g" },
                         _ => ui.title(mut u, "typed {e.text}"),
@@ -584,6 +739,17 @@ fn main() -> int {
             // Only keys that change nothing came, or nothing at all: a program may think that it has nothing to say.
             if quiet && u.sent > 0 && (idle_keys || !came) { continue }
             if sparing && !came && !ui.wants_page(u) { continue }
+            if painting {
+                if going && (stale || ui.wants_page(u)) && held.len == 0 {
+                    stale = false
+                    var v = describe_painted(number)
+                    assert(ui.show(mut u, mut v) == "")
+                } else if later && !came {
+                    later = false
+                    alone = true
+                }
+                continue
+            }
             if going {
                 let sight = ui.visible(u, "/files", 1000)
                 rows = sight.end - sight.first

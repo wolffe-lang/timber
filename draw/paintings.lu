@@ -1,0 +1,243 @@
+use pigment
+// The pictures that a program paints itself. They are kept here while they are not with the program, and so is which parts of
+// them are new.
+
+use timber.marks
+use timber.page
+
+/// Why a painting was not lent.
+pub error PaintingError = {away, unknown}
+
+// So many new parts of a painting are kept apart. Of more, one box around all is made.
+const MOST_PARTS: int = 64
+
+// A painting that the program has now, and how large it was.
+struct Lent {
+    number: int,
+    wide: int,
+    high: int,
+}
+
+// A part that is new, in the pixels of its painting. All of a painting is new where `whole` says so.
+struct Part {
+    number: int,
+    whole: bool,
+    at: pigment.Rect,
+}
+
+// What a turn hands over is kept in lists that are there from the start: a list made in the turn would end with it.
+struct Paintings {
+    // The number that the last one got.
+    last: int,
+    // Those that are here, and the number of each.
+    here: List[pigment.Bitmap],
+    numbers: List[int],
+    lent: List[Lent],
+    parts: List[Part],
+}
+
+fn no_paintings() -> Paintings {
+    Paintings {
+        last: 0,
+        here: List[pigment.Bitmap](),
+        numbers: List[int](),
+        lent: List[Lent](),
+        parts: List[Part](),
+    }
+}
+
+fn end_paintings(take p: Paintings) {
+    var own = p
+    while own.here.len > 0 {
+        let one = (mut own.here).pop() else break
+        pigment.end_bitmap(take one)
+    }
+}
+
+// Where the painting is in the list of those that are here, or -1.
+fn spot(k: Tools, n: int) -> int {
+    for i in 0..k.paintings.numbers.len { if k.paintings.numbers[i] == n then return i }
+    -1
+}
+
+fn spot_lent(k: Tools, n: int) -> int {
+    for i in 0..k.paintings.lent.len { if k.paintings.lent[i].number == n then return i }
+    -1
+}
+
+// Take out the one at `i`. The last one takes its place.
+fn take_out(mut k: Tools, i: int) -> pigment.Bitmap ! {unknown} {
+    let last = (mut k.paintings.here).pop() else return unknown
+    let number = (mut k.paintings.numbers).pop() else return unknown
+    if i == k.paintings.here.len then return last
+    // This copies the name of its memory and not the pixels, and the next line takes the old name away.
+    let one = copy k.paintings.here[i]
+    k.paintings.here[i] = last
+    k.paintings.numbers[i] = number
+    one
+}
+
+fn forget_lent(mut k: Tools, i: int) {
+    let last = (mut k.paintings.lent).pop() else return
+    if i < k.paintings.lent.len { k.paintings.lent[i] = last }
+}
+
+fn forget_parts(mut k: Tools, n: int) {
+    var i: int = 0
+    while i < k.paintings.parts.len {
+        if k.paintings.parts[i].number != n {
+            i += 1
+            continue
+        }
+        let last = (mut k.paintings.parts).pop() else return
+        if i < k.paintings.parts.len { k.paintings.parts[i] = last }
+    }
+}
+
+// One more part of this painting is new. Too many become one.
+fn renew(mut k: Tools, n: int, whole: bool, at: pigment.Rect) {
+    if !whole && pigment.is_empty(at) then return
+    var count: int = 0
+    var all = copy at
+    for p in k.paintings.parts {
+        if p.number != n { continue }
+        if p.whole then return
+        count += 1
+        all = marks.around(all, p.at)
+    }
+    if whole || count == MOST_PARTS { forget_parts(mut k, n) }
+    let new = if count == MOST_PARTS then all else copy at
+    (mut k.paintings.parts).push(Part { number: n, whole: whole, at: new })
+}
+
+/// Keep a bitmap of the program's, which was not made in a region that ends before this does, and answer its number. No other one
+/// gets this number.
+pub fn add_painting(mut k: Tools, take b: pigment.Bitmap) -> int {
+    k.paintings.last += 1
+    (mut k.paintings.here).push(b)
+    (mut k.paintings.numbers).push(k.paintings.last)
+    k.paintings.last
+}
+
+/// Lend it to the program, which paints in it and returns it.
+pub fn borrow_painting(mut k: Tools, n: int) -> pigment.Bitmap ! PaintingError {
+    if spot_lent(k, n) >= 0 then return away
+    let i = spot(k, n)
+    if i < 0 then return unknown
+    let b = take_out(mut k, i) else return unknown
+    (mut k.paintings.lent).push(Lent {
+        number: n,
+        wide: pigment.width(b),
+        high: pigment.height(b),
+    })
+    b
+}
+
+/// Take it back, or another bitmap in its place, with the parts in which a pixel is not what it was. Answers what is wrong, or
+/// "". A bitmap that nobody lent is ended.
+pub fn return_painting(
+    mut k: Tools,
+    n: int,
+    take b: pigment.Bitmap,
+    parts: List[pigment.Rect],
+) -> str {
+    let i = spot_lent(k, n)
+    if i < 0 {
+        pigment.end_bitmap(take b)
+        return if spot(k, n) < 0 then "painting {n} is not there" else "painting {n} was not away"
+    }
+    let all = pigment.rect(0, 0, pigment.width(b), pigment.height(b))
+    let other = k.paintings.lent[i].wide != all.w || k.paintings.lent[i].high != all.h
+    forget_lent(mut k, i)
+    (mut k.paintings.here).push(b)
+    (mut k.paintings.numbers).push(n)
+    if other {
+        renew(mut k, n, true, all)
+        return ""
+    }
+    for r in parts { renew(mut k, n, false, pigment.meet(r, all)) }
+    ""
+}
+
+/// End a painting and its number. One that is away stays the program's. Answers what is wrong, or "".
+pub fn drop_painting(mut k: Tools, n: int) -> str {
+    let i = spot_lent(k, n)
+    if i >= 0 {
+        forget_lent(mut k, i)
+    } else {
+        let at = spot(k, n)
+        if at < 0 then return "painting {n} is not there"
+        let b = take_out(mut k, at) else return "painting {n} is not there"
+        pigment.end_bitmap(take b)
+    }
+    forget_parts(mut k, n)
+    ""
+}
+
+/// Why a page cannot be shown now: it has a painting that is away or not there. "" if it can.
+pub fn fault(k: Tools, v: page.Page) -> str {
+    for i in 0..v.nodes.len {
+        if v.nodes[i].kind != page.PAINTED { continue }
+        let n = v.nodes[i].index
+        if spot_lent(k, n) >= 0 then return "painting {n} is away"
+        if spot(k, n) < 0 then return "{v.paths[i]}: painting {n} is not there"
+    }
+    ""
+}
+
+/// Whether the program has a painting of this picture now. Then it cannot be drawn.
+pub fn lacks(k: Tools, p: marks.Picture) -> bool {
+    if k.paintings.lent.len == 0 then return false
+    for m in p.marks { if m.kind == marks.PAINTED && spot_lent(k, m.size) >= 0 then return true }
+    false
+}
+
+/// Add to `parts` where the paintings of this picture are new, on the window.
+pub fn join_new(mut parts: List[pigment.Rect], k: Tools, p: marks.Picture) {
+    if k.paintings.parts.len == 0 then return
+    for m in p.marks {
+        if m.kind != marks.PAINTED { continue }
+        let seen = pigment.meet(m.at, m.clip)
+        for one in k.paintings.parts {
+            if one.number != m.size { continue }
+            let at = pigment.rect(
+                m.at.x - m.thick + one.at.x,
+                m.at.y - m.plain + one.at.y,
+                one.at.w,
+                one.at.h,
+            )
+            marks.join(mut parts, if one.whole then copy seen else pigment.meet(at, seen))
+        }
+    }
+}
+
+/// The paintings of this picture have been drawn as they are.
+pub fn drawn(mut k: Tools, p: marks.Picture) {
+    if k.paintings.parts.len == 0 then return
+    for m in p.marks { if m.kind == marks.PAINTED { forget_parts(mut k, m.size) } }
+}
+
+// The window's pixels are the painting's, one for one.
+fn painting(mut b: pigment.Bitmap, a: pigment.Area, m: marks.Mark, k: Tools) {
+    let i = spot(k, m.size)
+    if i < 0 then return
+    let part = pigment.rect(m.thick, m.plain, m.at.w, m.at.h)
+    pigment.over(mut b, a, m.at.x, m.at.y, k.paintings.here[i], part, 255)
+}
+
+/// For a program's own rows, and not for a running program: whether its parts are honest. Answers the first pixel that is not
+/// what it was though it is in none of them, or "". Of two sizes, everything is new.
+pub fn strayed(before: pigment.Bitmap, after: pigment.Bitmap, parts: List[pigment.Rect]) -> str {
+    let wide = pigment.width(after)
+    let high = pigment.height(after)
+    if pigment.width(before) != wide || pigment.height(before) != high then return ""
+    for y in 0..high {
+        for x in 0..wide {
+            if pigment.pixel(before, x, y) == pigment.pixel(after, x, y) { continue }
+            var named = false
+            for r in parts { if pigment.contains(r, x, y) { named = true } }
+            if !named then return "{x},{y} changed outside of the parts"
+        }
+    }
+    ""
+}

@@ -199,6 +199,11 @@ def picture(scene, colours, scale, glyphs, under=None):
                 for j in range(high):
                     for i in range(wide):
                         lay(i, j, role, 255, m[j][i])
+            elif what == "painted":
+                # The corner of a place in points, then a rectangle in pixels from there, of one colour with alpha: a program paints in pixels.
+                x, y, i, j, w, h = (v // (1 if k < 2 else scale) for k, v in enumerate(n))
+                colours = {**colours, role: tuple(int(role[k:k + 2], 16) for k in (1, 3, 5, 7))}
+                shape(x + i, y + j, w, h, 0, role)
             elif what == "wash":
                 shape(*n[:4], 0, role, n[4] // scale)
             elif what == "flat":

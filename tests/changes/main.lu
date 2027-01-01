@@ -24,6 +24,8 @@ struct Dice {
     moment: int,
     // Lines are drawn too. The checked machine has not the patience for them, so only the long native run has some.
     far: bool,
+    // The numbers of two pictures that the program paints, which only the long run has too.
+    paintings: List[int],
 }
 
 fn roll(mut d: Dice, sides: int) -> int {
@@ -73,7 +75,7 @@ fn grow(mut d: Dice, mut v: page.Page, depth: int) {
         ink.wide = pick(mut d, [page.NATURAL, page.FILL, 20])
         ink.along = roll(mut d, 3)
         ink.cut = roll(mut d, 2)
-        let what = roll(mut d, (if depth < 3 then 12 else 8) + (if d.far then 1 else 0))
+        let what = roll(mut d, (if depth < 3 then 12 else 8) + (if d.far then 2 else 0))
         if what == 0 {
             page.text(mut v, key, texts[roll(mut d, texts.len)], ink)
         } else if what == 1 {
@@ -110,6 +112,17 @@ fn grow(mut d: Dice, mut v: page.Page, depth: int) {
             page.end(mut v)
         } else if d.far && what == 8 {
             draw_some(mut d, mut v, key)
+        } else if d.far && what == 9 {
+            page.painted(
+                mut v,
+                key,
+                "Painting",
+                d.paintings[roll(mut d, 2)],
+                roll(mut d, 9) - 3,
+                roll(mut d, 9) - 3,
+                pick(mut d, [page.FILL, 20]),
+                pick(mut d, [page.FILL, 14]),
+            )
         } else {
             var b = page.box(
                 pick(mut d, [page.FILL, page.NATURAL, 30]),
@@ -125,6 +138,72 @@ fn grow(mut d: Dice, mut v: page.Page, depth: int) {
             grow(mut d, mut v, depth + 1)
             page.end(mut v)
         }
+    }
+}
+
+// A new picture, of which one is seen through.
+fn new_painting(mut d: Dice, which: int) -> pigment.Bitmap ! pigment.BitmapError {
+    var b = pigment.bitmap(
+        8 + roll(mut d, 30),
+        6 + roll(mut d, 20),
+        if which == 0 then pigment.BGRX else pigment.BGRA,
+    )?
+    let a = pigment.area(b)
+    pigment.fill(
+        mut b,
+        a,
+        pigment.rect(2, 2, 9, 30),
+        pigment.rgba(90, 30 + roll(mut d, 200), 0, 160),
+    )
+    b
+}
+
+// What a program does between two windows: nothing, or it paints in one of its pictures and says where, or it returns another
+// one in its place, or it ends it and has a new one.
+fn paint_some(mut d: Dice, mut k: draw.Tools) -> () ! {
+    bad_size,
+    bad_format,
+    no_memory,
+    away,
+    unknown,
+} {
+    for _ in 0..roll(mut d, 3) {
+        let which = roll(mut d, 2)
+        let n = d.paintings[which]
+        let what = roll(mut d, 12)
+        if what == 0 {
+            assert(draw.drop_painting(mut k, n) == "")
+            let b = new_painting(mut d, which)?
+            d.paintings[which] = draw.add_painting(mut k, take b)
+            continue
+        }
+        var b = draw.borrow_painting(mut k, n)?
+        var parts = List[pigment.Rect]()
+        if what == 1 {
+            // Its size says that it is new, or all of it is named.
+            pigment.end_bitmap(take b)
+            b = new_painting(mut d, which)?
+            (mut parts).push(pigment.rect(0, 0, pigment.width(b), pigment.height(b)))
+        } else {
+            let a = pigment.area(b)
+            for _ in 0..1 + roll(mut d, 3) {
+                let r = pigment.rect(
+                    roll(mut d, 40) - 4,
+                    roll(mut d, 30) - 4,
+                    1 + roll(mut d, 12),
+                    1 + roll(mut d, 9),
+                )
+                let strength = pick(mut d, [255, 255, 100])
+                pigment.fill(
+                    mut b,
+                    a,
+                    r,
+                    pigment.rgba(roll(mut d, 256), 80, roll(mut d, 256), strength),
+                )
+                (mut parts).push(r)
+            }
+        }
+        assert(draw.return_painting(mut k, n, take b, parts) == "")
     }
 }
 
@@ -149,7 +228,7 @@ struct Found {
 }
 
 fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
-    var d = Dice { at: seed, moment: 0, far: count > 5 }
+    var d = Dice { at: seed, moment: 0, far: count > 5, paintings: List[int]() }
     var canvas = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
     var fresh = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
     var before = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
@@ -158,6 +237,13 @@ fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
     var f = letters.face(1, 1)?
     if font != "" { assert(letters.take_font(mut f, font, [832, 704]) == "") }
     var k = draw.tools(16)?
+    if d.far {
+        for i in 0..2 {
+            let b = new_painting(mut d, i)?
+            let n = draw.add_painting(mut k, take b)
+            (mut d.paintings).push(n)
+        }
+    }
     var s = marks.Style {
         theme: theme.usual(),
         dark: true,
@@ -172,6 +258,7 @@ fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
     draw.note(mut owed, all)
     var made: int = d.at
     for turn in 0..count {
+        if d.far { paint_some(mut d, mut k)? }
         region work {
             // Mostly the same window with another touch, sometimes another window, sometimes the other colours.
             let what = roll(mut d, 6)
@@ -181,7 +268,12 @@ fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
             let focused = roll(mut d, 40)
             var touch = marks.untouched()
             touch.ringed = roll(mut d, 3) > 0
-            var again = Dice { at: made, moment: if d.far then roll(mut d, 3) else 0, far: d.far }
+            var again = Dice {
+                at: made,
+                moment: if d.far then roll(mut d, 3) else 0,
+                far: d.far,
+                paintings: copy d.paintings,
+            }
             var v = page.page(theme.STRIP)
             grow(mut again, mut v, 0)
             if roll(mut again, 4) == 0 {
@@ -196,7 +288,9 @@ fn turns(mut found: Found, count: int, seed: int, font: str) -> !int {
             let places = lay.arrange(v, WIDE, HIGH, s.scale, s.theme, f)
             let now = turn % 2
             marks.build(mut pictures[now], v, places, s, touch, f, mut files)
-            let parts = marks.changes(pictures[1 - now], pictures[now])
+            var parts = marks.changes(pictures[1 - now], pictures[now])
+            draw.join_new(mut parts, k, pictures[now])
+            draw.drawn(mut k, pictures[now])
             pigment.blit(mut before, area, 0, 0, canvas, all[0])
             draw.paint(mut canvas, pictures[now], parts, mut k, mut f)
             draw.paint(mut fresh, pictures[now], all, mut k, mut f)

@@ -20,6 +20,57 @@ struct Scene {
     touch: marks.Touch,
 }
 
+fn block(mut b: pigment.Bitmap, x: int, y: int, wide: int, high: int, c: pigment.Color) {
+    let a = pigment.area(b)
+    pigment.fill(mut b, a, pigment.rect(x, y, wide, high), c)
+}
+
+// The pictures that a program would have painted: 1 is opaque, 2 is seen through, and 3 is the one of tests/window.
+fn hand_over(mut k: draw.Tools) -> () ! pigment.BitmapError {
+    var one = pigment.bitmap(30, 20, pigment.BGRX)?
+    block(mut one, 0, 0, 30, 20, pigment.rgba(32, 64, 96, 255))
+    block(mut one, 10, 5, 12, 9, pigment.rgba(240, 200, 40, 255))
+    let _1 = draw.add_painting(mut k, take one)
+    var two = pigment.bitmap(30, 20, pigment.BGRA)?
+    block(mut two, 4, 4, 12, 12, pigment.rgba(200, 40, 90, 128))
+    block(mut two, 20, 0, 10, 20, pigment.rgba(10, 220, 30, 255))
+    let _2 = draw.add_painting(mut k, take two)
+    var three = pigment.bitmap(216, 60, pigment.BGRX)?
+    block(mut three, 0, 0, 216, 60, pigment.rgba(32, 64, 96, 255))
+    for i in 0..3 {
+        block(mut three, 12 + 40 * i, 18, 24, 24, pigment.rgba(200, 60 * i, 40, 255))
+    }
+    let _3 = draw.add_painting(mut k, take three)
+}
+
+// One as large as its place, one that is seen through, one that does not fill its place, and one of which the corner is cut.
+fn paintings() -> Scene {
+    var v = page.page(theme.SHEET)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 6
+    b.gap = 6
+    b.ground = theme.FILL
+    page.row(mut v, "in", b)
+    page.painted(mut v, "whole", "Whole", 1, 0, 0, 15, 10)
+    page.painted(mut v, "through", "Seen through", 2, 0, 0, 30, 20)
+    page.painted(mut v, "small", "Small", 1, 0, 0, 40, 28)
+    page.painted(mut v, "corner", "Corner", 1, 12, 7, 30, 6)
+    page.end(mut v)
+    Scene { v: v, wide: 145, high: 40, touch: marks.untouched() }
+}
+
+// The window of tests/window with `painted`, when all is painted.
+fn painted_window() -> Scene {
+    var v = page.page(theme.STRIP)
+    page.column(mut v, "in", inner(12, 8))
+    page.painted(mut v, "page", "Page", 3, 0, 0, page.FILL, page.FILL)
+    page.row(mut v, "row", page.box(page.FILL, page.NATURAL))
+    page.button(mut v, "one", "One", true, false)
+    page.end(mut v)
+    page.end(mut v)
+    Scene { v: v, wide: 240, high: 120, touch: marks.untouched() }
+}
+
 fn inner(pad: int, gap: int) -> page.Box {
     var b = page.box(page.FILL, page.FILL)
     b.pad = pad
@@ -590,6 +641,7 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     }
     // The live window holds corners up to 48 pixels; the choice ring already needs 18 at scale 2.
     var k = draw.tools(48)?
+    if name == "painted" || name == "window-painted" { hand_over(mut k)? }
     var files = icons.none()
     // Only these windows have the pictures there are; the others show what is drawn for one that is missing.
     if name == "files" ||
@@ -799,6 +851,8 @@ fn main() -> !int {
             let _menu = show_menu(dark, scale)?
             let _drawing = show("drawing", drawing(), dark, scale)?
             let _cut = show("drawing-cut", drawing_cut(), dark, scale)?
+            let _painted = show("painted", paintings(), dark, scale)?
+            let _window = show("window-painted", painted_window(), dark, scale)?
             let _c = show("pressed", pressed(), dark, scale)?
             let _d = show("texts", texts(), dark, scale)?
             let _e = show("paragraph", paragraph(), dark, scale)?

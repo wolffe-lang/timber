@@ -1,5 +1,6 @@
 //! draw: from marks to pixels. Only this module and `letters` call pigment to draw. It draws the parts of a window that
-//! changed, and remembers for each of two shared buffers what it has not got yet.
+//! changed, and remembers for each of two shared buffers what it has not got yet. It also keeps the pictures that a program paints
+//! itself.
 
 use timber.icons
 use timber.letters
@@ -9,16 +10,19 @@ use pigment
 /// What drawing needs besides the letters. End it when done.
 pub struct Tools {
     shapes: pigment.Shapes,
+    paintings: Paintings,
 }
 
 /// Room for corners of up to `largest` pixels, 1 to 128. A larger one is drawn as `largest`.
 pub fn tools(largest: int) -> Tools ! {no_memory} {
-    Tools { shapes: pigment.shapes(largest)? }
+    Tools { shapes: pigment.shapes(largest)?, paintings: no_paintings() }
 }
 
 /// Give it back.
 pub fn end(take k: Tools) {
-    pigment.end_shapes(take k.shapes)
+    var own = k
+    pigment.end_shapes(take own.shapes)
+    end_paintings(take own.paintings)
 }
 
 fn ink_of(c: int) -> pigment.Color {
@@ -68,6 +72,8 @@ fn one(
         )
     } else if m.kind == marks.STROKE || m.kind == marks.REGION {
         along(mut b, a, p, m, seen, ink)
+    } else if m.kind == marks.PAINTED {
+        painting(mut b, a, m, k)
     } else if !picture(mut b, a, m, mut files) {
         // The plain shape for a picture that is not there.
         let side = m.at.w

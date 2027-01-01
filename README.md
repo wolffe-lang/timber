@@ -49,6 +49,23 @@ A program draws by saying what is there, not by drawing: `page.drawing` begins a
 point from the corner of the area, so a graph looks the same at every scale. When one point of a long curve moves, only that
 part of it is drawn again.
 
+A program that must paint its own pixels, such as the page of a book, does that in a bitmap and hands it over. `page.painted`
+shows it:
+
+```wolf
+let n = ui.add_painting(mut u, take b)
+page.painted(mut v, "page", "Page 12", n, 0, 0, page.FILL, page.FILL)
+
+var b = ui.borrow_painting(mut u, n)?
+pigment.fill(mut b, pigment.area(b), part, ink)
+let wrong = ui.return_painting(mut u, n, take b, [part])
+```
+
+One pixel of a painting is one pixel of the window at every scale; `ui.pixels_of` says how many its place has. The next wait
+draws the parts that were named, so the window need not be described again. While the program has the bitmap, nothing of a page
+that shows it is drawn. A bitmap is made between the turns, since its memory ends with the region in which it was made; to paint
+in it is fine in a turn. `draw.strayed` finds a pixel that changed outside of the parts, for a program's own tests.
+
 `page.icon_button` is a button with an icon instead of its name, which it must have all the same: `Menu` for three lines.
 `page.danger` is a button for what cannot be undone. Enter presses it only while it has the keyboard.
 
@@ -59,7 +76,8 @@ part of it is drawn again.
 3. The marks are compared with those of the picture on the screen. Where they differ, the window is drawn again. If they do
    not differ, nothing is drawn and nothing is sent.
 
-What is compared is exactly what is drawn, since the painter is given nothing but the marks.
+What is compared is exactly what is drawn, since the painter is given nothing but the marks. There is one exception: what is new in
+a painting is what the program says.
 
 ## What it promises
 

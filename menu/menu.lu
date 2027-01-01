@@ -132,6 +132,7 @@ pub fn fault(m: Menu) -> str {
 }
 
 /// The numbers of the items that stand in a submenu, or for -1 in the menu itself.
+/// Each call makes a new list, which stays for good outside of a region: ask in that of a turn, or keep the answer.
 pub fn within(m: Menu, up: int) -> List[int] {
     var all = List[int]()
     var i = up + 1
