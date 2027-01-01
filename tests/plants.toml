@@ -304,6 +304,7 @@ file = "marks/marks.lu"
 within = "pub fn build("
 edits = [["    (mut p.bytes).reset()\n", ""]]
 families = ["window"]
+because = "How many pictures a flood of moves leads to is up to the system."
 red = [
     "window.steady",
     "window.steady.used",
@@ -313,6 +314,7 @@ red = [
     "window.steady.menu",
     "window.steady.painted",
 ]
+maybe = ["window.hear.flood"]
 
 [[plant]]
 name = "take a wider border than before"
