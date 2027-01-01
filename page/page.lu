@@ -107,6 +107,12 @@ pub const REGION: int = 24
 /// A rectangle, perhaps with round corners, at a place in the area.
 pub const SHAPE: int = 25
 
+/// A picture that the program paints itself.
+pub const PAINTED: int = 26
+
+// Further than any painting reaches, in pixels.
+const PAST_ALL: int = 1073741824
+
 /// How many points all strokes and regions of a window may have together.
 pub const MOST_POINTS: int = 16384
 
@@ -251,7 +257,7 @@ pub struct Node {
     /// A list’s row count and lead, or a choice’s option count and selected index. The lead or selection may be -1.
     pub count: int,
     pub lead: int,
-    /// The row or option index, or the number of enabled options of a choice. A checkbox uses chosen for its checked value.
+    /// The row or option index, the number of a painting, or the number of enabled options of a choice. A checkbox uses chosen for its checked value.
     pub index: int,
     pub chosen: bool,
     /// The order of the rows, for a heading.
@@ -270,7 +276,7 @@ pub struct Node {
     pub anchor: int,
     /// The field does not show its text, and nobody told it here: `value` has a mark for each character.
     pub secret: bool,
-    /// Where the places of a part of an area are in the numbers of the page.
+    /// Where the places of a part of an area are in the numbers of the page, or the corner of a painting.
     pub from: int,
     pub to: int,
 }
@@ -282,7 +288,8 @@ pub struct Page {
     pub paths: List[str],
     /// The dialog node after `finish`, or -1.
     pub modal: int,
-    /// The places of what is drawn in areas, in 64ths of a point from the left upper corner of the area: x and y in turn.
+    /// The places of what is drawn in areas, in 64ths of a point from the left upper corner of the area: x and y in turn. And for
+    /// each painting which of its pixels is at the left upper corner.
     pub numbers: List[int],
     // The numbers of the boxes that have not ended.
     open: List[int],
@@ -644,6 +651,35 @@ pub fn shape(mut v: Page, key: str, x: int, y: int, wide: int, high: int, round:
     part(mut v, SHAPE, key, [x, y, wide, high], round, ink)
 }
 
+fn near_enough(n: int) -> int {
+    if n > PAST_ALL then PAST_ALL else if n < -PAST_ALL then -PAST_ALL else n
+}
+
+/// The painting with this number, which `ui.add_painting` gave, with its pixel `x`, `y` at the left upper corner. One pixel of it
+/// is one of the window at every scale, and where it does not reach the ground is seen. `wide` and `high` are points, FILL, or a
+/// share.
+pub fn painted(
+    mut v: Page,
+    key: str,
+    name: str,
+    number: int,
+    x: int,
+    y: int,
+    wide: int,
+    high: int,
+) {
+    var n = plain(PAINTED, key)
+    n.text = name
+    n.index = number
+    n.wide = wide
+    n.high = high
+    n.from = v.numbers.len
+    (mut v.numbers).push(near_enough(x))
+    (mut v.numbers).push(near_enough(y))
+    n.to = v.numbers.len
+    put(mut v, take n)
+}
+
 /// A check box. The program keeps `checked`: a press on the box or its label, or Space, asks the program to toggle it.
 pub fn check(mut v: Page, key: str, label: str, checked: bool, enabled: bool) {
     var n = plain(CHECK, key)
@@ -845,9 +881,13 @@ pub fn finish(mut v: Page) -> str {
             kind == CHECK ||
             kind == CHOICE ||
             kind == OPTION ||
-            kind == DRAWING {
+            kind == DRAWING ||
+            kind == PAINTED {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
+        }
+        if kind == PAINTED && (v.nodes[i].wide == NATURAL || v.nodes[i].high == NATURAL) {
+            return "{path}: a painting has no size of its own"
         }
         if kind == FIELD {
             let most = v.nodes[i].value.len

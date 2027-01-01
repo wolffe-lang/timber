@@ -38,6 +38,7 @@ use timber.marks
 use timber.page
 use timber.pick
 use timber.theme
+use pigment
 
 /// Nothing more has happened.
 pub const NOTHING: int = 0
@@ -492,6 +493,52 @@ pub fn focus(mut u: Ui, path: str) {
 /// move the keyboard, if what had it is gone.
 pub fn focused(u: Ui) -> str {
     hands.focused(u.hands)
+}
+
+// ---- pictures that the program paints
+
+/// Hand a bitmap over to the window, and get the number by which `page.painted` shows it. From here on it is the window's, and it
+/// is ended with the window. Make it between the turns and not in the region of one: the memory of a bitmap ends with the region
+/// in which it was made. To paint in one that was made before is fine in a turn.
+pub fn add_painting(mut u: Ui, take b: pigment.Bitmap) -> int {
+    draw.add_painting(mut u.tools, take b)
+}
+
+/// Take it out to paint in it. Nothing is copied. Until it is returned the window draws nothing of a page that has it, so this is
+/// not for long; `show` then says that it is away, and the program shows its page once it has returned it.
+pub fn borrow_painting(mut u: Ui, n: int) -> pigment.Bitmap ! draw.PaintingError {
+    draw.borrow_painting(mut u.tools, n)
+}
+
+/// Return it, or another bitmap in its place, and say in which parts of it a pixel changed, in its own pixels. More may be named
+/// than changed, but no less: what is not named stays as it was on the screen. If the size is another one, all of it is new. The
+/// next `wait` or `interest` draws it, without a `show`. Answers what is wrong, or "". So a window that got another size has no
+/// old picture in it: after `show` and the turn's region, ask `pixels_of`, and return a new bitmap of that size before `wait`.
+pub fn return_painting(
+    mut u: Ui,
+    n: int,
+    take b: pigment.Bitmap,
+    parts: List[pigment.Rect],
+) -> str {
+    draw.return_painting(mut u.tools, n, take b, parts)
+}
+
+/// End a painting and its number. One that is away stays the program's. What is on the screen stays until the next `show`, which
+/// must do without it.
+pub fn drop_painting(mut u: Ui, n: int) -> str {
+    draw.drop_painting(mut u.tools, n)
+}
+
+/// The place of what was said at this path, in the window's pixels, as `show` laid it out last; all of it, also where it is not
+/// in sight. Nothing at all if it is not there, or while the window has no size yet.
+pub fn pixels_of(u: Ui, path: str) -> pigment.Rect {
+    let newest = if u.sheet.is_new then 1 - u.sheet.shown else u.sheet.shown
+    marks.place_of(u.sheet.pictures[newest], path)
+}
+
+/// How many pixels a point has.
+pub fn scale_of(u: Ui) -> lay.Scale {
+    copy u.style.scale
 }
 
 // ---- waiting
@@ -1155,7 +1202,8 @@ pub fn show(mut u: Ui, mut v: page.Page) -> str {
 }
 
 fn put_up(mut u: Ui, mut v: page.Page) -> str {
-    let wrong = page.finish(mut v)
+    var wrong = page.finish(mut v)
+    if wrong == "" { wrong = draw.fault(u.tools, v) }
     let again = u.lacks
     u.lacks = false
     u.hurries = false

@@ -39,7 +39,13 @@ pub fn build_menu(mut p: Picture, o: menu.Open, depth: int, s: Style, f: letters
 fn owned(mut p: Picture, path: str, first: int) {
     let from = p.bytes.len
     let to = keep(mut p, path)
-    (mut p.owners).push(Owner { from: from, to: to, first: first, end: p.marks.len })
+    (mut p.owners).push(Owner {
+        from: from,
+        to: to,
+        first: first,
+        end: p.marks.len,
+        at: pigment.rect(0, 0, 0, 0),
+    })
 }
 
 fn of_choice(
