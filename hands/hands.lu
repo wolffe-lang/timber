@@ -805,6 +805,10 @@ pub fn scroll(mut h: Hands, notches: int, pixels: int) -> bool {
     if over >= 0 && (h.spots[over].kind == page.LIST || h.spots[over].kind == page.BAR) {
         if roll_list(mut h, h.spots[over].list, notches, pixels) then return true
     }
+    // That was for the area, and it is for the program to say what it does.
+    if over >= 0 && is_area(h.spots[over].kind) {
+        return false
+    }
     if h.most == 0 || !h.inside || !pigment.contains(h.sheet, h.x, h.y) then return false
     let n = make_roll(mut h, text(h.modal))
     let now = h.rolls[n].shift

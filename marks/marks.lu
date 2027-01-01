@@ -1052,7 +1052,7 @@ pub fn build(
                 v.nodes[i],
                 v.paths[i],
                 places[i],
-                places[ground_of(v, i)].clip,
+                lay.within(v, places, ground_of(v, i), i),
                 s,
                 touch,
             )
@@ -1062,7 +1062,7 @@ pub fn build(
                 v.nodes[i],
                 v.paths[i],
                 places[i],
-                places[ground_of(v, i)].clip,
+                lay.within(v, places, ground_of(v, i), i),
                 s,
                 touch,
             )
