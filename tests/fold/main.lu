@@ -75,6 +75,30 @@ fn boxes() -> page.Page {
     v
 }
 
+// What is wrong with a dialog whose buttons stand in such a row: `cancel` and `usual` are numbers from 0 to 2 there, or in a box
+// that is the first thing of it.
+fn asks(cancel: int, usual: int, in_box: bool) -> str {
+    var v = page.page(theme.STRIP)
+    page.dialog(
+        mut v,
+        "ask",
+        "Ask",
+        if in_box then "path/in/b{cancel}" else "path/b{cancel}",
+        200,
+        false,
+    )
+    page.folding(mut v, "path", 0, page.box(page.FILL, page.NATURAL))
+    if in_box { page.row(mut v, "in", page.box(page.NATURAL, page.NATURAL)) }
+    for i in 0..3 { page.button(mut v, "b{i}", "Go", true, i == usual) }
+    if in_box {
+        page.end(mut v)
+        page.text(mut v, "t", "end", page.look(theme.TEXT))
+    }
+    page.end(mut v)
+    page.end(mut v)
+    page.finish(mut v)
+}
+
 fn main() -> int {
     let f = letters.face(1, 1) else return 1
     var h = hands.hands()
@@ -162,6 +186,12 @@ fn main() -> int {
         "press",
         "{by_left}; {by_right}; {by_enter}; {by_key}; {other}",
         "/path 1 2; /path 1 2; /path 1 2; /path 1 2; pressed /path/c",
+    )
+    // Escape and Enter must reach these two at every width.
+    check(
+        "dialog",
+        "{asks(0, 2, false)}; {asks(2, 1, false)}; {asks(2, -1, false)}; {asks(2, -1, true)}",
+        "/ask/path/b0: a dialog's Cancel and its usual button must not be left out; /ask/path/b1: a dialog's Cancel and its usual button must not be left out; ; /ask/path/in/b2: a dialog's Cancel and its usual button must not be left out",
     )
     letters.end(take f)
     print("DONE fold")
