@@ -883,6 +883,11 @@ pub fn focused(h: Hands) -> str {
     text(h.focused)
 }
 
+/// Whether it is at the control of this path.
+pub fn has_focus(h: Hands, path: str) -> bool {
+    path != "" && focused(h) == path
+}
+
 /// What looks different because of the pointer and the keyboard.
 pub fn touch(h: Hands) -> marks.Touch {
     let over = hit(h)

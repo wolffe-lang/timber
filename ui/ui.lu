@@ -552,6 +552,11 @@ pub fn focused(u: Ui) -> str {
     hands.focused(u.hands)
 }
 
+/// Whether the control at this path has the keyboard.
+pub fn has_focus(u: Ui, path: str) -> bool {
+    hands.has_focus(u.hands, path)
+}
+
 // ---- pictures that the program paints
 
 /// Hand a bitmap over to the window, and get the number by which `page.painted` shows it. From here on it is the window's, and it
