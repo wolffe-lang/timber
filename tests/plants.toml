@@ -2638,3 +2638,73 @@ within = "fn edge_under("
 edits = [["if !h.spots[i].enabled ||\n            h.spots[i].kind != page.HEADS", "if h.spots[i].kind != page.HEADS"]]
 families = ["shape"]
 red = ["shape.dialog"]
+
+[[plant]]
+name = "forget the room that the sign of a row takes"
+file = "lay/lay.lu"
+within = "fn fold("
+edits = [["    wide += needs(w, sign, 0) + gap\n", ""]]
+families = ["fold"]
+red = ["fold.sign", "fold.first", "fold.keyboard", "fold.press", "fold.tab"]
+
+[[plant]]
+name = "leave out the last thing of a row too"
+file = "lay/lay.lu"
+within = "fn fold("
+edits = [["    if k.next[at] < 0 then return\n", ""], ["    while k.next[at] >= 0 && wide > inner {", "    while at >= 0 && wide > inner {"]]
+families = ["fold"]
+red = ["fold.most", "fold.never"]
+
+[[plant]]
+name = "leave out what always stays in a row"
+file = "lay/lay.lu"
+within = "fn fold("
+edits = [["    for _ in 0..v.nodes[row].fold {", "    for _ in 0..0 {"]]
+families = ["fold", "scenes"]
+red = [
+    "fold.one",
+    "fold.sign",
+    "fold.most",
+    "fold.first",
+    "fold.never",
+    "fold.scale",
+    "fold.tab",
+    "fold.keyboard",
+    "scenes.folded-dark-1",
+    "scenes.folded-dark-2",
+    "scenes.folded-light-1",
+    "scenes.folded-light-2",
+    "fold.press",
+]
+
+[[plant]]
+name = "leave out of a row more than is needed"
+file = "lay/lay.lu"
+within = "fn fold("
+edits = [[" && wide > inner {", " {"]]
+families = ["fold"]
+red = ["fold.one", "fold.first", "fold.scale", "fold.keyboard", "fold.press", "fold.sign", "fold.tab"]
+
+[[plant]]
+name = "let the keyboard be at what a row left out"
+file = "hands/hands.lu"
+within = "pub fn learn("
+edits = [["    let _handed = hand_from_folded(mut h, v, places)\n", ""]]
+families = ["fold"]
+red = ["fold.keyboard"]
+
+[[plant]]
+name = "say nothing of what a row left out"
+file = "ui/ui.lu"
+within = "fn felt("
+edits = [["    if a.kind == hands.UNFOLDS {\n        unfolds(mut u, a)\n        return plain(NOTHING)\n    }\n", ""]]
+families = ["window"]
+red = ["window.fold"]
+
+[[plant]]
+name = "count the sign of a row among its things"
+file = "page/page.lu"
+within = "pub fn finish("
+edits = [["if !sign { inside[up] = nth + 1 }", "inside[up] = nth + 1"]]
+families = ["fold"]
+red = ["fold.again"]
