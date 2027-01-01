@@ -47,6 +47,7 @@
 //! With `bar` its window has a scroll bar for a thousand lines, a hundred of them in sight, at its right edge but for 20 points, and
 //! it says in its title where that was to go since the window was described last. There `s` makes it sleep too.
 //! With `shapes` its window has a field and under it an area that hears, with a hand for the pointer.
+//! With `folds` its window has a row of five buttons, 20 points in, that leaves some out when it is too narrow.
 //! With `sized` it says in its title what size it wished for, and for which one it described its window last; and "wrong", from then
 //! on, if that was ever not the size for which the window was laid out. `s` makes it sleep there too.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
@@ -356,6 +357,21 @@ fn describe_area(moves: bool) -> page.Page {
     v
 }
 
+fn describe_folds() -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 20
+    page.column(mut v, "in", b)
+    var bar = page.box(page.FILL, page.NATURAL)
+    bar.gap = 4
+    page.folding(mut v, "path", 1, bar)
+    page.button(mut v, "root", "/", true, false)
+    for name in ["home", "user", "docs", "file"] { page.button(mut v, name, name, true, false) }
+    page.end(mut v)
+    page.end(mut v)
+    v
+}
+
 fn describe_shapes() -> page.Page {
     var v = page.page(theme.STRIP)
     var b = page.box(page.FILL, page.FILL)
@@ -431,6 +447,7 @@ fn main() -> int {
     let hears = words.len > 0 && words[0] == "hears"
     let barred = words.len > 0 && words[0] == "bar"
     let shaped = words.len > 0 && words[0] == "shapes"
+    let folded = words.len > 0 && words[0] == "folds"
     // How far its bar is scrolled, and where it was to go in this turn.
     var shift: int = 0
     var went = List[int]()
@@ -649,6 +666,9 @@ fn main() -> int {
                     for to in went { all = all + " {to}" }
                     ui.title(mut u, all)
                     continue
+                }
+                if folded && e.kind == ui.MENU {
+                    ui.title(mut u, "{e.path} without {e.wide} from {e.index}")
                 }
                 if e.kind == ui.MENU {
                     let wrong = ui.open_menu(
@@ -903,6 +923,8 @@ fn main() -> int {
                     describe_panes()
                 } else if hears {
                     describe_area(words.len > 1 && words[1] == "moves")
+                } else if folded {
+                    describe_folds()
                 } else if shaped {
                     describe_shapes()
                 } else if barred {

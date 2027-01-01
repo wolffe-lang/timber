@@ -253,6 +253,32 @@ wait title scroll /in/area 0,-1 with 2
 up ctrl
 '''
 
+# A row that is too narrow leaves two of its five things out. The sign in their place is a button for a menu, which stands under it.
+# In a wider window the button that was left out is there again.
+[[row]]
+name = "window.fold"
+run = ["folds"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+wait answered
+point 66 30
+click
+wait popups 1
+wait title /in/path without 2 from 1
+wait answered
+key escape
+wait popups 0
+wait title closed /in/path 1
+wait answered
+resize 320 120
+wait size 320 120
+wait answered
+click
+wait title pressed /in/path/home
+'''
+
 # A scroll bar without a list: 80 points long, so its thumb of 28 has 52 to go. It goes with the pointer also beside the bar. The
 # second notch comes before the first was described, and counts from it.
 [[row]]
