@@ -342,6 +342,15 @@ bar.none.seen
 bar.largest
 bar.keyboard
 bar.fault
+shape.controls
+shape.edge
+shape.area
+shape.back
+shape.drag
+shape.described
+shape.dialog
+shape.fault
+shape.numbers
 changes.picture
 changes.outside
 changes.buffers
@@ -740,6 +749,7 @@ window.files.cut
 window.files.move
 window.copy.most
 window.copy.without
+window.shape
 window.field.cut.refused
 window.font
 window.font.scale

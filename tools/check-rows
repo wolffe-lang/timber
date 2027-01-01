@@ -483,6 +483,30 @@ class Withheld:
         return out
 
 
+class Shapes:
+    """What a relay does to learn which shapes a program gives the pointer. In `seen` they stand in their order. The messages are as in
+    Withheld; the second event of the seat names the pointer, whose first request is the shape, behind a word of 8 bytes."""
+
+    def __init__(self):
+        self.names, self.seen, self.said = Withheld(""), [], b""
+        self.pointer, self.heard = 0, b""
+
+    def says(self, data):
+        messages, self.said = Withheld.messages(self.said + data)
+        for m in messages:
+            if self.pointer and (Withheld.word(m, 4), Withheld.word(m, 8)) == (self.pointer, 1):
+                self.seen.append(Withheld.word(m, 24))
+        return data
+
+    def hears(self, data):
+        messages, self.heard = Withheld.messages(self.heard + data)
+        self.names.hears(data)
+        for m in messages:
+            if self.names.seat and (Withheld.word(m, 4), Withheld.word(m, 8)) == (self.names.seat, 1):
+                self.pointer = Withheld.word(m, 16)
+        return data
+
+
 class Refused:
     """What a relay does to let a program hear that nothing it copied was kept: the word for that has another number, and says why.
     The messages are as in Withheld, each filled up to 8 bytes. The clipboard is the second group that a window asks for."""
@@ -834,6 +858,26 @@ def window(server, wanted, quiet, failures):
         finish(host)
         say(name, "" if code == 0 else f"exit {code} {(at / 'said').read_text()[-300:]}")
         shutil.rmtree(at, ignore_errors=True)
+
+    # The shape of the pointer goes to the server when it changes and when the pointer comes back, and never for a move alone: 2 over
+    # the field, 3 over the area. A drag from the area keeps the hand over the field; a menu takes the pointer away and gives it back.
+    at = place()
+    between = Shapes()
+    relay(at / "relay", at / "server" / "display-1", says=between.says, hears=between.hears)
+    rest = "wait answered\npause 20\n"
+    steps = "wait windows 1\nresize 240 120\nwait size 240 120\n" + "".join(f"point {40 + k} 30\npause 2\n" for k in range(100)) + rest
+    steps += "point 60 80\n" + rest + "press left\n" + rest + "point 60 30\n" + rest + "release left\n" + rest
+    steps += "point 1000 700\n" + rest + "point 60 30\n" + rest + "point 60 70\n" + rest
+    steps += "click right\nwait popups 1\npoint 66 76\n" + rest + "key escape\nwait popups 0\n" + rest
+    host = play(at, steps, "shapes", through=at / "relay")
+    try:
+        code = host.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        code = "no end after 30 s"
+    finish(host)
+    say("window.shape", "" if code == 0 and between.seen == [2, 3, 2, 2, 3, 3] else
+        f"exit {code}, shapes {between.seen} {(at / 'said').read_text()}")
+    shutil.rmtree(at, ignore_errors=True)
 
     # What is cut stays in the text if the server does not keep it. The Enter that came with it is told after that.
     at = place()
