@@ -96,7 +96,18 @@ fn forget_parts(mut k: Tools, n: int) {
 
 // One more part of this painting is new. Too many become one.
 fn renew(mut k: Tools, n: int, whole: bool, at: pigment.Rect) {
-    let _ = pigment.is_empty(at) || whole || n == k.paintings.last
+    if !whole && pigment.is_empty(at) then return
+    var count: int = 0
+    var all = copy at
+    for p in k.paintings.parts {
+        if p.number != n { continue }
+        if p.whole then return
+        count += 1
+        all = marks.around(all, p.at)
+    }
+    if whole || count == MOST_PARTS { forget_parts(mut k, n) }
+    let new = if count == MOST_PARTS then all else copy at
+    (mut k.paintings.parts).push(Part { number: n, whole: whole, at: new })
 }
 
 /// Keep a bitmap of the program's, which was not made in a region that ends before this does, and answer its number. No other one
@@ -165,13 +176,19 @@ pub fn drop_painting(mut k: Tools, n: int) -> str {
 
 /// Why a page cannot be shown now: it has a painting that is away or not there. "" if it can.
 pub fn fault(k: Tools, v: page.Page) -> str {
-    let _ = k.paintings.last + v.nodes.len
+    for i in 0..v.nodes.len {
+        if v.nodes[i].kind != page.PAINTED { continue }
+        let n = v.nodes[i].index
+        if spot_lent(k, n) >= 0 then return "painting {n} is away"
+        if spot(k, n) < 0 then return "{v.paths[i]}: painting {n} is not there"
+    }
     ""
 }
 
 /// Whether the program has a painting of this picture now. Then it cannot be drawn.
 pub fn lacks(k: Tools, p: marks.Picture) -> bool {
-    let _ = k.paintings.last + p.marks.len
+    if k.paintings.lent.len == 0 then return false
+    for m in p.marks { if m.kind == marks.PAINTED && spot_lent(k, m.size) >= 0 then return true }
     false
 }
 
@@ -202,12 +219,25 @@ pub fn drawn(mut k: Tools, p: marks.Picture) {
 
 // The window's pixels are the painting's, one for one.
 fn painting(mut b: pigment.Bitmap, a: pigment.Area, m: marks.Mark, k: Tools) {
-    let _ = pigment.width(b) + m.size + k.paintings.last
+    let i = spot(k, m.size)
+    if i < 0 then return
+    let part = pigment.rect(m.thick, m.plain, m.at.w, m.at.h)
+    pigment.over(mut b, a, m.at.x, m.at.y, k.paintings.here[i], part, 255)
 }
 
 /// For a program's own rows, and not for a running program: whether its parts are honest. Answers the first pixel that is not
 /// what it was though it is in none of them, or "". Of two sizes, everything is new.
 pub fn strayed(before: pigment.Bitmap, after: pigment.Bitmap, parts: List[pigment.Rect]) -> str {
-    let _ = pigment.width(before) + pigment.width(after) + parts.len
+    let wide = pigment.width(after)
+    let high = pigment.height(after)
+    if pigment.width(before) != wide || pigment.height(before) != high then return ""
+    for y in 0..high {
+        for x in 0..wide {
+            if pigment.pixel(before, x, y) == pigment.pixel(after, x, y) { continue }
+            var named = false
+            for r in parts { if pigment.contains(r, x, y) { named = true } }
+            if !named then return "{x},{y} changed outside of the parts"
+        }
+    }
     ""
 }
