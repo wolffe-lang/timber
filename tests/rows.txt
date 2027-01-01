@@ -408,6 +408,7 @@ hands.give.later
 hands.give.once
 hands.give.ring
 hands.focused.each
+hands.focused.at
 list.wrong.alone
 list.wrong.index
 list.wrong.other
@@ -746,6 +747,7 @@ window.runner
 window.steady
 window.steady.used
 window.steady.own
+window.steady.asks
 window.steady.font
 window.steady.copy
 window.steady.menu

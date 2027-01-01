@@ -47,6 +47,7 @@
 //! With `bar` its window has a scroll bar for a thousand lines, a hundred of them in sight, at its right edge but for 20 points, and
 //! it says in its title where that was to go since the window was described last. There `s` makes it sleep too.
 //! With `shapes` its window has a field and under it an area that hears, with a hand for the pointer.
+//! With `list asks` it asks many things about its controls before every wait, outside of any region.
 //! With `folds` its window has a row of five buttons, 20 points in, that leaves some out when it is too narrow.
 //! With `sized` it says in its title what size it wished for, and for which one it described its window last; and "wrong", from then
 //! on, if that was ever not the size for which the window was laid out. `s` makes it sleep there too.
@@ -419,6 +420,8 @@ fn main() -> int {
     let words = env_args()
     let own = words.len > 0 && words[words.len - 1] == "poll"
     let sparing = words.len > 0 && words[words.len - 1] == "sparing"
+    let asks = words.len > 0 && words[words.len - 1] == "asks"
+    var answers: int = 0
     let lazy = words.len > 0 && words[0] == "lazy"
     let listed = lazy || words.len > 0 && words[0] == "list"
     var dozes = words.len > 1 && words[1] == "doze"
@@ -510,6 +513,15 @@ fn main() -> int {
     var given = ""
     var stood: int = 0
     while going {
+        if asks {
+            for i in 0..20 {
+                answers += ui.visible(u, "/files", 1000).end + ui.pixels_of(u, "/files").w
+                ui.reveal(mut u, "/files", i)
+                if ui.has_focus(u, "/files") { answers += 1 }
+                if ui.has_focus(u, "/other") { status = 4 }
+                ui.focus(mut u, "/files")
+            }
+        }
         if stands {
             stands = false
             region gate {
@@ -841,6 +853,7 @@ fn main() -> int {
                         },
                         "w" => {
                             print("woke {u.woken}")
+                            if asks && answers < 1000 { status = 4 }
                             print("holds {ui.objects(u)}")
                             stands = true
                         },

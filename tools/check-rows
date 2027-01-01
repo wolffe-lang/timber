@@ -704,7 +704,7 @@ def window(server, wanted, quiet, failures):
 
     # Nor does a window that is used: with the wait of ui, with one of the program's own, and with letters from a font. The pointer
     # goes from one button to the other 1600 times, and each time the program wakes and may send a picture. It says how often it woke
-    # after 400 of them and in the end.
+    # after 400 of them and in the end. One asks for its controls by their paths before every wait, and keeps nothing of that.
     moves = [f"point {(20, 80)[n % 2]} 45\npause 4\n" for n in range(1600)]
     steps = "limit 60000\nwait windows 1\npause 500\n" + large + "".join(moves[:400]) + stand(1) + "".join(moves[400:]) + stand(2)
     # So does one that copies and pastes as often.
@@ -728,6 +728,7 @@ def window(server, wanted, quiet, failures):
                + "".join(flood(n) for n in range(5)) + stand(2))
     used = []
     for name, more, there, does in (("window.steady.used", [], "", steps), ("window.steady.own", ["poll"], "", steps),
+                                    ("window.steady.asks", ["list", "asks"], "", steps),
                                     ("window.steady.font", [], fonts, steps), ("window.steady.copy", ["list"], "", copied),
                                     ("window.steady.menu", ["list"], "", opened),
                                     ("window.steady.painted", ["painted"], "", painted),
