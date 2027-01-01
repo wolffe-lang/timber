@@ -1,0 +1,257 @@
+//! Pictures that a program paints itself: where they are seen, what of them is drawn again, and what may be done with them when.
+
+use pigment
+use timber.draw
+use timber.icons
+use timber.lay
+use timber.letters
+use timber.marks
+use timber.page
+use timber.theme
+
+const WIDE: int = 26
+
+const HIGH: int = 22
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS painted.{name}")
+    } else {
+        print("FAIL painted.{name} (got {got})")
+    }
+}
+
+fn said(parts: List[pigment.Rect]) -> str {
+    var s = ""
+    for r in parts { s = s + (if s == "" then "" else " ") + "{r.x},{r.y},{r.w}x{r.h}" }
+    s
+}
+
+// A painting of one colour.
+fn plain(wide: int, high: int, red: int) -> pigment.Bitmap ! pigment.BitmapError {
+    var b = pigment.bitmap(wide, high, pigment.BGRX)?
+    let a = pigment.area(b)
+    pigment.fill(mut b, a, pigment.rect(0, 0, wide, high), pigment.rgba(red, 20, 30, 255))
+    b
+}
+
+// A window with room of 4 points around a painting of 20 by 16 points.
+fn one(n: int, x: int, y: int) -> page.Page {
+    var v = page.page(theme.SHEET)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 4
+    page.column(mut v, "in", b)
+    page.painted(mut v, "p", "Painting", n, x, y, 20, 16)
+    page.end(mut v)
+    v
+}
+
+fn two(n: int) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.row(mut v, "in", page.box(page.FILL, page.FILL))
+    page.painted(mut v, "a", "Painting", n, 0, 0, 10, 10)
+    page.painted(mut v, "b", "Painting", n, 2, 0, 10, 10)
+    page.end(mut v)
+    v
+}
+
+fn built(mut v: page.Page, num: int, den: int, f: letters.Face) -> marks.Picture {
+    assert(page.finish(mut v) == "")
+    let s = marks.Style {
+        theme: theme.usual(),
+        dark: true,
+        scale: lay.Scale { num: num, den: den },
+    }
+    let places = lay.arrange(v, lay.px(s.scale, WIDE), lay.px(s.scale, HIGH), s.scale, s.theme, f)
+    var p = marks.picture()
+    var files = icons.none()
+    marks.build(mut p, v, places, s, marks.untouched(), f, mut files)
+    icons.end(take files)
+    p
+}
+
+fn new_in(k: draw.Tools, p: marks.Picture) -> str {
+    var parts = List[pigment.Rect]()
+    draw.join_new(mut parts, k, p)
+    said(parts)
+}
+
+fn fault(mut v: page.Page) -> str {
+    page.finish(mut v)
+}
+
+fn loose(key: str, name: str, wide: int) -> str {
+    var v = page.page(theme.SHEET)
+    page.painted(mut v, key, name, 1, 0, 0, wide, 10)
+    fault(mut v)
+}
+
+// Return a painting as it is, and say that these parts of it are new.
+fn touch(mut k: draw.Tools, n: int, parts: List[pigment.Rect]) -> str {
+    let b = draw.borrow_painting(mut k, n) else return "not lent"
+    draw.return_painting(mut k, n, take b, parts)
+}
+
+fn why(mut k: draw.Tools, n: int) -> str {
+    let b = draw.borrow_painting(mut k, n) else |e| { return "{e}" }
+    pigment.end_bitmap(take b)
+    "lent"
+}
+
+fn main() -> !int {
+    var k = draw.tools(1)?
+    // No letter is written, so that it is for scale 1 does no harm.
+    var f = letters.face(1, 1)?
+    let n = draw.add_painting(mut k, take plain(24, 20, 200)?)
+    var places = ""
+    for s in [(1, 1), (3, 2), (2, 1)] {
+        let (num, den) = s
+        var v = one(n, 0, 0)
+        let p = built(mut v, num, den, f)
+        let r = marks.place_of(p, "/in/p")
+        places = places + said([r]) + " "
+    }
+    check("place", places, "4,4,20x16 6,6,30x24 8,8,40x32 ")
+    var v = one(n, 2, 1)
+    let p = built(mut v, 1, 1, f)
+    draw.drawn(mut k, p)
+    var moved = one(n, 2, 0)
+    var still = one(n, 2, 1)
+    let same = marks.changes(p, built(mut still, 1, 1, f))
+    let other = marks.changes(p, built(mut moved, 1, 1, f))
+    check("corner", "{said(same)}; {said(other)}", "; 4,4,20x16")
+
+    // In the painting's pixels, of which 2,1 is at the corner, 4,4. What is beyond its place or the bitmap is cut.
+    let _1 = touch(mut k, n, [pigment.rect(5, 6, 3, 2)])
+    let inside = new_in(k, p)
+    draw.drawn(mut k, p)
+    let _2 = touch(mut k, n, [pigment.rect(-9, -9, 12, 11), pigment.rect(20, 15, 90, 90)])
+    let cut = new_in(k, p)
+    draw.drawn(mut k, p)
+    check("parts", "{inside}; {cut}; {new_in(k, p)}", "7,9,3x2; 4,4,1x1 22,18,2x2; ")
+    // As in a program's turns, whose regions end before anything is drawn.
+    for i in 0..2 {
+        region turn {
+            let _3 = touch(mut k, n, [pigment.rect(5 + 10 * i, 6, 1, 1)])
+        }
+    }
+    let _5 = touch(mut k, n, List[pigment.Rect]())
+    check("adds", new_in(k, p), "7,9,1x1 17,9,1x1")
+    draw.drawn(mut k, p)
+    let _6 = touch(mut k, n, List[pigment.Rect]())
+    check("nothing", new_in(k, p), "")
+
+    // Single pixels that do not touch: 64 stay apart, and one more makes one box of all.
+    var apart = List[pigment.Rect]()
+    for i in 0..64 { (mut apart).push(pigment.rect(2 + i % 8 * 2, 1 + i / 8 * 2, 1, 1)) }
+    let _7 = touch(mut k, n, apart)
+    var many = List[pigment.Rect]()
+    draw.join_new(mut many, k, p)
+    let _8 = touch(mut k, n, [pigment.rect(20, 15, 1, 1)])
+    check("many", "{many.len}; {new_in(k, p)}", "64; 4,4,19x15")
+    draw.drawn(mut k, p)
+
+    // Another size makes all of its place new, also where it does not reach any more.
+    let _9 = draw.borrow_painting(mut k, n)?
+    pigment.end_bitmap(take _9)
+    let none = draw.return_painting(mut k, n, take plain(8, 8, 90)?, List[pigment.Rect]())
+    check("size", "{none}{new_in(k, p)}", "4,4,20x16")
+    draw.drawn(mut k, p)
+
+    let m = draw.add_painting(mut k, take plain(8, 8, 10)?)
+    var second = one(m, 2, 1)
+    let _10 = touch(mut k, m, [pigment.rect(3, 3, 1, 1)])
+    let instead = marks.changes(p, built(mut second, 1, 1, f))
+    check("number", "{said(instead)}; {new_in(k, p)}", "4,4,20x16; ")
+    var twice = two(m)
+    let both = built(mut twice, 1, 1, f)
+    check("twice", new_in(k, both), "3,3,1x1 11,3,1x1")
+    draw.drawn(mut k, both)
+
+    // What was drawn in parts is what would be drawn as a whole.
+    let all = [pigment.rect(0, 0, WIDE, HIGH)]
+    var canvas = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
+    var fresh = pigment.bitmap(WIDE, HIGH, pigment.BGRX)?
+    draw.paint(mut canvas, both, all, mut k, mut f)
+    region turn {
+        var b = draw.borrow_painting(mut k, m)?
+        let a = pigment.area(b)
+        pigment.fill(mut b, a, pigment.rect(1, 2, 4, 3), pigment.rgba(250, 0, 0, 255))
+        let _11 = draw.return_painting(mut k, m, take b, [pigment.rect(1, 2, 4, 3)])
+    }
+    var parts = List[pigment.Rect]()
+    draw.join_new(mut parts, k, both)
+    draw.paint(mut canvas, both, parts, mut k, mut f)
+    draw.paint(mut fresh, both, all, mut k, mut f)
+    let red = pigment.pixel(canvas, 1, 2) & 0xffffff == 0xfa0000
+    let ground = pigment.pixel(canvas, 9, 9) == pigment.pixel(canvas, 24, 20)
+    check(
+        "picture",
+        "{red} {ground} {draw.strayed(fresh, canvas, List[pigment.Rect]())}",
+        "true true ",
+    )
+    pigment.end_bitmap(take canvas)
+    pigment.end_bitmap(take fresh)
+
+    // While one is away.
+    let lent = draw.borrow_painting(mut k, n)?
+    var with = one(n, 0, 0)
+    let _fine = page.finish(mut with)
+    var without = one(77, 0, 0)
+    let _too = page.finish(mut without)
+    let first = why(mut k, n)
+    let other_why = why(mut k, 77)
+    check(
+        "away",
+        "{first} {other_why}; {draw.fault(k, with)}; {draw.fault(k, without)}; {draw.lacks(k, p)} {draw.lacks(k, both)}",
+        "away unknown; painting 1 is away; /in/p: painting 77 is not there; true false",
+    )
+    let back = draw.return_painting(mut k, n, take lent, List[pigment.Rect]())
+    let again = draw.return_painting(mut k, n, take plain(2, 2, 0)?, List[pigment.Rect]())
+    let strange = draw.return_painting(mut k, 77, take plain(2, 2, 0)?, List[pigment.Rect]())
+    check(
+        "returned",
+        "{back}; {again}; {strange}; {draw.fault(k, with)}",
+        "; painting 1 was not away; painting 77 is not there; ",
+    )
+    // Its number is not used again, nor that of one that is dropped while it is away.
+    let gone = draw.drop_painting(mut k, m)
+    let twice_gone = draw.drop_painting(mut k, m)
+    let next = draw.add_painting(mut k, take plain(2, 2, 0)?)
+    let out = draw.borrow_painting(mut k, next)?
+    let while_away = draw.drop_painting(mut k, next)
+    let late = draw.return_painting(mut k, next, take out, List[pigment.Rect]())
+    let kept = draw.fault(k, with)
+    check(
+        "dropped",
+        "{gone}; {twice_gone}; {next}; {while_away}; {late}; {kept}",
+        "; painting 2 is not there; 3; ; painting 3 is not there; ",
+    )
+    var inside_drawing = page.page(theme.SHEET)
+    page.drawing(mut inside_drawing, "d", "Area", 10, 10)
+    page.painted(mut inside_drawing, "p", "Painting", 1, 0, 0, 5, 5)
+    page.end(mut inside_drawing)
+    let in_area = fault(mut inside_drawing)
+    check(
+        "faults",
+        "{loose("", "P", 9)}; {loose("p", "", 9)}; {loose("p", "P", page.NATURAL)}; {loose("p", "P", page.FILL)}; {in_area}",
+        "/#0: a control without a key; /p: a control without a name; /p: a painting has no size of its own; ; /d/p: a drawing holds only what is drawn",
+    )
+
+    var before = plain(12, 9, 50)?
+    var after = plain(12, 9, 50)?
+    let whole = pigment.area(after)
+    pigment.fill(mut after, whole, pigment.rect(3, 4, 2, 2), pigment.rgba(0, 0, 0, 255))
+    let honest = draw.strayed(before, after, [pigment.rect(3, 4, 1, 2), pigment.rect(4, 4, 1, 2)])
+    let short = draw.strayed(before, after, [pigment.rect(3, 4, 2, 1)])
+    let smaller = plain(2, 2, 9)?
+    let size = draw.strayed(before, smaller, List[pigment.Rect]())
+    check("strayed", "{honest}; {short}; {size}", "; 3,5 changed outside of the parts; ")
+    pigment.end_bitmap(take before)
+    pigment.end_bitmap(take after)
+    pigment.end_bitmap(take smaller)
+    letters.end(take f)
+    draw.end(take k)
+    print("DONE painted")
+    0
+}

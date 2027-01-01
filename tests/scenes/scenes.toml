@@ -672,3 +672,41 @@ draw = [
     "stroke 10 8 128 640 896 3840 896 accent",
     "stroke 10 8 512 2560 448 danger",
 ]
+
+# What a program painted itself, one pixel for one at every scale: as large as its place at scale 2, seen through, smaller than its
+# place, and with its pixel 12, 7 at the corner.
+[[scene]]
+name = "painted"
+size = [145, 40]
+draw = [
+    "flat 0 0 145 40 sheet",
+    "flat 0 0 145 40 fill",
+    "clip 6 6 15 10",
+    "painted 6 6 0 0 30 20 #204060ff",
+    "painted 6 6 10 5 12 9 #f0c828ff",
+    "clip 27 6 30 20",
+    "painted 27 6 4 4 12 12 #c8285a80",
+    "painted 27 6 20 0 10 20 #0adc1eff",
+    "clip 63 6 40 28",
+    "painted 63 6 0 0 30 20 #204060ff",
+    "painted 63 6 10 5 12 9 #f0c828ff",
+    "clip 109 6 30 6",
+    "painted 109 6 -12 -7 30 20 #204060ff",
+    "painted 109 6 -2 -2 12 9 #f0c828ff",
+]
+
+# The window of tests/window with `painted`: a picture of 216 by 60 pixels with three squares, above a button.
+[[scene]]
+name = "window-painted"
+size = [240, 120]
+draw = [
+    "flat 0 0 240 120 strip",
+    "clip 12 12 216 60",
+    "painted 12 12 0 0 216 60 #204060ff",
+    "painted 12 12 12 18 24 24 #c80028ff",
+    "painted 12 12 52 18 24 24 #c83c28ff",
+    "painted 12 12 92 18 24 24 #c87828ff",
+    "clip 0 0 240 120",
+    "round 12 80 48 28 6 control",
+    "text 24 86 text 255 One",
+]

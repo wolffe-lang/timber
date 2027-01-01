@@ -73,6 +73,98 @@ pause 100
 save window
 '''
 
+# A picture that the program paints. It is drawn when the program returns it, though the window is not described again.
+[[row]]
+name = "window.painted.returned"
+run = ["painted"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+type k
+wait picture
+type k
+wait picture
+pause 100
+save window-painted
+'''
+
+# Returned twice before it is drawn, in a program with a wait of its own: the parts of both count.
+[[row]]
+name = "window.painted.twice"
+run = ["painted", "poll"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+type u
+wait picture
+pause 100
+save window-painted
+'''
+
+# While the program has it, nothing is drawn, whatever the size. Then the newest size is.
+[[row]]
+name = "window.painted.away"
+run = ["painted"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 220 110
+wait size 220 110
+type u
+wait picture
+pause 100
+type a
+type h
+wait title painting 1 is away
+resize 230 130
+pause 100
+resize 240 120
+pause 200
+type i
+wait title sent 0
+type r
+wait size 240 120
+pause 100
+save window-painted
+'''
+
+[[row]]
+name = "window.painted.dropped"
+run = ["painted"]
+steps = '''
+wait windows 1
+screen 1279 799
+resize 240 120
+wait size 240 120
+type d
+wait picture
+pause 100
+save window-painted
+'''
+
+# The button beside it turns lighter under the pointer, and it is painted meanwhile.
+[[row]]
+name = "window.painted.hover"
+run = ["painted"]
+beside = [12, 80, 48, 40]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+type p
+point 30 95
+wait picture
+pause 100
+type p
+wait picture
+pause 100
+save window-painted
+'''
+
 # The desktop turns light and dark again at the same size, and the window with it.
 [[row]]
 name = "window.look"

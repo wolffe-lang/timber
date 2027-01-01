@@ -691,10 +691,16 @@ def window(server, wanted, quiet, failures):
     # And one that opens a menu and closes it.
     turns = [("click right\n", "key escape\n")[n % 2] + "pause 4\n" for n in range(1600)]
     opened = "limit 60000\nwait windows 1\npause 500\n" + large + "point 50 42\n" + "".join(turns[:400]) + "wait answered\n" + stand(1) + "".join(turns[400:]) + "wait answered\n" + stand(2)
+    # And one that takes its painting out, paints in it and returns it, every second time as a copy. The window is small, for a copy that
+    # lands at a place of its own counts as if it had been left behind.
+    turns = ["type p\npause 4\n"] * 1600
+    painted = ("limit 60000\nwait windows 1\nresize 240 120\nwait size 240 120\n" + large + "".join(turns[:400]) + "wait answered\n" + stand(1) + "".join(turns[400:])
+               + "wait answered\n" + stand(2))
     used = []
     for name, more, there, does in (("window.steady.used", [], "", steps), ("window.steady.own", ["poll"], "", steps),
                                     ("window.steady.font", [], fonts, steps), ("window.steady.copy", ["list"], "", copied),
-                                    ("window.steady.menu", ["list"], "", opened)):
+                                    ("window.steady.menu", ["list"], "", opened),
+                                    ("window.steady.painted", ["painted"], "", painted)):
         at = place()
         os.mkfifo(at / "home" / "gate")
         used.append((name, at, play(at, does, *more, fonts=there), []))
