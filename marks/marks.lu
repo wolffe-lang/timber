@@ -744,7 +744,7 @@ fn of_track(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch:
     let from = v.nodes[i].from
     let total = v.numbers[from]
     let seen = v.numbers[from + 1]
-    if o.at.h == 0 || seen >= total || total >= 0 then return
+    if o.at.h == 0 || seen >= total then return
     let least = lay.px(s.scale, theme.measure(s.theme, theme.BAR_LEAST))
     let t = lay.thumb_of(o.at.h, total, seen, v.numbers[from + 2], least)
     of_thumb(mut p, v.paths[i], o, t, s, touch)
