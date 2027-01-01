@@ -1,0 +1,174 @@
+// An area that hears: what the pointer and the keys do there is the program's to know, and nothing here changes by it but who has
+// the keyboard.
+
+use timber.page
+
+/// The pointer did something in an area: `how` says what, `index` with which button, `x` and `y` where in the area, and `presses`
+/// how many presses came together.
+pub const HEARD: int = 30
+
+/// It was scrolled there: `x` and `y` in pixels, or `how` and `index` in notches across and down.
+pub const SCROLLED: int = 31
+
+/// A key or a text is for the area that has the keyboard.
+pub const KEYED: int = 32
+
+/// A button went down.
+pub const PRESS: int = 0
+
+/// The pointer moved while it is down, also outside of the area.
+pub const DRAG: int = 1
+
+/// It is up again.
+pub const RELEASE: int = 2
+
+/// The pointer moved with no button down.
+pub const MOVE: int = 3
+
+/// It is no longer over the area.
+pub const LEAVE: int = 4
+
+/// Escape ended a drag.
+pub const UNDONE: int = 5
+
+// The buttons as the display protocol numbers them.
+const LEFT_BUTTON: int = 0
+
+const MIDDLE_BUTTON: int = 2
+
+// Fingers scroll in 256ths of a pixel.
+const PARTS: int = 256
+
+fn is_area(kind: int) -> bool {
+    let _ = kind
+    false
+}
+
+// The area with this path, or -1.
+fn area_at(h: Hands, path: List[byte]) -> int {
+    let i = find(h, path)
+    if i >= 0 && is_area(h.spots[i].kind) then i else -1
+}
+
+// To the whole number below.
+fn below(n: int, by: int) -> int {
+    let near = n / by
+    if n < 0 && near * by != n then near - 1 else near
+}
+
+// Where the pointer is in an area: in the pixels of a painting, or in 64ths of a point from the corner of a drawing.
+fn place_in(h: Hands, i: int) -> (int, int) {
+    let x = h.x - h.spots[i].left
+    let y = h.y - h.spots[i].top
+    if h.spots[i].kind == page.PAINTED then return (x + h.spots[i].corner_x, y + h.spots[i].corner_y)
+    (below(x * 64 * h.scale.den, h.scale.num), below(y * 64 * h.scale.den, h.scale.num))
+}
+
+fn heard(mut h: Hands, i: int, how: int) -> Act {
+    let (x, y) = place_in(h, i)
+    h.told_x = h.x
+    h.told_y = h.y
+    var a = on(HEARD, path_at(h, i), how, if how == MOVE || how == LEAVE then -1 else h.button)
+    a.x = x
+    a.y = y
+    if how != MOVE && how != LEAVE { a.presses = h.presses }
+    a
+}
+
+// A button went down in the area at `i`, which has the keyboard by now. `again` says that the press before was there as well.
+fn press_area(mut h: Hands, i: int, time: int, button: int, again: bool) -> Act {
+    let far = h.x - h.at_x > h.near ||
+        h.at_x - h.x > h.near ||
+        h.y - h.at_y > h.near ||
+        h.at_y - h.y > h.near
+    let more = again && !far && button == h.button && time - h.since <= TWICE_WITHIN
+    h.presses = if more && h.presses < 3 then h.presses + 1 else 1
+    h.since = time
+    h.at_x = h.x
+    h.at_y = h.y
+    h.row = -1
+    h.button = button
+    (mut h.told_over).reset()
+    heard(mut h, i, PRESS)
+}
+
+/// The middle button went down. Only an area hears that.
+pub fn press_middle(mut h: Hands, time: int) -> Act {
+    let over = hit(h)
+    if h.pressed.len > 0 || over < 0 || !is_area(h.spots[over].kind) then return act(NOTHING)
+    let path = path_at(h, over)
+    let again = text(h.pressed_last) == path
+    h.by_key = false
+    h.ringed = false
+    keep(mut h.pressed, path)
+    keep(mut h.pressed_last, path)
+    keep(mut h.focused, path)
+    press_area(mut h, over, time, MIDDLE_BUTTON, again)
+}
+
+/// The middle button is up again.
+pub fn release_middle(mut h: Hands) -> Act {
+    let i = area_at(h, h.pressed)
+    if i < 0 || h.button != MIDDLE_BUTTON then return act(NOTHING)
+    (mut h.pressed).reset()
+    heard(mut h, i, RELEASE)
+}
+
+// The pointer moved, or came into the window, with no button down.
+fn hover(mut h: Hands) -> Act {
+    let over = hit(h)
+    let was = area_at(h, h.told_over)
+    if over >= 0 && is_area(h.spots[over].kind) && h.spots[over].moves {
+        if was == over && h.x == h.told_x && h.y == h.told_y then return act(NOTHING)
+        keep(mut h.told_over, path_at(h, over))
+        return heard(mut h, over, MOVE)
+    }
+    (mut h.told_over).reset()
+    if was < 0 then act(NOTHING) else heard(mut h, was, LEAVE)
+}
+
+/// The pointer is over the window or has moved there: what an area hears of that.
+pub fn move_in_area(mut h: Hands) -> Act {
+    if h.pressed.len == 0 then return hover(mut h)
+    let i = area_at(h, h.pressed)
+    if i < 0 || h.x == h.told_x && h.y == h.told_y then return act(NOTHING)
+    heard(mut h, i, DRAG)
+}
+
+/// The pointer has left the window.
+pub fn leave_area(mut h: Hands) -> Act {
+    let was = area_at(h, h.told_over)
+    (mut h.told_over).reset()
+    if was < 0 then act(NOTHING) else heard(mut h, was, LEAVE)
+}
+
+/// Scroll the area under the pointer: notches of a wheel, or 256ths of a pixel. What is no whole pixel is kept for the next time.
+pub fn scroll_area(
+    mut h: Hands,
+    notches_x: int,
+    notches_y: int,
+    parts_x: int,
+    parts_y: int,
+) -> Act {
+    let over = hit(h)
+    if over < 0 || !is_area(h.spots[over].kind) then return act(NOTHING)
+    h.rest_x += parts_x
+    h.rest_y += parts_y
+    let x = h.rest_x / PARTS
+    let y = h.rest_y / PARTS
+    h.rest_x = h.rest_x % PARTS
+    h.rest_y = h.rest_y % PARTS
+    if notches_x == 0 && notches_y == 0 && x == 0 && y == 0 then return act(NOTHING)
+    var a = on(SCROLLED, path_at(h, over), notches_x, notches_y)
+    a.x = x
+    a.y = y
+    a
+}
+
+/// Where the pointer is in the area at this path, or 0, 0 if there is none that hears.
+pub fn place_at(h: Hands, path: str) -> (int, int) {
+    for i in 0..h.spots.len {
+        if is_area(h.spots[i].kind) && path_at(h, i) == path then return place_in(h, i)
+    }
+    (0, 0)
+}

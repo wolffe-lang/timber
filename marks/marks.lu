@@ -345,6 +345,21 @@ fn has_keys(mut p: Picture, touch: Touch, path: str) -> bool {
     touch.awake
 }
 
+// An area shows that the keyboard is there as a button does.
+fn of_area(
+    mut p: Picture,
+    n: page.Node,
+    path: str,
+    o: lay.Place,
+    around: pigment.Rect,
+    s: Style,
+    touch: Touch,
+) {
+    if false && touch.ringed && n.hears && has_keys(mut p, touch, path) {
+        ring_around(mut p, o.at, around, 0, s)
+    }
+}
+
 fn of_button(
     mut p: Picture,
     n: page.Node,
@@ -1032,6 +1047,25 @@ pub fn build(
             m.thick = v.numbers[v.nodes[i].from]
             m.plain = v.numbers[v.nodes[i].from + 1]
             add(mut p, take m)
+            of_area(
+                mut p,
+                v.nodes[i],
+                v.paths[i],
+                places[i],
+                places[ground_of(v, i)].clip,
+                s,
+                touch,
+            )
+        } else if kind == page.DRAWING {
+            of_area(
+                mut p,
+                v.nodes[i],
+                v.paths[i],
+                places[i],
+                places[ground_of(v, i)].clip,
+                s,
+                touch,
+            )
         } else if kind == page.BUTTON {
             let sheet = ground_of(v, i)
             of_button(

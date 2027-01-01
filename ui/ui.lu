@@ -110,6 +110,39 @@ pub const CHOSE: int = 19
 /// The menu that was opened for `path` and `index` is gone, and nothing was chosen.
 pub const CLOSED: int = 20
 
+/// The pointer did something in an area that hears. `path` says in which, `how` what: PRESS, DRAG, RELEASE, MOVE, LEAVE, or UNDONE when
+/// Escape ended a drag. `x` and `y` are where: in the pixels of a painting, or in 64ths of a point from the corner of a drawing; during
+/// a drag that may be outside. `index` is the button, LEFT or MIDDLE, `presses` how many came together, up to three, and `modifiers`
+/// what is held.
+pub const POINTED: int = 21
+
+/// An area that hears was scrolled: by `notches_x` and `notches_y` of a wheel, or by `x` and `y` pixels. Right and down are above 0.
+pub const SCROLLED: int = 22
+
+/// Of POINTED: a button went down.
+pub const PRESS: int = 0
+
+/// The pointer moved while it is down.
+pub const DRAG: int = 1
+
+/// It is up again.
+pub const RELEASE: int = 2
+
+/// The pointer moved with no button down, in an area that hears moves.
+pub const MOVE: int = 3
+
+/// It is no longer over that area.
+pub const LEAVE: int = 4
+
+/// Escape ended a drag: what it did is to be undone, and no RELEASE follows.
+pub const UNDONE: int = 5
+
+/// The left button.
+pub const LEFT: int = 0
+
+/// The middle button.
+pub const MIDDLE: int = 2
+
 // An event that is not for the open menu.
 const PASSED: int = -2
 
@@ -184,6 +217,13 @@ pub struct Event {
     pub wide: int,
     pub extends: bool,
     pub at: int,
+    pub x: int,
+    pub y: int,
+    pub presses: int,
+    pub notches_x: int,
+    pub notches_y: int,
+    /// The menu was asked for by a key.
+    pub by_key: bool,
     pub frame: pick.Frame,
     pub files: List[List[byte]],
 }
@@ -254,6 +294,8 @@ pub struct Ui {
     // The colours that the desktop said last, which hold from the next size on, or NOBODY; and whether the window follows it.
     said: int,
     follows: bool,
+    // The keys that change others and are held, as the server said last.
+    modifiers: int,
     // What fingers scrolled that is not a whole pixel yet.
     parts: int,
     title: List[byte],
@@ -331,6 +373,7 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
         kept_at: 0,
         said: NOBODY,
         follows: true,
+        modifiers: 0,
         parts: 0,
         title: List[byte](),
         is_over: false,
@@ -628,6 +671,12 @@ fn plain(kind: int) -> Event {
         wide: 0,
         extends: false,
         at: 0,
+        x: 0,
+        y: 0,
+        presses: 0,
+        notches_x: 0,
+        notches_y: 0,
+        by_key: false,
         frame: pick.no_frame(),
         files: List[List[byte]](),
     }
@@ -673,7 +722,10 @@ pub fn next(mut u: Ui) -> Event {
             continue
         }
         let said = heed(mut u, e)
-        if may_change(said.kind) { u.holds = true }
+        // A press in an area may bring another page, and what follows is meant for that one. A move brings none.
+        let is_press = said.kind == POINTED &&
+            (said.how == PRESS || said.how == RELEASE || said.how == UNDONE)
+        if may_change(said.kind) || is_press { u.holds = true }
         if said.kind != NOTHING then return said
     }
     ending(mut u)
@@ -711,6 +763,7 @@ fn upcoming(mut u: Ui) -> horizon.Event {
 fn is_of_user(kind: int) -> bool {
     kind == horizon.KEYBOARD_KEY ||
         kind == horizon.KEYBOARD_TEXT ||
+        kind == horizon.KEYBOARD_MODIFIERS ||
         kind == horizon.KEYBOARD_ENTER ||
         kind == horizon.KEYBOARD_LEAVE ||
         kind == horizon.POINTER_ENTER ||
@@ -1048,6 +1101,26 @@ fn size(mut u: Ui, m: horizon.SurfaceConfigure) {
     u.wants = true
 }
 
+// What the pointer did in an area. Only a press changes how the window looks by itself: who has the keyboard.
+fn of_area(mut u: Ui, a: hands.Act) -> Event {
+    var out = plain(if a.kind == hands.HEARD then POINTED else SCROLLED)
+    out.path = a.path
+    // What is held, and not what is locked, such as the numbers.
+    out.modifiers = u.modifiers & (hands.SHIFT | hands.CTRL | hands.ALT | hands.SUPER)
+    out.x = a.x
+    out.y = a.y
+    if a.kind == hands.SCROLLED {
+        out.notches_x = a.how
+        out.notches_y = a.index
+        return out
+    }
+    out.how = a.how
+    out.index = a.index
+    out.presses = a.presses
+    if a.how == hands.PRESS { u.wants = true }
+    out
+}
+
 // The event for what came of a control, or NOTHING if it is not the program's.
 fn told(act: int) -> int {
     if act == hands.PRESSED then return PRESSED
@@ -1072,6 +1145,8 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         wide: 0,
         extends: false,
         x: 0,
+        y: 0,
+        presses: 0,
         frame: pick.no_frame(),
     }
     if e.kind == horizon.POINTER_ENTER {
@@ -1082,6 +1157,7 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         u.menus.over_x = m.x / PARTS
         u.menus.over_y = m.y / PARTS
         if hands.move_to(mut u.hands, m.x / PARTS, m.y / PARTS) { u.wants = true }
+        a = hands.move_in_area(mut u.hands)
     } else if e.kind == horizon.POINTER_MOTION {
         let m = horizon.as_pointer_motion(e) else return plain(NOTHING)
         if !u.menus.is_on_window then return plain(NOTHING)
@@ -1094,8 +1170,10 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         if m.surface.id != u.sheet.surface.id then return plain(NOTHING)
         u.menus.is_on_window = false
         if hands.leave(mut u.hands) { u.wants = true }
+        a = hands.leave_area(mut u.hands)
     } else if e.kind == horizon.POINTER_BUTTON {
         let m = horizon.as_pointer_button(e) else return plain(NOTHING)
+        u.modifiers = m.modifiers
         if m.button == horizon.BUTTON_RIGHT && m.down {
             u.pressed = m.serial
             u.pressed_by_key = false
@@ -1105,6 +1183,16 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
             asked(mut u, a)
             u.wants = true
             if a.kind == hands.ASKED then return plain(NOTHING)
+        } else if m.button == horizon.BUTTON_MIDDLE {
+            if m.down {
+                u.pressed = m.serial
+                u.pressed_by_key = false
+            }
+            a = if m.down {
+                hands.press_middle(mut u.hands, m.time as int)
+            } else {
+                hands.release_middle(mut u.hands)
+            }
         } else if m.button != horizon.BUTTON_LEFT {
             return plain(NOTHING)
         } else if m.down {
@@ -1118,6 +1206,11 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_pointer_scroll(e) else return plain(NOTHING)
         // Parts of a pixel are kept for the next time, or slow fingers would scroll nothing.
         let wheel = m.kind == horizon.SCROLL_KIND_WHEEL
+        if wheel {
+            a = hands.scroll_area(mut u.hands, m.notches_x, m.notches_y, 0, 0)
+        } else {
+            a = hands.scroll_area(mut u.hands, 0, 0, m.x, m.y)
+        }
         let parts = if wheel then 0 else u.parts + m.y
         u.parts = parts % PARTS
         if hands.scroll(mut u.hands, if wheel then m.notches_y else 0, parts / PARTS) {
@@ -1132,8 +1225,12 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         // It may be that of a menu that has just closed.
         let m = horizon.as_keyboard_leave(e) else return plain(NOTHING)
         if m.surface.id == u.sheet.surface.id { keys(mut u, false) }
+    } else if e.kind == horizon.KEYBOARD_MODIFIERS {
+        let m = horizon.as_keyboard_modifiers(e) else return plain(NOTHING)
+        u.modifiers = m.modifiers
     } else if e.kind == horizon.KEYBOARD_KEY {
         let m = horizon.as_keyboard_key(e) else return plain(NOTHING)
+        u.modifiers = m.modifiers
         if m.press == horizon.PRESS_RELEASED then return plain(NOTHING)
         if m.press == horizon.PRESS_PRESSED {
             u.pressed = m.serial
@@ -1141,8 +1238,9 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         }
         a = hands.key(mut u.hands, m.symbol, m.modifiers, m.press == horizon.PRESS_REPEATED)
         if a.kind == hands.AWAITS then return plain(NOTHING)
-        if a.kind == hands.UNUSED {
+        if a.kind == hands.UNUSED || a.kind == hands.KEYED {
             var out = plain(KEY)
+            out.path = a.path
             out.symbol = m.symbol
             out.shifted = m.shifted
             out.modifiers = m.modifiers
@@ -1168,13 +1266,15 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_keyboard_text(e) else return plain(NOTHING)
         if m.cause != 0 && m.cause == u.used then return plain(NOTHING)
         a = hands.types(u.hands)
-        if a.kind == hands.UNUSED {
+        if a.kind == hands.UNUSED || a.kind == hands.KEYED {
             var out = plain(TYPED)
+            out.path = a.path
             out.text = m.text
             return out
         }
         typed = m.text
     }
+    if a.kind == hands.SCROLLED || a.kind == hands.HEARD { return of_area(mut u, a) }
     if a.kind != hands.NOTHING && a.kind != hands.UNUSED { u.wants = true }
     let kind = told(a.kind)
     if kind == NOTHING then return plain(NOTHING)
