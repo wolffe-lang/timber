@@ -199,6 +199,10 @@ red = [
     "scenes.danger-dark-2",
     "scenes.danger-light-1",
     "scenes.danger-light-2",
+    "scenes.icon-buttons-dark-1",
+    "scenes.icon-buttons-dark-2",
+    "scenes.icon-buttons-light-1",
+    "scenes.icon-buttons-light-2",
 ]
 
 [[plant]]
