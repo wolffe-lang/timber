@@ -524,7 +524,7 @@ fn may_change(kind: int) -> bool {
 }
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
-/// Each call makes strings to find the list, which stay for good outside of a region: ask in that of a turn, or keep the answer.
+/// Nothing is made for it: it can be asked at any time.
 pub fn visible(u: Ui, path: str, count: int) -> lay.Sight {
     hands.visible(u.hands, path, count)
 }
@@ -552,7 +552,7 @@ pub fn focused(u: Ui) -> str {
     hands.focused(u.hands)
 }
 
-/// Whether the control at this path has the keyboard.
+/// Whether the control at this path has the keyboard: the same as `focused` answers, without a string, so it can be asked anywhere.
 pub fn has_focus(u: Ui, path: str) -> bool {
     hands.has_focus(u.hands, path)
 }

@@ -27,7 +27,7 @@ fn row_place(h: Hands, i: int, index: int) -> pigment.Rect {
 /// if that is not there an empty rectangle.
 pub fn place_of(h: Hands, path: str, index: int) -> pigment.Rect {
     for i in 0..h.spots.len {
-        if path_at(h, i) != path { continue }
+        if !is_at(h, i, path) { continue }
         let row = if h.spots[i].kind == page.LIST {
             row_place(h, i, index)
         } else {
