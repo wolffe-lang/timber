@@ -44,6 +44,8 @@
 //! last; with `hears moves` also moves with no button down. `n` says how much it was told of. `s` makes it sleep, and after that it
 //! says whether a press and the moves around it came in their order, and where the press and the last move were. With `long` at the
 //! end it sleeps for two seconds, and with `still` it says only that.
+//! With `bar` its window has a scroll bar for a thousand lines, a hundred of them in sight, at its right edge but for 20 points, and
+//! it says in its title where that was to go since the window was described last. There `s` makes it sleep too.
 //! With `sized` it says in its title what size it wished for, and for which one it described its window last; and "wrong", from then
 //! on, if that was ever not the size for which the window was laid out. `s` makes it sleep there too.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
@@ -353,6 +355,17 @@ fn describe_area(moves: bool) -> page.Page {
     v
 }
 
+fn describe_bar(shift: int) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 20
+    page.row(mut v, "in", b)
+    page.space(mut v, page.FILL)
+    page.bar(mut v, "bar", "Lines", 1000, 100, shift)
+    page.end(mut v)
+    v
+}
+
 // Whether the page that was shown last is as large as this, but for less than a point.
 fn is_laid_out(u: ui.Ui, s: lay.Size) -> bool {
     let r = ui.pixels_of(u, "")
@@ -401,6 +414,10 @@ fn main() -> int {
     var name = edit.edit("name")
     let tabled = words.len > 0 && words[0] == "table"
     let hears = words.len > 0 && words[0] == "hears"
+    let barred = words.len > 0 && words[0] == "bar"
+    // How far its bar is scrolled, and where it was to go in this turn.
+    var shift: int = 0
+    var went = List[int]()
     // How much it was told of its area; and since it slept: how many moves before a press, and how many after it.
     var heard: int = 0
     var ahead: int = -1
@@ -609,6 +626,14 @@ fn main() -> int {
                     ui.title(mut u, "told {heard}, text for {e.path}")
                     continue
                 }
+                if barred && e.kind == ui.SCROLLED_TO {
+                    shift = e.index
+                    (mut went).push(shift)
+                    var all = "{e.path} to"
+                    for to in went { all = all + " {to}" }
+                    ui.title(mut u, all)
+                    continue
+                }
                 if e.kind == ui.MENU {
                     let wrong = ui.open_menu(
                         mut u,
@@ -688,7 +713,7 @@ fn main() -> int {
                 } else if e.kind == ui.PASTED {
                     given = copy e.text
                     ui.title(mut u, "pasted {e.text.len}")
-                } else if (listed || paned || named || sized || hears) &&
+                } else if (listed || paned || named || sized || hears || barred) &&
                     e.kind == ui.TYPED &&
                     e.text == "s" {
                     if hears { ahead = 0 }
@@ -862,6 +887,9 @@ fn main() -> int {
                     describe_panes()
                 } else if hears {
                     describe_area(words.len > 1 && words[1] == "moves")
+                } else if barred {
+                    (mut went).reset()
+                    describe_bar(shift)
                 } else if fielded {
                     describe_field(name)
                 } else if secretive {

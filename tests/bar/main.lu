@@ -1,0 +1,229 @@
+//! A scroll bar without a list: what the user does there tells the program where to go, and the program says where it is.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+const LARGEST: int = 9223372036854775807
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS bar.{name}")
+    } else {
+        print("FAIL bar.{name} (got {got})")
+    }
+}
+
+struct Where {
+    total: int,
+    seen: int,
+    shift: int,
+}
+
+fn of(total: int, seen: int, shift: int) -> Where {
+    Where { total: total, seen: seen, shift: shift }
+}
+
+// A painting at 10 to 70, the bar beside it from 10 to 110 downwards, and a button beside that.
+fn window(w: Where) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 10
+    page.row(mut v, "r", b)
+    page.painted(mut v, "p", "Page", 1, 0, 0, 60, page.FILL)
+    page.hears(mut v, false)
+    page.bar(mut v, "s", "Page", w.total, w.seen, w.shift)
+    page.button(mut v, "b", "Go", true, false)
+    page.end(mut v)
+    v
+}
+
+fn learn(mut h: hands.Hands, w: Where, num: int, den: int, f: letters.Face) -> str {
+    var v = window(w)
+    assert(page.finish(mut v) == "")
+    let s = lay.Scale { num: num, den: den }
+    let t = theme.usual()
+    let places = lay.arrange(v, lay.px(s, 240), lay.px(s, 120), s, t, f)
+    let _moved = hands.learn(mut h, v, places, s, t)
+    "{places[3].at.x},{places[3].at.y} {places[3].at.w}x{places[3].at.h}"
+}
+
+fn told(a: hands.Act) -> str {
+    if a.kind == hands.SCROLLED_TO then return "{a.path} {a.index}"
+    if a.kind == hands.HEARD then return "heard"
+    if a.kind == hands.NOTHING then return "-"
+    "looks"
+}
+
+fn at(mut h: hands.Hands, y: int) -> str {
+    let _new = hands.move_to(mut h, 75, y)
+    told(hands.drag(mut h))
+}
+
+fn press(mut h: hands.Hands) -> str {
+    told(hands.press(mut h, 0, 0))
+}
+
+fn click(mut h: hands.Hands, y: int) -> str {
+    let _there = at(mut h, y)
+    let out = press(mut h)
+    let _up = hands.release(mut h)
+    out
+}
+
+fn wheel(mut h: hands.Hands, notches: int, pixels: int) -> str {
+    told(hands.scroll_track(mut h, notches, pixels))
+}
+
+fn fault(key: str, name: str, in_list: bool) -> str {
+    var v = page.page(theme.STRIP)
+    if in_list { page.list(mut v, "l", "List", 0, -1, 20, page.box(60, 60)) }
+    page.bar(mut v, key, name, 10, 5, 0)
+    if in_list { page.end(mut v) }
+    page.finish(mut v)
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    var h = hands.hands()
+
+    // A tenth of 1000 is in sight, so 100 pixels have a thumb of the least length, which is 28, and 72 to go.
+    let place = learn(mut h, of(1000, 100, 0), 1, 1, f)
+    let _1 = at(mut h, 15)
+    let taken = press(mut h)
+    let half = at(mut h, 53)
+    let same = at(mut h, 53)
+    let _2 = hands.move_to(mut h, 230, 72)
+    let beside = told(hands.drag(mut h))
+    let below = at(mut h, 500)
+    let above = at(mut h, -500)
+    let up = told(hands.release(mut h))
+    let later = at(mut h, 60)
+    check(
+        "drag",
+        "{taken}; {half}; {same}; {beside}; {below}; {above}; {up}; {later}",
+        "looks; /r/s 475; -; /r/s 713; /r/s 900; /r/s 0; looks; -",
+    )
+
+    // The thumb stays in the hand, though the program described another place while it was held.
+    let _3 = learn(mut h, of(1000, 100, 0), 1, 1, f)
+    let _4 = at(mut h, 15)
+    let _5 = press(mut h)
+    let _6 = at(mut h, 53)
+    let _7 = learn(mut h, of(1000, 100, 450), 1, 1, f)
+    let on = at(mut h, 72)
+    let _8 = learn(mut h, of(2000, 100, 675), 1, 1, f)
+    let grown = at(mut h, 34)
+    let _9 = hands.release(mut h)
+    check("drag.described", "{on}; {grown}", "/r/s 713; /r/s 501")
+
+    // By what is in sight, and never past an end.
+    let _10 = learn(mut h, of(1000, 100, 450), 1, 1, f)
+    let down = click(mut h, 105)
+    let _11 = learn(mut h, of(1000, 100, 450), 1, 1, f)
+    let back = click(mut h, 12)
+    let _12 = learn(mut h, of(1000, 400, 500), 1, 1, f)
+    let end = click(mut h, 105)
+    let _13 = learn(mut h, of(1000, 400, 300), 1, 1, f)
+    let begin = click(mut h, 12)
+    check("page", "{down}; {back}; {end}; {begin}", "/r/s 550; /r/s 350; /r/s 600; /r/s 0")
+
+    // Two things before the program describes its page: the second counts from the first. Then the page is the truth again.
+    let _14 = learn(mut h, of(1000, 100, 0), 1, 1, f)
+    let one = click(mut h, 105)
+    let two = click(mut h, 105)
+    let notch = wheel(mut h, 1, 0)
+    let _15 = learn(mut h, of(1000, 100, 30), 1, 1, f)
+    let anew = click(mut h, 105)
+    check("twice", "{one}; {two}; {notch}; {anew}", "/r/s 100; /r/s 200; /r/s 284; /r/s 130")
+
+    let _16 = learn(mut h, of(1000, 100, 200), 1, 1, f)
+    let _17 = at(mut h, 60)
+    let turned = wheel(mut h, -1, 0)
+    let fingers = wheel(mut h, 0, 7)
+    let none = wheel(mut h, 0, 0)
+    let _18 = hands.move_to(mut h, 30, 60)
+    let over_page = wheel(mut h, 1, 0)
+    let _19 = learn(mut h, of(1000, 100, 200), 3, 2, f)
+    let _20 = hands.move_to(mut h, 110, 90)
+    let larger = wheel(mut h, 1, 0)
+    check(
+        "wheel",
+        "{turned}; {fingers}; {none}; {over_page}; {larger}",
+        "/r/s 116; /r/s 123; -; -; /r/s 326",
+    )
+
+    // At an end nothing is told that is not new.
+    let _21 = learn(mut h, of(1000, 100, 900), 1, 1, f)
+    let _22 = at(mut h, 20)
+    let at_end = wheel(mut h, 3, 0)
+    let _23 = learn(mut h, of(1000, 100, 0), 1, 1, f)
+    let at_begin = wheel(mut h, -3, 0)
+    check("ends", "{at_end}; {at_begin}", "-; -")
+
+    // A page that became shorter: it is at its end, and goes back from there.
+    let _24 = learn(mut h, of(1000, 100, 5000), 1, 1, f)
+    let past = click(mut h, 105)
+    let from_end = click(mut h, 12)
+    check("past", "{past}; {from_end}", "looks; /r/s 800")
+
+    // With everything in sight the room is the same, and nothing is to be done there.
+    let full = learn(mut h, of(100, 100, 0), 1, 1, f)
+    let on_full = click(mut h, 60) + " " + wheel(mut h, 1, 0)
+    let over = learn(mut h, of(100, 5000, 20), 1, 1, f)
+    let on_over = click(mut h, 60) + " " + wheel(mut h, 1, 0)
+    check(
+        "whole",
+        "{place == full && full == over} {place}; {on_full}; {on_over}",
+        "true 70,10 8x100; looks -; looks -",
+    )
+
+    // Nothing in sight: the thumb can be taken, and a press beside it goes nowhere.
+    let _25 = learn(mut h, of(1000, 0, 0), 1, 1, f)
+    let nowhere = click(mut h, 105)
+    let _26 = at(mut h, 15)
+    let _27 = press(mut h)
+    let somewhere = at(mut h, 53)
+    let _28 = hands.release(mut h)
+    check("none.seen", "{nowhere}; {somewhere}", "looks; /r/s 528")
+
+    // The largest numbers there are, and numbers below 0. A hundred from the end of so much is less than a pixel, so the thumb still
+    // stands at the end, 72 down, and is taken 23 below its beginning.
+    let _29 = learn(mut h, of(LARGEST, 100, LARGEST), 1, 1, f)
+    let last = click(mut h, 105) + " " + click(mut h, 12)
+    let _30 = at(mut h, 105)
+    let _31 = press(mut h)
+    let to_half = at(mut h, 67)
+    let to_end = at(mut h, 500)
+    let to_begin = at(mut h, -500)
+    let _32 = hands.release(mut h)
+    let _33 = learn(mut h, of(LARGEST, LARGEST - 1, 0), 1, 1, f)
+    let by_one = click(mut h, 60) + " " + wheel(mut h, 1, 0)
+    let _34 = learn(mut h, of(-5, -7, -9), 1, 1, f)
+    let negative = click(mut h, 60) + " " + wheel(mut h, 1, 0)
+    check(
+        "largest",
+        "{last}; {to_half}; {to_end}; {to_begin}; {by_one}; {negative}",
+        "looks /r/s {LARGEST - 200}; /r/s 4355481239625866306; /r/s {LARGEST - 100}; /r/s 0; looks /r/s 1; looks -",
+    )
+
+    // The keyboard stays where it was, and Tab goes past.
+    let _35 = learn(mut h, of(1000, 100, 0), 1, 1, f)
+    hands.give(mut h, "/r/p")
+    let _36 = click(mut h, 105)
+    let stays = hands.touch(h)
+    let _37 = hands.key(mut h, hands.TAB, 0, false)
+    let next = hands.touch(h)
+    check("keyboard", "{stays.focused} {next.focused}", "/r/p /r/b")
+
+    check(
+        "fault",
+        "{fault("", "Page", false)}; {fault("s", "", false)}; {fault("s", "Page", true)}",
+        "/#0: a control without a key; /s: a control without a name; /l/s: a list holds only rows",
+    )
+    letters.end(take f)
+    print("DONE bar")
+    0
+}

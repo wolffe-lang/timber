@@ -253,6 +253,36 @@ wait title scroll /in/area 0,-1 with 2
 up ctrl
 '''
 
+# A scroll bar without a list: 80 points long, so its thumb of 28 has 52 to go. It goes with the pointer also beside the bar. The
+# second notch comes before the first was described, and counts from it.
+[[row]]
+name = "window.bar"
+run = ["bar"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+point 216 25
+press left
+point 216 51
+wait title /in/bar to 450
+wait answered
+point 100 77
+wait title /in/bar to 900
+wait answered
+release left
+wait answered
+point 216 30
+wheel 1
+wait title /in/bar to 816
+wait answered
+type s
+pause 60
+wheel 1
+wheel 1
+wait title /in/bar to 732 648
+'''
+
 # Nobody asked for moves, so none is told. The press gives the area the keyboard, and the letter comes with its path.
 [[row]]
 name = "window.hear.quiet"
