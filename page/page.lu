@@ -442,8 +442,10 @@ pub fn row(mut v: Page, key: str, b: Box) {
 /// Begin a row that leaves out some of its middle when it is too narrow. What is said in it has the numbers 0, 1 and so on: those
 /// before `first` always stay, and the last one too. Of the others the earliest go, as few as needed, and a button `…` stands in
 /// their place. A press on that is a MENU with the path of the row, `index` the first one left out and `wide` how many.
-pub fn folding(mut v: Page, key: str, _first: int, b: Box) {
+pub fn folding(mut v: Page, key: str, first: int, b: Box) {
+    let at = v.nodes.len
     begin(mut v, ROW, key, b)
+    v.nodes[at].fold = if first < 0 then 0 else first
 }
 
 /// Whether this is the sign of a row that leaves some of its middle out.
