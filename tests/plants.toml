@@ -2743,3 +2743,11 @@ within = "pub fn finish("
 edits = [["if !sign { inside[up] = nth + 1 }", "inside[up] = nth + 1"]]
 families = ["fold"]
 red = ["fold.again"]
+
+[[plant]]
+name = "let a dialog leave its Cancel out"
+file = "page/page.lu"
+within = "pub fn finish("
+edits = [["(path == cancel || v.nodes[i].usual) && may_go(v, i)", "v.nodes[i].usual && may_go(v, i)"]]
+families = ["fold"]
+red = ["fold.dialog"]
