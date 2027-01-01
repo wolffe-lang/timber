@@ -1879,6 +1879,30 @@ families = ["window"]
 red = ["window.look.own"]
 
 [[plant]]
+name = "show the name of a button beside its icon"
+file = "marks/marks.lu"
+within = "fn of_button("
+edits = [["        of_icon(mut p, shown, o, s, mut k)\n", "        of_icon(mut p, shown, o, s, mut k)\n        let over_it = letters.fit(f, n.text, size, o.at.w, false)\n        write(mut p, f, over_it, size, o.at.x, o.at.y, o.clip, colour(s, ink))\n"]]
+families = ["scenes"]
+red = ["scenes.icon-buttons-dark-1", "scenes.icon-buttons-dark-2", "scenes.icon-buttons-light-1", "scenes.icon-buttons-light-2"]
+
+[[plant]]
+name = "show the icon of a button that is off as if it were on"
+file = "marks/marks.lu"
+within = "fn of_button("
+edits = [["shown.ink = ink", "shown.ink = theme.TEXT"]]
+families = ["scenes"]
+red = ["scenes.icon-buttons-dark-1", "scenes.icon-buttons-dark-2", "scenes.icon-buttons-light-1", "scenes.icon-buttons-light-2"]
+
+[[plant]]
+name = "take a button with an icon and no name"
+file = "page/page.lu"
+within = "pub fn finish("
+edits = [["            if v.nodes[i].text == \"\" then return \"{path}: a control without a name\"", "            if v.nodes[i].text == \"\" && v.nodes[i].icon == \"\" then return \"{path}: a control without a name\""]]
+families = ["page"]
+red = ["page.wrong.icon.no.name"]
+
+[[plant]]
 name = "press the button that destroys from anywhere"
 file = "page/page.lu"
 within = "pub fn danger("
