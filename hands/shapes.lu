@@ -1,0 +1,8 @@
+// What shape the pointer has.
+
+use timber.page
+
+/// The shape of the pointer where it is now.
+pub fn shape(_h: Hands) -> int {
+    page.ARROW
+}
