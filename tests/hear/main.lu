@@ -1,0 +1,258 @@
+//! What an area hears of the pointer and the keys: a painting and a drawing that are to hear, and some that are not.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS hear.{name}")
+    } else {
+        print("FAIL hear.{name} (got {got})")
+    }
+}
+
+struct Wish {
+    // Whether the areas hear at all, and moves; whether the painting is there; and whether a dialog holds one.
+    hears: bool,
+    moves: bool,
+    painting: bool,
+    dialog: bool,
+}
+
+// A painting at 10 to 70 with its pixel 5, 7 at the corner, a drawing at 80 to 140, and a button at 150; all at 10 to 50 from above.
+fn window(w: Wish) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 10
+    b.gap = 10
+    page.row(mut v, "r", b)
+    if w.painting {
+        page.painted(mut v, "p", "Painting", 1, 5, 7, 60, 40)
+        if w.hears { page.hears(mut v, w.moves) }
+    } else {
+        page.space(mut v, 60)
+    }
+    page.drawing(mut v, "d", "Drawing", 60, 40)
+    if w.hears { page.hears(mut v, w.moves) }
+    page.shape(mut v, "s", 0, 0, 640, 640, 0, theme.TEXT)
+    page.end(mut v)
+    page.button(mut v, "b", "Go", true, true)
+    page.end(mut v)
+    if w.dialog {
+        page.dialog(mut v, "ask", "Ask", "no", 120, false)
+        page.painted(mut v, "q", "Inside", 1, 0, 0, 60, 20)
+        page.hears(mut v, false)
+        page.button(mut v, "no", "No", true, false)
+        page.button(mut v, "yes", "Yes", true, true)
+        page.end(mut v)
+    }
+    v
+}
+
+fn usual() -> Wish {
+    Wish { hears: true, moves: false, painting: true, dialog: false }
+}
+
+fn learn(mut h: hands.Hands, w: Wish, num: int, den: int, f: letters.Face) {
+    var v = window(w)
+    assert(page.finish(mut v) == "")
+    let s = lay.Scale { num: num, den: den }
+    let t = theme.usual()
+    let places = lay.arrange(v, lay.px(s, 240), lay.px(s, 120), s, t, f)
+    let _moved = hands.learn(mut h, v, places, s, t)
+}
+
+fn told(a: hands.Act) -> str {
+    let hows = ["press", "drag", "release", "move", "leave", "undone"]
+    if a.kind == hands.HEARD then return "{hows[a.how]} {a.path} {a.x},{a.y} {a.index} {a.presses}"
+    if a.kind == hands.SCROLLED then return "scroll {a.path} {a.x},{a.y} {a.how},{a.index}"
+    if a.kind == hands.KEYED then return "key {a.path}"
+    if a.kind == hands.PRESSED then return "pressed {a.path}"
+    if a.kind == hands.NOTHING then return "-"
+    if a.kind == hands.UNUSED then return "unused"
+    if a.kind == hands.ASKED then return "menu {a.path}"
+    "looks"
+}
+
+fn at(mut h: hands.Hands, x: int, y: int) -> str {
+    let _new = hands.move_to(mut h, x, y)
+    told(hands.drag(mut h))
+}
+
+fn press(mut h: hands.Hands, time: int) -> str {
+    told(hands.press(mut h, 0, time * 1000000))
+}
+
+fn key(mut h: hands.Hands, symbol: int) -> str {
+    told(hands.key(mut h, symbol, 0, false))
+}
+
+fn focus(h: hands.Hands) -> str {
+    let t = hands.touch(h)
+    t.focused + (if t.ringed then "*" else "")
+}
+
+fn fault() -> str {
+    var v = page.page(theme.STRIP)
+    page.button(mut v, "b", "Go", true, false)
+    page.hears(mut v, false)
+    page.finish(mut v)
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    var h = hands.hands()
+    learn(mut h, usual(), 1, 1, f)
+    let _1 = at(mut h, 12, 13)
+    let first = press(mut h, 0)
+    check("painting", "{first}; {focus(h)}", "press /r/p 7,10 0 1; /r/p")
+    let out = at(mut h, 3, -20)
+    let same = at(mut h, 3, -20)
+    let over = at(mut h, 155, 20)
+    let up = told(hands.release(mut h))
+    check(
+        "drag",
+        "{out}; {same}; {over}; {up}",
+        "drag /r/p -2,-23 0 1; -; drag /r/p 150,17 0 1; release /r/p 150,17 0 1",
+    )
+
+    let _2 = at(mut h, 90, 30)
+    let one = press(mut h, 1000)
+    let _3 = hands.release(mut h)
+    let two = press(mut h, 1200)
+    let _4 = hands.release(mut h)
+    let three = press(mut h, 1400)
+    let _5 = hands.release(mut h)
+    let four = press(mut h, 1500)
+    let _6 = hands.release(mut h)
+    check(
+        "presses",
+        "{one}; {two}; {three}; {four}",
+        "press /r/d 640,1280 0 1; press /r/d 640,1280 0 2; press /r/d 640,1280 0 3; press /r/d 640,1280 0 1",
+    )
+    let slow = press(mut h, 2000)
+    let _7 = hands.release(mut h)
+    let _8 = at(mut h, 95, 30)
+    let far = press(mut h, 2100)
+    let _9 = hands.release(mut h)
+    check("presses.apart", "{slow}; {far}", "press /r/d 640,1280 0 1; press /r/d 960,1280 0 1")
+
+    // At 3/2 the painting is at 15 to 105 and the drawing at 120: a pixel is two thirds of a point.
+    learn(mut h, usual(), 3, 2, f)
+    let _10 = at(mut h, 20, 20)
+    let in_painting = press(mut h, 9000)
+    let _11 = hands.release(mut h)
+    let _12 = at(mut h, 121, 16)
+    let in_drawing = press(mut h, 9900)
+    let _13 = at(mut h, 119, 14)
+    let _14 = hands.release(mut h)
+    let (x, y) = hands.place_at(h, "/r/d")
+    check(
+        "scale",
+        "{in_painting}; {in_drawing}; {x},{y}",
+        "press /r/p 10,12 0 1; press /r/d 42,42 0 1; -43,-43",
+    )
+
+    learn(mut h, usual(), 1, 1, f)
+    let _15 = at(mut h, 20, 20)
+    let _16 = press(mut h, 20000)
+    let undone = key(mut h, hands.ESCAPE)
+    let after = at(mut h, 30, 20)
+    let nothing = told(hands.release(mut h))
+    check("escape", "{undone}; {after}; {nothing}", "undone /r/p 15,17 0 1; -; -")
+
+    // Gone from the page while the button is down.
+    let _17 = press(mut h, 30000)
+    var gone = usual()
+    gone.painting = false
+    learn(mut h, gone, 1, 1, f)
+    let moved = at(mut h, 22, 20)
+    let late = told(hands.release(mut h))
+    check("gone", "{moved}; {late}", "-; -")
+
+    learn(mut h, usual(), 1, 1, f)
+    let silent = at(mut h, 21, 20) + at(mut h, 200, 90)
+    var eager = usual()
+    eager.moves = true
+    learn(mut h, eager, 1, 1, f)
+    let into = at(mut h, 20, 20)
+    let still = at(mut h, 20, 20)
+    let across = at(mut h, 85, 20)
+    let away = at(mut h, 200, 90)
+    let back = at(mut h, 20, 21)
+    let _18 = hands.leave(mut h)
+    let left = told(hands.leave_area(mut h))
+    check(
+        "moves",
+        "{silent}; {into}; {still}; {across}; {away}; {back}; {left}",
+        "--; move /r/p 15,17 -1 0; -; move /r/d 320,640 -1 0; leave /r/d 7680,5120 -1 0; move /r/p 15,18 -1 0; leave /r/p 15,18 -1 0",
+    )
+
+    learn(mut h, usual(), 1, 1, f)
+    let _19 = at(mut h, 20, 20)
+    let wheel = told(hands.scroll_area(mut h, 0, -2, 0, 0))
+    let little = told(hands.scroll_area(mut h, 0, 0, 100, 200))
+    let more = told(hands.scroll_area(mut h, 0, 0, 100, 200))
+    let _20 = at(mut h, 160, 20)
+    let beside = told(hands.scroll_area(mut h, 0, 1, 0, 0))
+    check(
+        "scroll",
+        "{wheel}; {little}; {more}; {beside}",
+        "scroll /r/p 0,0 0,-2; -; scroll /r/p 0,1 0,0; -",
+    )
+
+    let _21 = at(mut h, 20, 20)
+    let middle = told(hands.press_middle(mut h, 40000))
+    let other = press(mut h, 40001) + told(hands.release(mut h))
+    let middle_up = told(hands.release_middle(mut h))
+    let _22 = at(mut h, 160, 20)
+    let on_button = told(hands.press_middle(mut h, 50000))
+    check(
+        "middle",
+        "{middle}; {other}; {middle_up}; {on_button}",
+        "press /r/p 15,17 2 1; --; release /r/p 15,17 2 1; -",
+    )
+
+    let _23 = at(mut h, 90, 30)
+    let menu = told(hands.press_other(mut h))
+    let (menu_x, menu_y) = hands.place_at(h, "/r/d")
+    check("menu", "{menu} {menu_x},{menu_y}; {focus(h)}", "menu /r/d 640,1280; /r/d")
+
+    // Tab goes on, and everything else is the area's, Enter and Space too.
+    hands.give(mut h, "/r/p")
+    let _24 = key(mut h, hands.TAB)
+    let on_drawing = focus(h)
+    let keys = "{key(mut h, hands.ENTER)}, {key(mut h, 32)}, {key(mut h, hands.ESCAPE)}, {key(mut h, hands.DOWN)}, {told(hands.types(h))}"
+    let _25 = key(mut h, hands.TAB)
+    let on_go = focus(h)
+    let go = key(mut h, hands.ENTER)
+    check(
+        "keys",
+        "{on_drawing}; {keys}; {on_go} {go}",
+        "/r/d*; key /r/d, key /r/d, key /r/d, key /r/d, key /r/d; /r/b* pressed /r/b",
+    )
+
+    var asks = usual()
+    asks.dialog = true
+    learn(mut h, asks, 1, 1, f)
+    hands.give(mut h, "/ask/q")
+    let enter = key(mut h, hands.ENTER)
+    let escape = key(mut h, hands.ESCAPE)
+    check("dialog", "{enter}; {escape}", "key /ask/q; pressed /ask/no")
+
+    var deaf = hands.hands()
+    var quiet = usual()
+    quiet.hears = false
+    learn(mut deaf, quiet, 1, 1, f)
+    let _26 = at(mut deaf, 20, 20)
+    let none = press(mut deaf, 0)
+    let _27 = key(mut deaf, hands.TAB)
+    check("deaf", "{none}; {focus(deaf)}", "-; /r/b*")
+    check("fault", fault(), "only a drawing or a painting hears")
+    letters.end(take f)
+    print("DONE hear")
+    0
+}

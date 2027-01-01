@@ -59,6 +59,23 @@ fn paintings() -> Scene {
     Scene { v: v, wide: 145, high: 40, touch: marks.untouched() }
 }
 
+// The keyboard is at a painting, which shows it with the ring of a button; the drawing beside it has none.
+fn hear_ring() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.row(mut v, "in", inner(8, 8))
+    page.painted(mut v, "page", "Page", 1, 0, 0, 15, 10)
+    page.hears(mut v, false)
+    page.drawing(mut v, "graph", "Graph", 30, 20)
+    page.hears(mut v, true)
+    page.shape(mut v, "all", 0, 0, 64 * 30, 64 * 20, 0, theme.TILE)
+    page.end(mut v)
+    page.end(mut v)
+    var t = marks.untouched()
+    t.focused = "/in/page"
+    t.ringed = true
+    Scene { v: v, wide: 69, high: 36, touch: t }
+}
+
 // The window of tests/window with `painted`, when all is painted.
 fn painted_window() -> Scene {
     var v = page.page(theme.STRIP)
@@ -641,7 +658,7 @@ fn show_at(name: str, scene: Scene, dark: bool, s: lay.Scale, label: str, font: 
     }
     // The live window holds corners up to 48 pixels; the choice ring already needs 18 at scale 2.
     var k = draw.tools(48)?
-    if name == "painted" || name == "window-painted" { hand_over(mut k)? }
+    if name == "painted" || name == "window-painted" || name == "hear-ring" { hand_over(mut k)? }
     var files = icons.none()
     // Only these windows have the pictures there are; the others show what is drawn for one that is missing.
     if name == "files" ||
@@ -870,6 +887,7 @@ fn main() -> !int {
             let _drawing = show("drawing", drawing(), dark, scale)?
             let _cut = show("drawing-cut", drawing_cut(), dark, scale)?
             let _painted = show("painted", paintings(), dark, scale)?
+            let _hears = show("hear-ring", hear_ring(), dark, scale)?
             let _window = show("window-painted", painted_window(), dark, scale)?
             let _tall = show("tall", tall(scale), dark, scale)?
             let _c = show("pressed", pressed(), dark, scale)?

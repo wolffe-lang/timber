@@ -40,6 +40,10 @@
 //! asked to. `p` paints the next square and says nothing but where; `u` does so twice in one turn. After a letter the window is
 //! mostly to be described, for the key's release comes behind it: `k` waits until that is done, and paints then. `h` keeps the
 //! picture, and says what `show` thinks of that; `r` returns it. `d` ends it and shows a new one with all squares.
+//! With `hears` its window is a drawing of 200 by 60 points that hears, 20 points in, and it says in its title what it was told of it
+//! last; with `hears moves` also moves with no button down. `n` says how much it was told of. `s` makes it sleep, and after that it
+//! says whether a press and the moves around it came in their order, and where the press and the last move were. With `long` at the
+//! end it sleeps for two seconds, and with `still` it says only that.
 //! With `sized` it says in its title what size it wished for, and for which one it described its window last; and "wrong", from then
 //! on, if that was ever not the size for which the window was laid out. `s` makes it sleep there too.
 //! With `list` its window is a list of a thousand rows, and it says in its title what was selected or opened. There `s` makes
@@ -336,6 +340,19 @@ fn fit_painting(mut u: ui.Ui, number: int, painted: int) -> () ! pigment.BitmapE
     }
 }
 
+fn describe_area(moves: bool) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.FILL)
+    b.pad = 20
+    page.column(mut v, "in", b)
+    page.drawing(mut v, "area", "Area", 200, 60)
+    page.hears(mut v, moves)
+    page.shape(mut v, "all", 0, 0, 64 * 200, 64 * 60, 0, theme.TILE)
+    page.end(mut v)
+    page.end(mut v)
+    v
+}
+
 // Whether the page that was shown last is as large as this, but for less than a point.
 fn is_laid_out(u: ui.Ui, s: lay.Size) -> bool {
     let r = ui.pixels_of(u, "")
@@ -383,6 +400,16 @@ fn main() -> int {
     var word = edit.secret(11)
     var name = edit.edit("name")
     let tabled = words.len > 0 && words[0] == "table"
+    let hears = words.len > 0 && words[0] == "hears"
+    // How much it was told of its area; and since it slept: how many moves before a press, and how many after it.
+    var heard: int = 0
+    var ahead: int = -1
+    var behind: int = -1
+    // How often the window was described when that press was told, and whether it was once more before the next move was.
+    var at_press: int = 0
+    var pressed_x: int = 0
+    var pressed_y: int = 0
+    var is_held = true
     let sized = words.len > 0 && words[0] == "sized"
     let wished = ui.extent_of(u)
     var is_right = true
@@ -530,6 +557,58 @@ fn main() -> int {
                     ui.title(mut u, all)
                     continue
                 }
+                if hears && e.kind == ui.POINTED {
+                    let hows = ["press", "drag", "release", "move", "leave", "undone"]
+                    heard += 1
+                    if ahead < 0 && words[words.len - 1] == "still" { continue }
+                    if ahead < 0 {
+                        ui.title(
+                            mut u,
+                            "{hows[e.how]} {e.path} {e.x / 64},{e.y / 64} by {e.index}, {e.presses}, with {e.modifiers}",
+                        )
+                    } else if e.how == ui.PRESS {
+                        behind = 0
+                        at_press = described
+                        pressed_x = e.x / 64
+                        pressed_y = e.y / 64
+                    } else if e.how == ui.MOVE && behind < 0 {
+                        ahead += 1
+                    } else if e.how == ui.DRAG {
+                        if behind == 0 && described == at_press { is_held = false }
+                        behind += 1
+                    } else if e.how == ui.RELEASE {
+                        print("moves {ahead} and {behind}")
+                        ui.title(
+                            mut u,
+                            "{if !is_held then "at once" else if ahead > 0 && behind > 0 then "in order" else "{ahead} and {behind}"} from {pressed_x},{pressed_y} to {e.x / 64},{e.y / 64}",
+                        )
+                        ahead = -1
+                        behind = -1
+                    }
+                    continue
+                }
+                if hears && e.kind == ui.SCROLLED {
+                    heard += 1
+                    ui.title(
+                        mut u,
+                        "scroll {e.path} {e.notches_x},{e.notches_y} with {e.modifiers}",
+                    )
+                    continue
+                }
+                if hears &&
+                    (e.kind == ui.KEY || e.kind == ui.MENU) &&
+                    e.path != "" &&
+                    e.symbol < 32 {
+                    ui.title(
+                        mut u,
+                        "menu {e.path} {e.x / 64},{e.y / 64} {if e.by_key then "by key" else "by pointer"}",
+                    )
+                    continue
+                }
+                if hears && e.kind == ui.TYPED && e.text == "n" {
+                    ui.title(mut u, "told {heard}, text for {e.path}")
+                    continue
+                }
                 if e.kind == ui.MENU {
                     let wrong = ui.open_menu(
                         mut u,
@@ -609,11 +688,14 @@ fn main() -> int {
                 } else if e.kind == ui.PASTED {
                     given = copy e.text
                     ui.title(mut u, "pasted {e.text.len}")
-                } else if (listed || paned || named || sized) &&
+                } else if (listed || paned || named || sized || hears) &&
                     e.kind == ui.TYPED &&
                     e.text == "s" {
+                    if hears { ahead = 0 }
                     at_sleep = described
-                    time.sleep(time.millis(400))
+                    time.sleep(
+                        time.millis(if hears && words[words.len - 1] == "long" then 2000 else 400),
+                    )
                 } else if paned && (e.kind == ui.KEY || e.kind == ui.PICKED) {
                     let what = if e.kind == ui.PICKED then "press" else "{e.symbol}"
                     told = told + "{what} {side_of(u)}, "
@@ -778,6 +860,8 @@ fn main() -> int {
                     describe_names(names, chosen)
                 } else if paned {
                     describe_panes()
+                } else if hears {
+                    describe_area(words.len > 1 && words[1] == "moves")
                 } else if fielded {
                     describe_field(name)
                 } else if secretive {

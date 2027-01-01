@@ -218,6 +218,74 @@ resize 400 200
 wait title wished 240x120, now 400x200
 '''
 
+# An area that hears: where in it, with which button, and what is held. Out of the area the drag goes on.
+[[row]]
+name = "window.hear.drag"
+run = ["hears"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+point 30 40
+press left
+wait title press /in/area 10,20 by 0, 1, with 0
+point 45 60
+wait title drag /in/area 25,40 by 0, 1, with 0
+point 5 110
+wait title drag /in/area -15,90 by 0, 1, with 0
+release left
+wait title release /in/area -15,90 by 0, 1, with 0
+'''
+
+[[row]]
+name = "window.hear.scroll"
+run = ["hears"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+point 30 40
+wheel -2
+wait title scroll /in/area 0,2 with 0
+down ctrl
+wheel 1
+wait title scroll /in/area 0,-1 with 2
+up ctrl
+'''
+
+# Nobody asked for moves, so none is told. The press gives the area the keyboard, and the letter comes with its path.
+[[row]]
+name = "window.hear.quiet"
+run = ["hears"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+point 30 40
+point 40 40
+point 50 40
+click
+wait title release /in/area 30,20 by 0, 1, with 0
+point 60 40
+point 70 40
+type n
+wait title told 2, text for /in/area
+'''
+
+[[row]]
+name = "window.hear.menu"
+run = ["hears"]
+steps = '''
+wait windows 1
+resize 240 120
+wait size 240 120
+point 50 60
+click right
+wait title menu /in/area 30,40 by pointer
+key shift+f10
+wait title menu /in/area 0,0 by key
+'''
+
 # The desktop turns light and dark again at the same size, and the window with it.
 [[row]]
 name = "window.look"

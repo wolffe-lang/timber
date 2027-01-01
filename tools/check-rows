@@ -696,11 +696,18 @@ def window(server, wanted, quiet, failures):
     turns = ["type p\npause 4\n"] * 1600
     painted = ("limit 60000\nwait windows 1\nresize 240 120\nwait size 240 120\n" + large + "".join(turns[:400]) + "wait answered\n" + stand(1) + "".join(turns[400:])
                + "wait answered\n" + stand(2))
+    # And one that hears every move, and sleeps while a hundred come one by one, with a press between them: nothing of them stays.
+    def flood(n):
+        some = lambda button: "".join(f"point {21 + k % 190} {30 + k % 40}\npause 1\n" for k in range(100)) + button
+        return f"type s\npause 60\n{some('press left')}\n{some('point 50 40')}\nrelease left\nwait title in order from 100,29 to 30,20\nwait answered\npoint {100 + n} 40\n"
+    flooded = ("limit 60000\nwait windows 1\nresize 240 120\nwait size 240 120\npoint 30 40\nclick\n" + large + "".join(flood(n) for n in range(3)) + stand(1)
+               + "".join(flood(n) for n in range(5)) + stand(2))
     used = []
     for name, more, there, does in (("window.steady.used", [], "", steps), ("window.steady.own", ["poll"], "", steps),
                                     ("window.steady.font", [], fonts, steps), ("window.steady.copy", ["list"], "", copied),
                                     ("window.steady.menu", ["list"], "", opened),
-                                    ("window.steady.painted", ["painted"], "", painted)):
+                                    ("window.steady.painted", ["painted"], "", painted),
+                                    ("window.hear.flood", ["hears", "moves", "still"], "", flooded)):
         at = place()
         os.mkfifo(at / "home" / "gate")
         used.append((name, at, play(at, does, *more, fonts=there), []))
@@ -712,7 +719,7 @@ def window(server, wanted, quiet, failures):
         finish(host)
         woke = [int(n) for n in re.findall(r"^woke (\d+)$", (at / "said").read_text(), re.M)]
         # So many that what a wake leaves behind would show. A slow machine takes several moves in at once.
-        often = len(woke) == 2 and woke[1] - woke[0] >= 400
+        often = len(woke) == 2 and (woke[1] - woke[0] >= 400 or name.endswith("flood"))
         # And what it holds at the display server is no more than before, but for what is under way. An object that is left behind takes
         # too little memory to be seen in that.
         holds = [int(n) for n in re.findall(r"^holds (\d+)$", (at / "said").read_text(), re.M)]
@@ -721,6 +728,28 @@ def window(server, wanted, quiet, failures):
         if not quiet:
             print(f"NOTE {name}: woke {woke} times, holds {holds} objects")
         shutil.rmtree(at, ignore_errors=True)
+
+    # A program sleeps while more moves come than its line holds. The server then puts a newer one in the place of an older one, but never
+    # past the press or the release: those come where the pointer was, and the moves around them in order. The row counts what the
+    # program was told, for with nothing merged it would not have met the case.
+    at = place()
+    many = 20000
+    moved = "".join(f"point {21 + k % 190} {30 + k % 40}\n" for k in range(many))
+    last = f"{(many - 1) % 190 + 1},{(many - 1) % 40 + 10}"
+    steps = f"wait windows 1\nresize 240 120\nwait size 240 120\npoint 30 40\nclick\ntype s\npause 60\n{moved}press left\n{moved}point 50 40\nrelease left\n"
+    host = play(at, steps + f"wait title in order from {last} to 30,20\n", "hears", "moves", "long")
+    try:
+        code = host.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        code = "no end after 60 s"
+    finish(host)
+    got = re.search(r"^moves (\d+) and (\d+)$", (at / "said").read_text(), re.M)
+    told = [int(x) for x in got.groups()] if got else []
+    merged = told and max(told) < many
+    say("window.hear.merged", "" if code == 0 and merged else f"exit {code}, told {told} of {many} {(at / 'said').read_text()}")
+    if not quiet:
+        print(f"NOTE window.hear.merged: told {told} of twice {many}")
+    shutil.rmtree(at, ignore_errors=True)
 
     # The server is killed under it. A program that is told so ends within two seconds. One that does not listen may go on, but
     # not spin; nor may one that was asked for the missing rows of its list and does not say them. A window that rests needs
