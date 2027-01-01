@@ -173,6 +173,10 @@ struct Spot {
     corner_x: int,
     corner_y: int,
     moves: bool,
+    // Of a bar without a list: how long all is, how much is in sight, and how much is above that.
+    total: int,
+    part: int,
+    shift: int,
 }
 
 // What is in a row or in a cell of a grid. In a grid only this can be pressed; in a row all can, but beside it a drag draws a
@@ -413,7 +417,11 @@ fn is_stop(kind: int) -> bool {
 
 // What the pointer can press.
 fn is_control(kind: int) -> bool {
-    is_stop(kind) || kind == page.BAR || kind == page.HEAD || kind == page.OPTION
+    is_stop(kind) ||
+        kind == page.BAR ||
+        kind == page.TRACK ||
+        kind == page.HEAD ||
+        kind == page.OPTION
 }
 
 fn enabled(n: page.Node) -> bool {
@@ -737,6 +745,9 @@ pub fn learn(
             corner_x: if kind == page.PAINTED then v.numbers[v.nodes[i].from] else 0,
             corner_y: if kind == page.PAINTED then v.numbers[v.nodes[i].from + 1] else 0,
             moves: v.nodes[i].moves,
+            total: if kind == page.TRACK then v.numbers[v.nodes[i].from] else 0,
+            part: if kind == page.TRACK then v.numbers[v.nodes[i].from + 1] else 0,
+            shift: if kind == page.TRACK then v.numbers[v.nodes[i].from + 2] else 0,
         })
     }
     let blocked = v.modal >= 0 && v.nodes[v.modal].dangerous && h.cancel < 0
@@ -889,6 +900,10 @@ pub fn move_to(mut h: Hands, x: int, y: int) -> bool {
         // The thumb goes with the pointer, even beside the bar.
         let i = find(h, h.pressed)
         if i < 0 then return false
+        // Of a bar without a list the program moves it: `drag` tells that.
+        if h.spots[i].kind == page.TRACK {
+            return hit(h) != before
+        }
         let list = h.spots[i].list
         let total = lines_of(h, i) * h.spots[i].row
         let at = y - h.spots[i].top - h.grip
@@ -993,6 +1008,7 @@ pub fn drag(mut h: Hands) -> Act {
     if h.pressed.len == 0 || area_at(h, h.pressed) >= 0 then return move_in_area(mut h)
     let field = find(h, h.pressed)
     if field >= 0 && h.spots[field].kind == page.FIELD then return placed(h, field, true)
+    if field >= 0 && h.spots[field].kind == page.TRACK then return drag_track(mut h, field)
     if field >= 0 && h.may_frame then return draw_frame(mut h, field)
     if h.column < 0 then return act(NOTHING)
     let heads = find(h, h.pressed)
@@ -1323,6 +1339,7 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
         press_bar(mut h, over)
         return act(LOOKS)
     }
+    if h.spots[over].kind == page.TRACK then return press_track(mut h, over)
     // The list keeps the keyboard while it is sorted.
     if h.spots[over].kind == page.HEAD {
         return act(LOOKS)
@@ -1376,7 +1393,11 @@ pub fn release(mut h: Hands) -> Act {
             act(LOOKS)
         }
     }
-    if h.spots[over].kind == page.BAR || h.spots[over].kind == page.FIELD then return act(LOOKS)
+    if h.spots[over].kind == page.BAR ||
+        h.spots[over].kind == page.TRACK ||
+        h.spots[over].kind == page.FIELD {
+        return act(LOOKS)
+    }
     if h.spots[over].kind == page.OPTION {
         let group = h.spots[over].list
         let index = h.spots[over].index

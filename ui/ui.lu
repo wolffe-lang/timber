@@ -119,6 +119,10 @@ pub const POINTED: int = 21
 /// An area that hears was scrolled: by `notches_x` and `notches_y` of a wheel, or by `x` and `y` pixels. Right and down are above 0.
 pub const SCROLLED: int = 22
 
+/// A scroll bar without a list, `path`, is to go to `index`, in the unit that the program described it in. Its thumb goes there when
+/// the program describes its page with that, and not before.
+pub const SCROLLED_TO: int = 23
+
 /// Of POINTED: a button went down.
 pub const PRESS: int = 0
 
@@ -1131,6 +1135,7 @@ fn told(act: int) -> int {
     if act == hands.EDITED then return EDITED
     if act == hands.SUBMITTED then return SUBMITTED
     if act == hands.FRAMED then return FRAMED
+    if act == hands.SCROLLED_TO then return SCROLLED_TO
     if act == hands.CANCELLED then CANCELLED else NOTHING
 }
 
@@ -1213,9 +1218,9 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         }
         let parts = if wheel then 0 else u.parts + m.y
         u.parts = parts % PARTS
-        if hands.scroll(mut u.hands, if wheel then m.notches_y else 0, parts / PARTS) {
-            u.wants = true
-        }
+        let notches = if wheel then m.notches_y else 0
+        if hands.scroll(mut u.hands, notches, parts / PARTS) { u.wants = true }
+        if a.kind == hands.NOTHING { a = hands.scroll_track(mut u.hands, notches, parts / PARTS) }
     } else if e.kind == horizon.KEYBOARD_ENTER {
         let m = horizon.as_keyboard_enter(e) else return plain(NOTHING)
         if m.surface.id != u.sheet.surface.id then return plain(NOTHING)
