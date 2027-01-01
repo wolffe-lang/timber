@@ -48,7 +48,7 @@ file = "icons/icons.lu"
 within = "pub fn find("
 edits = [["points <= small", "points < small"]]
 families = ["icons"]
-red = ["icons.find.style", "icons.find.theme.style", "icons.set.files"]
+red = ["icons.find.style", "icons.find.theme.style", "icons.set.files", "icons.set.programs"]
 
 [[plant]]
 name = "accept a key that stands twice"
