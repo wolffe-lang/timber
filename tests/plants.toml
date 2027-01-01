@@ -2622,3 +2622,43 @@ within = "pub fn thumb_of("
 edits = [["larger(smaller(shift, most), 0)", "larger(shift, 0)"]]
 families = ["scenes"]
 red = ["scenes.bars-dark-1", "scenes.bars-dark-2", "scenes.bars-light-1", "scenes.bars-light-2"]
+
+[[plant]]
+name = "give the pointer its shape at every turn"
+file = "ui/ui.lu"
+within = "fn follow_shape("
+edits = [["    if now == u.shape then return\n", ""]]
+families = ["window"]
+red = ["window.shape"]
+
+[[plant]]
+name = "forget that the pointer comes back as an arrow"
+file = "ui/ui.lu"
+within = "fn felt("
+edits = [["        u.shape = page.ARROW\n", ""]]
+families = ["window"]
+red = ["window.shape"]
+
+[[plant]]
+name = "change the pointer in the middle of a drag"
+file = "hands/shapes.lu"
+within = "pub fn shape("
+edits = [["h.pressed.len > 0", "h.pressed.len > 0 && h.column >= 0"]]
+families = ["shape"]
+red = ["shape.drag", "shape.described"]
+
+[[plant]]
+name = "show no pointer for the edge of a column"
+file = "hands/shapes.lu"
+within = "pub fn shape("
+edits = [["if heads >= 0 then return", "if heads >= 0 && h.column >= 0 then return"]]
+families = ["shape"]
+red = ["shape.edge"]
+
+[[plant]]
+name = "show the edge of a column behind a dialog"
+file = "hands/hands.lu"
+within = "fn edge_under("
+edits = [["if !h.spots[i].enabled ||\n            h.spots[i].kind != page.HEADS", "if h.spots[i].kind != page.HEADS"]]
+families = ["shape"]
+red = ["shape.dialog"]
