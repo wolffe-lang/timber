@@ -113,6 +113,36 @@ pub const PAINTED: int = 26
 /// A scroll bar for what the program scrolls itself.
 pub const TRACK: int = 27
 
+/// No pointer is seen. This and the next nine are shapes for `pointer`.
+pub const HIDDEN: int = 0
+
+/// The pointer over all that says nothing else.
+pub const ARROW: int = 1
+
+/// Over a text in which one can select.
+pub const TEXT_POINTER: int = 2
+
+/// Over a link.
+pub const HAND: int = 3
+
+/// The program works and hears nothing.
+pub const BUSY: int = 4
+
+/// To hit a pixel.
+pub const CROSS: int = 5
+
+/// What is under it can be moved.
+pub const MOVE_POINTER: int = 6
+
+/// Nothing can be let go here.
+pub const NO_DROP: int = 7
+
+/// An edge that goes left and right.
+pub const ACROSS: int = 8
+
+/// An edge that goes up and down.
+pub const DOWN: int = 9
+
 // Further than any painting reaches, in pixels.
 const PAST_ALL: int = 1073741824
 
@@ -256,6 +286,8 @@ pub struct Node {
     /// An area hears the pointer and the keys; and it hears also moves with no button down.
     pub hears: bool,
     pub moves: bool,
+    /// The shape of the pointer over it.
+    pub shape: int,
     /// The button that Enter presses.
     pub usual: bool,
     /// A button destroys something. A dialog with one starts at its Cancel, and so does one whose usual button is said to.
@@ -305,6 +337,8 @@ pub struct Page {
     stray: bool,
     // What is to hear though it is no area.
     deaf: bool,
+    // What is to have a pointer of its own though it is no area that hears.
+    blunt: bool,
 }
 
 /// Nothing said yet about a window whose ground has this role. What is said stands one under the other.
@@ -318,6 +352,7 @@ pub fn page(ground: int) -> Page {
         extra: false,
         stray: false,
         deaf: false,
+        blunt: false,
     }
     var b = box(FILL, FILL)
     b.ground = ground
@@ -350,6 +385,7 @@ fn plain(kind: int, key: str) -> Node {
         points: 0,
         enabled: true,
         hears: false,
+        shape: ARROW,
         moves: false,
         usual: false,
         dangerous: false,
@@ -675,6 +711,17 @@ pub fn hears(mut v: Page, moves: bool) {
     v.nodes[at].moves = moves
 }
 
+/// The pointer has this shape over the area that was said last, which must hear: one of ARROW, HAND, TEXT_POINTER and the others
+/// there. Without this it is the arrow. During a drag it is that of the area where the drag began.
+pub fn pointer(mut v: Page, shape: int) {
+    let at = v.nodes.len - 1
+    if !v.nodes[at].hears {
+        v.blunt = true
+        return
+    }
+    v.nodes[at].shape = shape
+}
+
 fn near_enough(n: int) -> int {
     if n > PAST_ALL then PAST_ALL else if n < -PAST_ALL then -PAST_ALL else n
 }
@@ -931,6 +978,7 @@ pub fn finish(mut v: Page) -> str {
             if key == "" then return "{path}: a control without a key"
             if v.nodes[i].text == "" then return "{path}: a control without a name"
         }
+        if v.nodes[i].shape < HIDDEN || v.nodes[i].shape > DOWN then return "{path}: there is no such pointer"
         if kind == PAINTED && (v.nodes[i].wide == NATURAL || v.nodes[i].high == NATURAL) {
             return "{path}: a painting has no size of its own"
         }
@@ -946,6 +994,7 @@ pub fn finish(mut v: Page) -> str {
     if v.extra then return "an end with nothing to end"
     if v.stray then return "a badge with no icon before it"
     if v.deaf then return "only a drawing or a painting hears"
+    if v.blunt then return "only an area that hears has a pointer of its own"
     if v.open.len > 1 then return "{v.paths[v.open[v.open.len - 1]]}: it was not ended"
     ""
 }

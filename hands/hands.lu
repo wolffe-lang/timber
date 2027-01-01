@@ -173,6 +173,8 @@ struct Spot {
     corner_x: int,
     corner_y: int,
     moves: bool,
+    // The shape of the pointer over an area.
+    shape: int,
     // Of a bar without a list: how long all is, how much is in sight, and how much is above that.
     total: int,
     part: int,
@@ -745,6 +747,7 @@ pub fn learn(
             corner_x: if kind == page.PAINTED then v.numbers[v.nodes[i].from] else 0,
             corner_y: if kind == page.PAINTED then v.numbers[v.nodes[i].from + 1] else 0,
             moves: v.nodes[i].moves,
+            shape: v.nodes[i].shape,
             total: if kind == page.TRACK then v.numbers[v.nodes[i].from] else 0,
             part: if kind == page.TRACK then v.numbers[v.nodes[i].from + 1] else 0,
             shift: if kind == page.TRACK then v.numbers[v.nodes[i].from + 2] else 0,
@@ -972,35 +975,42 @@ fn widened(mut h: Hands, heads: int, index: int, wide: int) -> Act {
     a
 }
 
-// If the pointer is at the edge between two columns, take hold of it. The edge must go with the pointer. So it is the column
-// before the edge that changes, but the one after it if the column that fills the row lies before: then all that follows
-// stands at the right end.
-fn take_edge(mut h: Hands) -> bool {
-    if !h.inside then return false
+// The headings with an edge between two columns under the pointer, and the number of the column after it, or -1.
+fn edge_under(h: Hands) -> (int, int) {
+    if !h.inside then return (-1, -1)
     for i in 0..h.spots.len {
         if !h.spots[i].enabled ||
             h.spots[i].kind != page.HEADS ||
             !pigment.contains(h.spots[i].at, h.x, h.y) {
             continue
         }
-        let fills = filling(h, i)
         for n in 1..heading_count(h, i) {
             let before = copy h.spots[heading(h, i, n - 1)].at
             let after = copy h.spots[heading(h, i, n)].at
             let edge = (before.x + before.w + after.x) / 2
             if h.x - edge > h.near || edge - h.x > h.near { continue }
-            let right = fills >= 0 && fills < n
-            h.column = if right then n else n - 1
-            h.grows = if right then -1 else 1
-            h.from_x = h.x
-            h.was_wide = h.spots[heading(h, i, h.column)].wide
-            h.told_wide = h.was_wide
-            let path = path_at(h, i)
-            keep(mut h.pressed, path)
-            return true
+            return (i, n)
         }
     }
-    false
+    (-1, -1)
+}
+
+// If the pointer is at the edge between two columns, take hold of it. The edge must go with the pointer. So it is the column
+// before the edge that changes, but the one after it if the column that fills the row lies before: then all that follows
+// stands at the right end.
+fn take_edge(mut h: Hands) -> bool {
+    let (i, n) = edge_under(h)
+    if i < 0 then return false
+    let fills = filling(h, i)
+    let right = fills >= 0 && fills < n
+    h.column = if right then n else n - 1
+    h.grows = if right then -1 else 1
+    h.from_x = h.x
+    h.was_wide = h.spots[heading(h, i, h.column)].wide
+    h.told_wide = h.was_wide
+    let path = path_at(h, i)
+    keep(mut h.pressed, path)
+    true
 }
 
 /// After `move_to`: whether a column's edge that is held went with the pointer.
