@@ -441,7 +441,8 @@ pub fn row(mut v: Page, key: str, b: Box) {
 
 /// Begin a row that leaves out some of its middle when it is too narrow. What is said in it has the numbers 0, 1 and so on: those
 /// before `first` always stay, and the last one too. Of the others the earliest go, as few as needed, and a button `…` stands in
-/// their place. A press on that is a MENU with the path of the row, `index` the first one left out and `wide` how many.
+/// their place. A press on that is a MENU with the path of the row, `index` the first one left out and `wide` how many. A box that is
+/// as wide as what it holds never leaves anything out, so this one wants FILL or a width.
 pub fn folding(mut v: Page, key: str, first: int, b: Box) {
     let at = v.nodes.len
     begin(mut v, ROW, key, b)
@@ -451,6 +452,19 @@ pub fn folding(mut v: Page, key: str, first: int, b: Box) {
 /// Whether this is the sign of a row that leaves some of its middle out.
 pub fn is_sign(n: Node) -> bool {
     n.kind == BUTTON && n.fold >= 0
+}
+
+// Whether this thing, or a box that it is in, may be left out of a row.
+fn may_go(v: Page, i: int) -> bool {
+    var at = i
+    while v.nodes[at].up >= 0 {
+        let up = v.nodes[at].up
+        if v.nodes[up].sign >= 0 && at > v.nodes[up].sign {
+            for next in at + 1..v.nodes.len { if v.nodes[next].up == up then return true }
+        }
+        at = up
+    }
+    false
 }
 
 // Put the sign of each row that may leave something out before the first thing that may go. All that stands behind it has another
@@ -997,6 +1011,9 @@ pub fn finish(mut v: Page) -> str {
                     if path == cancel then return "{path}: Cancel must not destroy anything"
                     if cancel == "" then return "{v.paths[v.modal]}: a dialog that can destroy something has no Cancel"
                     v.nodes[v.modal].dangerous = true
+                }
+                if (path == cancel || v.nodes[i].usual) && may_go(v, i) {
+                    return "{path}: a dialog's Cancel and its usual button must not be left out"
                 }
                 if path == cancel { found_cancel = true }
                 if v.nodes[i].usual {
