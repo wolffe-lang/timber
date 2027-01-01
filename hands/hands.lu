@@ -131,6 +131,9 @@ pub const WIDEN_BY: int = 8
 /// How many rows a notch of the wheel goes.
 pub const NOTCH_ROWS: int = 3
 
+// How far a notch of the wheel goes where there are no rows: as far as three of them.
+const NOTCH_POINTS: int = 84
+
 struct Spot {
     // Where its path is in `bytes`.
     from: int,
@@ -163,6 +166,8 @@ struct Spot {
     // Of a grid: how many cells stand side by side, and how wide they are. A list has 1 and 0.
     across: int,
     cell: int,
+    // It is in the part of a dialog that is scrolled.
+    scrolls: bool,
 }
 
 // What is in a row or in a cell of a grid. In a grid only this can be pressed; in a row all can, but beside it a drag draws a
@@ -205,6 +210,12 @@ pub struct Hands {
     modal: List[byte],
     behind: List[byte],
     behind_ring: bool,
+    // A dialog higher than its window: where it is, where what is scrolled in it is seen, how far that can be scrolled and the
+    // room around it. 0 if it is not higher.
+    sheet: pigment.Rect,
+    body: pigment.Rect,
+    most: int,
+    around: int,
     cancel: int,
     usual: int,
     // The last thing the user did was a key.
@@ -279,6 +290,10 @@ pub fn hands() -> Hands {
         modal: List[byte](),
         behind: List[byte](),
         behind_ring: false,
+        sheet: pigment.rect(0, 0, 0, 0),
+        body: pigment.rect(0, 0, 0, 0),
+        most: 0,
+        around: 0,
         cancel: -1,
         usual: -1,
         by_key: false,
@@ -463,6 +478,36 @@ fn show_row(mut h: Hands, i: int, index: int) -> bool {
     roll_to(mut h, i, if least > from then from else least)
 }
 
+// Scroll the dialog. Answers whether that changes anything.
+fn roll_sheet(mut h: Hands, shift: int) -> bool {
+    if h.most == 0 then return false
+    let n = make_roll(mut h, text(h.modal))
+    let to = if shift < 0 then 0 else if shift > h.most then h.most else shift
+    let by = to - h.rolls[n].shift
+    if by == 0 then return false
+    h.rolls[n].shift = to
+    // Until the dialog is laid out again, the next key must know where things are now.
+    for i in 0..h.spots.len { if h.spots[i].scrolls { h.spots[i].top -= by } }
+    true
+}
+
+// Scroll the dialog as little as brings this control into sight, with the dialog's room around it. Its top comes first.
+fn show_spot(mut h: Hands, i: int) -> bool {
+    if !h.spots[i].scrolls then return false
+    let above = h.spots[i].top - h.around - h.body.y
+    let below = h.spots[i].top + h.spots[i].high + h.around - (h.body.y + h.body.h)
+    let by = if above < 0 {
+        above
+    } else if below > 0 {
+        (if below < above then below else above)
+    } else {
+        0
+    }
+    let n = make_roll(mut h, text(h.modal))
+    let now = h.rolls[n].shift
+    roll_sheet(mut h, now + by)
+}
+
 /// Bring a row of the list with this path into sight, now or when the list is there.
 pub fn reveal(mut h: Hands, path: str, index: int) {
     let i = list_at(h, path)
@@ -505,7 +550,8 @@ pub fn rescale(mut h: Hands, num: int, den: int) {
 /// Tell the lists of a description how far they are scrolled. Before it is laid out.
 pub fn place(h: Hands, mut v: page.Page) {
     for i in 0..v.nodes.len {
-        if v.nodes[i].kind != page.LIST && v.nodes[i].kind != page.FIELD { continue }
+        let kind = v.nodes[i].kind
+        if kind != page.LIST && kind != page.FIELD && kind != page.DIALOG { continue }
         let n = roll_of(h, v.paths[i])
         v.nodes[i].shift = if n < 0 then 0 else h.rolls[n].shift
     }
@@ -528,6 +574,9 @@ fn let_go(mut h: Hands) {
 fn change_layer(mut h: Hands, v: page.Page) -> bool {
     let showing = if v.modal < 0 then "" else copy v.paths[v.modal]
     if showing == text(h.modal) { return false }
+    // A dialog that comes again begins at its top.
+    let gone = roll_of(h, text(h.modal))
+    if gone >= 0 { h.rolls[gone].shift = 0 }
     if h.modal.len == 0 {
         keep(mut h.behind, text(h.focused))
         h.behind_ring = h.ringed
@@ -573,6 +622,15 @@ pub fn learn(
     h.scale = copy s
     h.cancel = -1
     h.usual = -1
+    h.most = 0
+    if v.modal >= 0 {
+        h.most = places[v.modal].cell
+        h.sheet = copy places[v.modal].at
+        h.body = copy places[v.modal].inked
+        h.around = lay.px(s, v.nodes[v.modal].pad)
+        let n = make_roll(mut h, v.paths[v.modal])
+        h.rolls[n].shift = places[v.modal].shift
+    }
     let start = first_input(v)
     let cancel = if v.modal >= 0 then v.paths[v.modal] + "/" + v.nodes[v.modal].other else ""
     var first = -1
@@ -644,6 +702,7 @@ pub fn learn(
             start: places[i].at.x + lay.px(s, lay.FIELD_ROOM) - places[i].shift,
             across: places[of].across,
             cell: places[of].cell,
+            scrolls: lay.scrolls(v, places, i),
         })
     }
     let blocked = v.modal >= 0 && v.nodes[v.modal].dangerous && h.cancel < 0
@@ -665,6 +724,11 @@ pub fn learn(
     if opens { h.ringed = true }
     if blocked { h.usual = -1 }
     var moved = false
+    // What is given the keyboard is brought into sight, once: after that the wheel may go elsewhere.
+    if opens || wanted != "" {
+        let here = find(h, h.focused)
+        if here >= 0 && show_spot(mut h, here) { moved = true }
+    }
     for i in 0..h.spots.len {
         if h.spots[i].kind != page.LIST { continue }
         let n = roll_of(h, path_at(h, i))
@@ -701,13 +765,25 @@ fn thumb_of(h: Hands, i: int) -> lay.Thumb {
 }
 
 /// The wheel was turned by so many notches, or fingers moved by so many pixels; down is above 0. The list under the pointer
-/// takes it. Answers whether the window looks different.
+/// takes it, and else, or at its end, a dialog that is higher than the window. Answers whether the window looks different.
 pub fn scroll(mut h: Hands, notches: int, pixels: int) -> bool {
     let over = hit(h)
-    if over < 0 || h.spots[over].kind != page.LIST && h.spots[over].kind != page.BAR then return false
-    let i = h.spots[over].list
+    if over >= 0 && (h.spots[over].kind == page.LIST || h.spots[over].kind == page.BAR) {
+        if roll_list(mut h, h.spots[over].list, notches, pixels) then return true
+    }
+    if h.most == 0 || !h.inside || !pigment.contains(h.sheet, h.x, h.y) then return false
+    let n = make_roll(mut h, text(h.modal))
+    let now = h.rolls[n].shift
+    roll_sheet(mut h, now + notches * lay.px(h.scale, NOTCH_POINTS) + pixels)
+}
+
+fn roll_list(mut h: Hands, i: int, notches: int, pixels: int) -> bool {
     // Three rows are 84 points, and a line of a grid is higher than that.
-    let notch = if h.spots[i].cell > 0 then lay.px(h.scale, 84) else NOTCH_ROWS * h.spots[i].row
+    let notch = if h.spots[i].cell > 0 {
+        lay.px(h.scale, NOTCH_POINTS)
+    } else {
+        NOTCH_ROWS * h.spots[i].row
+    }
     let by = notches * notch + pixels
     let now = shift_of(h, i)
     roll_to(mut h, i, now + by)
@@ -1278,6 +1354,7 @@ fn step(mut h: Hands, on: int) -> Act {
             let path = path_at(h, at)
             keep(mut h.focused, path)
             h.ringed = true
+            let _seen = show_spot(mut h, at)
             return act(LOOKS)
         }
     }
@@ -1438,6 +1515,8 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         at = -1
     }
     if at >= 0 && h.spots[at].kind == page.FIELD {
+        // What is typed into is seen.
+        let _seen = show_spot(mut h, at)
         let a = field_key(h, at, symbol, held, again)
         return inside_layer(h, take a)
     }

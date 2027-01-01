@@ -1,5 +1,6 @@
 //! A dialog over a page with controls. Geometry and paths were worked out by hand before the dialog was added.
 
+use pigment
 use timber.hands
 use timber.lay
 use timber.letters
@@ -52,6 +53,125 @@ fn hit(a: hands.Act) -> str {
     if a.kind == hands.PRESSED then a.path else "kind {a.kind}"
 }
 
+// A dialog higher than its window. It is shown as a program shows it: told how far it is scrolled, laid out, and laid out
+// again when the keyboard brought something into sight. A field is 28 high and 8 apart, the dialog has 12 around them, and the
+// window is 240 by 180: the last row of the dialog stays at its foot, from 140 down, and the rest is seen above 132.
+fn tall_of(open: bool, row: bool) -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.button(mut v, "open", "Install", true, true)
+    if open {
+        page.dialog(mut v, "tall", "Confirm install", "", 160, false)
+        for i in 0..6 { page.field(mut v, "f{i}", "Name", "", 0, 0, "Name", page.FILL) }
+        if row {
+            var foot = page.box(page.FILL, page.NATURAL)
+            foot.gap = 8
+            page.row(mut v, "buttons", foot)
+            page.button(mut v, "no", "No", true, false)
+            page.button(mut v, "yes", "Yes", true, true)
+            page.end(mut v)
+        } else {
+            page.button(mut v, "yes", "Yes", true, true)
+        }
+        page.end(mut v)
+    }
+    v
+}
+
+// A dialog of text, a little higher than the window, with its button in the row at its foot.
+fn notes_of() -> page.Page {
+    var v = page.page(theme.SHEET)
+    page.button(mut v, "open", "Install", true, true)
+    page.dialog(mut v, "tall", "Notes", "", 160, false)
+    for i in 0..6 { page.text(mut v, "t{i}", "Line {i}", page.look(theme.TEXT)) }
+    var foot = page.box(page.FILL, page.NATURAL)
+    foot.gap = 8
+    page.row(mut v, "buttons", foot)
+    page.button(mut v, "yes", "Yes", true, true)
+    page.end(mut v)
+    page.end(mut v)
+    v
+}
+
+// How many pixels of the thing with this path can be seen, from the top: "y h".
+fn seen(mut h: hands.Hands, v: page.Page, path: str, f: letters.Face, t: theme.Theme) -> str {
+    var p = copy v
+    let bad = page.finish(mut p)
+    if bad != "" then return bad
+    let s = lay.Scale { num: 1, den: 1 }
+    hands.place(h, mut p)
+    var places = lay.arrange(p, 240, 180, s, t, f)
+    if hands.learn(mut h, p, places, s, t) {
+        hands.place(h, mut p)
+        places = lay.arrange(p, 240, 180, s, t, f)
+        let _again = hands.learn(mut h, p, places, s, t)
+    }
+    for i in 0..p.nodes.len {
+        if p.paths[i] != path { continue }
+        let r = pigment.meet(places[i].at, places[i].clip)
+        return if pigment.is_empty(r) then "none" else "{r.y} {r.h}"
+    }
+    "no such path"
+}
+
+fn tall(mut h: hands.Hands, f: letters.Face, t: theme.Theme) {
+    let shut = tall_of(false, true)
+    let v = tall_of(true, true)
+    let _shut = seen(mut h, shut, "/open", f, t)
+    check("tall.footer", seen(mut h, v, "/tall/buttons/yes", f, t), "140 28")
+    let at1 = seen(mut h, v, "/tall/f0", f, t)
+    check("tall.first", "{hands.focused(h)} {at1}", "/tall/f0 12 28")
+    check("tall.below", seen(mut h, v, "/tall/f5", f, t), "none")
+    let _over = hands.move_to(mut h, 120, 60)
+    let turned = hands.scroll(mut h, 1, 0)
+    let at2 = seen(mut h, v, "/tall/f3", f, t)
+    check("tall.wheel", "{turned} {at2}", "true 36 28")
+    let more = hands.scroll(mut h, 1, 0)
+    let _shown = seen(mut h, v, "/tall/f5", f, t)
+    let past = hands.scroll(mut h, 1, 0)
+    let at3 = seen(mut h, v, "/tall/f5", f, t)
+    check("tall.end", "{more} {past} {at3}", "true false 104 28")
+    let at4 = seen(mut h, v, "/tall/f0", f, t)
+    check("tall.kept", "{hands.focused(h)} {at4}", "/tall/f0 none")
+    let _close = seen(mut h, shut, "/open", f, t)
+    // Text and a row of buttons: what has the keyboard is at the foot, so only the dialog's own start shows the first line.
+    let n = notes_of()
+    let _read = seen(mut h, n, "/tall/t0", f, t)
+    let _above = hands.move_to(mut h, 120, 60)
+    let _turn = hands.scroll(mut h, 1, 0)
+    let _moved = seen(mut h, n, "/tall/t0", f, t)
+    let _gone = seen(mut h, shut, "/open", f, t)
+    let anew = seen(mut h, n, "/tall/t0", f, t)
+    check("tall.again", anew, "12 16")
+    let _done = seen(mut h, shut, "/open", f, t)
+    let _back = seen(mut h, v, "/tall/f0", f, t)
+    for _ in 0..5 {
+        let _tab = hands.key(mut h, hands.TAB, 0, false)
+        let _shown = seen(mut h, v, "/tall/f0", f, t)
+    }
+    let at5 = seen(mut h, v, "/tall/f5", f, t)
+    check("tall.tab", "{hands.focused(h)} {at5}", "/tall/f5 104 28")
+    for _ in 0..5 {
+        let _tab = hands.key(mut h, hands.TAB, hands.SHIFT, false)
+        let _shown = seen(mut h, v, "/tall/f0", f, t)
+    }
+    let at6 = seen(mut h, v, "/tall/f0", f, t)
+    check("tall.back", "{hands.focused(h)} {at6}", "/tall/f0 12 28")
+    // The fifth field begins at 156, under the foot: a press there beside the buttons reaches nothing.
+    let _beside = hands.move_to(mut h, 184, 160)
+    let _down = hands.press(mut h, 0, 10)
+    let _up = hands.release(mut h)
+    check("tall.under", hands.focused(h), "/tall/f0")
+    let _whole = seen(mut h, shut, "/open", f, t)
+    let w = tall_of(true, false)
+    let _open = seen(mut h, w, "/tall/yes", f, t)
+    let _there = hands.move_to(mut h, 120, 60)
+    for _ in 0..3 {
+        let _turn = hands.scroll(mut h, 1, 0)
+        let _shown = seen(mut h, w, "/tall/yes", f, t)
+    }
+    check("tall.whole", seen(mut h, w, "/tall/yes", f, t), "140 28")
+}
+
 fn main() -> int {
     let f = letters.face(1, 1) else return 1
     let t = theme.usual()
@@ -98,6 +218,8 @@ fn main() -> int {
     let _named = show(mut h, page_of(true, false, false, true), 240, 180, f, t)
     check("focus.named", hands.focused(h), "/confirm/buttons/no")
     check("focus.ring", "{hands.touch(h).ringed}", "true")
+    var other = hands.hands()
+    tall(mut other, f, t)
     letters.end(take f)
     print("DONE modal")
     0

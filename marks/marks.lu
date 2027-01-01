@@ -733,6 +733,28 @@ fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: T
     shape(mut p, r, o.clip, r.w / 2, colour(s, if near then theme.QUIET else theme.OFF))
 }
 
+// Where a dialog that is higher than its window is scrolled to: the thumb of a scroll bar in the room at its right. It only
+// shows; the wheel and the keyboard scroll.
+fn of_sheet_bar(mut p: Picture, o: lay.Place, s: Style) {
+    if o.cell == 0 then return
+    let wide = lay.px(s.scale, theme.measure(s.theme, theme.BAR))
+    let t = lay.thumb(
+        o.inked.h,
+        o.inked.h + o.cell,
+        o.shift,
+        lay.px(s.scale, theme.measure(s.theme, theme.BAR_LEAST)),
+    )
+    let edge = lay.hair(s.scale)
+    let r = pigment.rect(
+        o.at.x + o.at.w - wide + edge,
+        o.inked.y + t.at + edge,
+        wide - 2 * edge,
+        t.length - 2 * edge,
+    )
+    if pigment.is_empty(r) then return
+    shape(mut p, r, o.clip, r.w / 2, colour(s, theme.OFF))
+}
+
 // The arrow of a sorted column: four lines, each a point thick, that grow by two.
 const ARROW_WIDE: int = 7
 
@@ -913,6 +935,7 @@ pub fn build(
             shape(mut p, window, window, 0, colour(s, theme.DIM))
             let radius = lay.px(s.scale, theme.measure(s.theme, theme.SHEET_ROUND))
             shape(mut p, places[i].at, places[i].clip, radius, colour(s, theme.MENU))
+            of_sheet_bar(mut p, places[i], s)
         } else if kind == page.ITEM {
             of_item(mut p, v, i, places[i], s, touch)
         } else if kind == page.TILE {
@@ -939,10 +962,19 @@ pub fn build(
         } else if kind == page.TEXT || kind == page.PARAGRAPH {
             var n = copy v.nodes[i]
             n.ink = ink_on(mut p, v, i, touch)
-            of_text(mut p, n, places[i], places[room_of(v, i)].clip, s, f)
+            of_text(mut p, n, places[i], lay.within(v, places, room_of(v, i), i), s, f)
         } else if kind == page.CHECK {
             let sheet = ground_of(v, i)
-            of_check(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
+            of_check(
+                mut p,
+                v.nodes[i],
+                v.paths[i],
+                places[i],
+                lay.within(v, places, sheet, i),
+                s,
+                touch,
+                f,
+            )
         } else if kind == page.CHOICE {
             let radius = lay.px(s.scale, theme.measure(s.theme, theme.FIELD_ROUND))
             shape(mut p, places[i].at, places[i].clip, radius, colour(s, theme.CONTROL))
@@ -950,12 +982,18 @@ pub fn build(
                 v.nodes[i].index > 0 &&
                 touch.ringed &&
                 has_keys(mut p, touch, v.paths[i]) {
-                ring_around(mut p, places[i].at, places[ground_of(v, i)].clip, radius, s)
+                ring_around(
+                    mut p,
+                    places[i].at,
+                    lay.within(v, places, ground_of(v, i), i),
+                    radius,
+                    s,
+                )
             }
         } else if kind == page.OPTION {
             of_option(mut p, v.nodes[i], v.paths[i], places[i], s, touch, f)
         } else if kind == page.PROGRESS {
-            of_progress(mut p, v.nodes[i], places[i], places[room_of(v, i)].clip, s, f)
+            of_progress(mut p, v.nodes[i], places[i], lay.within(v, places, room_of(v, i), i), s, f)
         } else if kind == page.ICON {
             var n = copy v.nodes[i]
             // In a grid it stands on a plate and not on the colour of the selection.
@@ -1001,7 +1039,7 @@ pub fn build(
                 v.nodes[i],
                 v.paths[i],
                 places[i],
-                places[sheet].clip,
+                lay.within(v, places, sheet, i),
                 s,
                 touch,
                 f,
@@ -1009,7 +1047,16 @@ pub fn build(
             )
         } else if kind == page.FIELD {
             let sheet = ground_of(v, i)
-            of_field(mut p, v.nodes[i], v.paths[i], places[i], places[sheet].clip, s, touch, f)
+            of_field(
+                mut p,
+                v.nodes[i],
+                v.paths[i],
+                places[i],
+                lay.within(v, places, sheet, i),
+                s,
+                touch,
+                f,
+            )
         }
         (mut p.owners).push(Owner {
             from: from,

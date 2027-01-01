@@ -753,6 +753,24 @@ fn installer() -> Scene {
     Scene { v: v, wide: 280, high: 250, touch: t }
 }
 
+// A dialog higher than its window, scrolled by 23 of its 46 points: what is above its foot is cut at both ends, and the
+// thumb says where it is. A scroll position is in pixels.
+fn tall(scale: int) -> Scene {
+    var v = page.page(theme.SHEET)
+    page.text(mut v, "under", "Under", page.look(theme.TEXT))
+    page.dialog(mut v, "tall", "Notes", "", 120, false)
+    for i in 0..6 { page.text(mut v, "l{i}", "Line {i}", page.look(theme.TEXT)) }
+    var foot = page.box(page.FILL, page.NATURAL)
+    foot.gap = 8
+    page.row(mut v, "buttons", foot)
+    page.space(mut v, page.FILL)
+    page.button(mut v, "ok", "OK", true, true)
+    page.end(mut v)
+    page.end(mut v)
+    for i in 0..v.nodes.len { if v.nodes[i].kind == page.DIALOG { v.nodes[i].shift = 23 * scale } }
+    Scene { v: v, wide: 160, high: 150, touch: marks.untouched() }
+}
+
 fn options() -> Scene {
     var v = page.page(theme.SHEET)
     page.column(mut v, "settings", inner(8, 8))
@@ -853,6 +871,7 @@ fn main() -> !int {
             let _cut = show("drawing-cut", drawing_cut(), dark, scale)?
             let _painted = show("painted", paintings(), dark, scale)?
             let _window = show("window-painted", painted_window(), dark, scale)?
+            let _tall = show("tall", tall(scale), dark, scale)?
             let _c = show("pressed", pressed(), dark, scale)?
             let _d = show("texts", texts(), dark, scale)?
             let _e = show("paragraph", paragraph(), dark, scale)?

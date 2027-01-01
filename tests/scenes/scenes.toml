@@ -463,6 +463,26 @@ draw = [
 ]
 
 [[scene]]
+name = "tall"
+size = [160, 150]
+draw = [
+    "flat 0 0 160 150 sheet",
+    "text 0 0 text 255 Under",
+    "flat 0 0 160 150 dim",
+    "round 20 0 120 150 6 menu",
+    "round 133 17 6 68 3 off",
+    "clip 20 0 120 102",
+    "text 32 -11 text 255 Line 0",
+    "text 32 13 text 255 Line 1",
+    "text 32 37 text 255 Line 2",
+    "text 32 61 text 255 Line 3",
+    "text 32 85 text 255 Line 4",
+    "clip 0 0 160 150",
+    "round 88 110 40 28 6 fill",
+    "text 100 116 on_fill 255 OK",
+]
+
+[[scene]]
 name = "options"
 size = [232, 70]
 draw = [
