@@ -1737,7 +1737,8 @@ file = "marks/marks.lu"
 within = "pub fn build("
 edits = [["colour(s, theme.DIM)", "colour(s, theme.SHEET)"]]
 families = ["scenes"]
-red = ["scenes.installer-dark-1", "scenes.installer-dark-2", "scenes.installer-light-1", "scenes.installer-light-2"]
+red = ["scenes.installer-dark-1", "scenes.installer-dark-2", "scenes.installer-light-1", "scenes.installer-light-2",
+       "scenes.tall-dark-1", "scenes.tall-dark-2", "scenes.tall-light-1", "scenes.tall-light-2"]
 
 [[plant]]
 name = "take the check mark off a checked setting"
