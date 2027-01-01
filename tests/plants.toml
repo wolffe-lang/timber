@@ -749,6 +749,10 @@ maybe = [
     "window.painted.dropped",
     "window.painted.hover",
     "window.steady.painted",
+    "window.size.wished",
+    "window.size.resized",
+    "window.size.scaled",
+    "window.size.newest",
 ]
 
 [[plant]]
@@ -1303,6 +1307,10 @@ red = [
     "window.painted.dropped",
     "window.painted.hover",
     "window.steady.painted",
+    "window.size.wished",
+    "window.size.resized",
+    "window.size.scaled",
+    "window.size.newest",
 ]
 
 [[plant]]
