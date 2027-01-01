@@ -469,6 +469,7 @@ fn may_change(kind: int) -> bool {
 }
 
 /// The rows of a list of `count` that must be described now: those in sight, and one more at each end.
+/// Each call makes strings to find the list, which stay for good outside of a region: ask in that of a turn, or keep the answer.
 pub fn visible(u: Ui, path: str, count: int) -> lay.Sight {
     hands.visible(u.hands, path, count)
 }
@@ -491,6 +492,7 @@ pub fn focus(mut u: Ui, path: str) {
 /// It is right at every event: when `next` has answered one, this counts it and all before it, and nothing that the program
 /// was not told yet. So if Tab and Delete come in one turn, it names what Tab went to when the Delete is told. A `show` may
 /// move the keyboard, if what had it is gone.
+/// Each call makes a new string, which stays for good outside of a region: ask in that of a turn, or keep the answer.
 pub fn focused(u: Ui) -> str {
     hands.focused(u.hands)
 }

@@ -111,6 +111,7 @@ pub fn give_up(mut e: Edit) {
 }
 
 /// The text.
+/// Each call makes a new string, which stays for good outside of a region: ask in that of a turn, or keep the answer.
 pub fn text(e: Edit) -> str {
     str_from_utf8(e.bytes) else ""
 }
@@ -126,6 +127,7 @@ pub fn to(e: Edit) -> int {
 }
 
 /// The selected text, for the clipboard.
+/// Each call makes a new string, which stays for good outside of a region: ask in that of a turn, or keep the answer.
 pub fn chosen(e: Edit) -> str {
     str_from_utf8(e.bytes[from(e)..to(e)]) else ""
 }

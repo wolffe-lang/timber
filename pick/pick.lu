@@ -110,6 +110,7 @@ pub fn count(p: Pick) -> int {
 }
 
 /// The selected rows as runs, in order.
+/// Each call makes a new list, which stays for good outside of a region: ask in that of a turn, or keep the answer.
 pub fn spans(p: Pick) -> List[Span] {
     var out = List[Span]()
     for i in 0..p.ends.len / 2 { (mut out).push(Span { first: p.ends[2 * i], end: p.ends[2 * i + 1] }) }
