@@ -1,8 +1,21 @@
-// What shape the pointer has.
+// What shape the pointer has: that of the thing it is over, or during a drag of the thing where the drag began.
 
 use timber.page
 
+fn shape_over(h: Hands, i: int) -> int {
+    if h.spots[i].kind == page.FIELD then return page.TEXT_POINTER
+    if is_area(h.spots[i].kind) then h.spots[i].shape else page.ARROW
+}
+
 /// The shape of the pointer where it is now.
-pub fn shape(_h: Hands) -> int {
-    page.ARROW
+pub fn shape(h: Hands) -> int {
+    if h.pressed.len > 0 {
+        if h.column >= 0 then return page.ACROSS
+        let held = find(h, h.pressed)
+        return if held < 0 then page.ARROW else shape_over(h, held)
+    }
+    let (heads, _after) = edge_under(h)
+    if heads >= 0 then return page.ACROSS
+    let over = hit(h)
+    if over < 0 then page.ARROW else shape_over(h, over)
 }
