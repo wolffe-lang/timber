@@ -23,7 +23,9 @@ fn track_at(h: Hands, i: int) -> int {
 
 // It is to go here. What follows before the next description counts from there.
 fn go_to(mut h: Hands, i: int, to: int) -> Act {
-    act(LOOKS)
+    if to == track_at(h, i) then return act(LOOKS)
+    h.spots[i].shift = to
+    on(SCROLLED_TO, path_at(h, i), -1, to)
 }
 
 // By so much, and not beyond its ends. No sum here is too large.
