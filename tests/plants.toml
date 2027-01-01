@@ -2356,3 +2356,19 @@ within = "pub fn strayed("
 edits = [["for y in 0..high {", "for y in 0..1 {"]]
 families = ["painted"]
 red = ["painted.strayed"]
+
+[[plant]]
+name = "answer the wish until a new size is on the screen"
+file = "ui/ui.lu"
+within = "pub fn extent_of("
+edits = [["if !u.sheet.is_sized then", "if !u.sheet.is_sized || u.sheet.is_owed_size then"]]
+families = ["window"]
+red = ["window.size.wished", "window.size.resized", "window.size.scaled", "window.size.newest"]
+
+[[plant]]
+name = "round the size of a window to the nearest point"
+file = "ui/ui.lu"
+within = "pub fn extent_of("
+edits = [["u.sheet.asked.wide * s.den / s.num", "(2 * u.sheet.asked.wide * s.den + s.num) / (2 * s.num)"]]
+families = ["window"]
+red = ["window.size.scaled"]
