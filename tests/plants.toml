@@ -2524,3 +2524,19 @@ within = "pub fn next("
 edits = [["may_change(said.kind) || is_press", "may_change(said.kind)"]]
 families = ["window"]
 red = ["window.hear.flood", "window.hear.merged"]
+
+[[plant]]
+name = "scroll the dialog too when an area in it is scrolled"
+file = "hands/hands.lu"
+within = "pub fn scroll("
+edits = [["    if over >= 0 && is_area(h.spots[over].kind) {\n", "    if false {\n"]]
+families = ["hear"]
+red = ["hear.dialog.wheel"]
+
+[[plant]]
+name = "draw the ring of an area over the foot of its dialog"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["            add(mut p, take m)\n            of_area(\n                mut p,\n                v.nodes[i],\n                v.paths[i],\n                places[i],\n                lay.within(v, places, ground_of(v, i), i),\n", "            add(mut p, take m)\n            of_area(\n                mut p,\n                v.nodes[i],\n                v.paths[i],\n                places[i],\n                places[ground_of(v, i)].clip,\n"]]
+families = ["hear"]
+red = ["hear.dialog.ring"]
