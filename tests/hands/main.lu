@@ -215,6 +215,14 @@ fn main() -> int {
     let _down_b = hands.press(mut e, 0, 0)
     each = each + " " + hands.focused(e)
     check("hands.focused.each", each == "/r/a /r/b unused /r/b /r/a /r/b", each)
+    // The same asked about one path: it must be all of it, and nothing is at no path.
+    var yes = ""
+    for path in ["/r/b", "/r/a", "/r", "/r/bb", "/r/", ""] {
+        yes = yes + (if hands.has_focus(e, path) then "y" else "n")
+    }
+    let nobody = hands.hands()
+    yes = yes + (if hands.has_focus(nobody, "") then "y" else "n")
+    check("hands.focused.at", yes == "ynnnnnn", yes)
     letters.end(take f)
     print("DONE hands")
     0

@@ -85,6 +85,9 @@ program describes its page with that. With everything in sight there is no thumb
 
 `ui.extent_of` says how large the window is in points, before its page is described: a path bar can leave out its middle by that.
 
+`ui.has_focus` says whether the control at a path has the keyboard. It makes nothing, as `ui.visible`, `ui.pixels_of` and
+`ui.extent_of`, so these can be asked anywhere; `ui.focused` makes a new string each time.
+
 `page.icon_button` is a button with an icon instead of its name, which it must have all the same: `Menu` for three lines.
 `page.danger` is a button for what cannot be undone. Enter presses it only while it has the keyboard.
 

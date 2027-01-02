@@ -224,7 +224,7 @@ red = ["letters.draw.again"]
 name = "press a control that the pointer only came to with the button down"
 file = "hands/hands.lu"
 within = "pub fn release("
-edits = [["if edge || over < 0 || path_at(h, over) != held then return act(LOOKS)", "if edge || over < 0 then return act(LOOKS)"]]
+edits = [["if edge || over < 0 || !is_at(h, over, held) then return act(LOOKS)", "if edge || over < 0 then return act(LOOKS)"]]
 families = ["hands"]
 red = ["hands.press.elsewhere"]
 
@@ -313,6 +313,7 @@ red = [
     "window.steady.copy",
     "window.steady.menu",
     "window.steady.painted",
+    "window.steady.asks",
 ]
 maybe = ["window.hear.flood"]
 
@@ -577,7 +578,7 @@ red = ["list.turn.keys", "list.turn.range", "list.turn.click", "window.list.turn
 name = "give the keyboard only with the next description"
 file = "hands/hands.lu"
 within = "pub fn give("
-edits = [["if path_at(h, i) != path { continue }", "if path != \"\" { continue }"]]
+edits = [["if !is_at(h, i, path) { continue }", "if path != \"\" { continue }"]]
 families = ["hands", "window"]
 red = ["hands.give", "hands.give.disabled", "hands.give.absent", "hands.give.later", "hands.give.ring", "hands.focused.each",
        "window.focus"]
@@ -841,7 +842,14 @@ within = "pub fn wait("
 edits = [["    region part {\n", "    if true {\n"]]
 families = ["window"]
 because = "How many waits a flood of moves takes is up to the system, and only a Mac counts so little memory."
-red = ["window.steady.used", "window.steady.font", "window.steady.copy", "window.steady.menu", "window.steady.painted"]
+red = [
+    "window.steady.used",
+    "window.steady.font",
+    "window.steady.copy",
+    "window.steady.menu",
+    "window.steady.painted",
+    "window.steady.asks",
+]
 maybe = [
     "window.hear.flood",
 ]
@@ -1338,6 +1346,7 @@ red = [
     "window.bar",
     "window.shape",
     "window.fold",
+    "window.steady.asks",
 ]
 
 [[plant]]
@@ -2755,3 +2764,19 @@ within = "pub fn finish("
 edits = [["(path == cancel || v.nodes[i].usual) && may_go(v, i)", "v.nodes[i].usual && may_go(v, i)"]]
 families = ["fold"]
 red = ["fold.dialog"]
+
+[[plant]]
+name = "make a string for each control that is looked at"
+file = "hands/hands.lu"
+within = "fn is_at("
+edits = [["is_text(h.bytes, h.spots[i].from, h.spots[i].to, path)", "path_at(h, i) == path"]]
+families = ["window"]
+red = ["window.steady.asks"]
+
+[[plant]]
+name = "take a path for another that begins with it"
+file = "hands/hands.lu"
+within = "fn is_text("
+edits = [["to - from != s.len", "to - from < s.len"]]
+families = ["hands"]
+red = ["hands.focused.at", "hands.give.absent", "hands.give.disabled", "hands.give.later"]
