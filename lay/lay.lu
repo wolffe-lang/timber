@@ -49,6 +49,8 @@ pub struct Place {
     pub cell: int,
     /// Where the letters of a text really are: the place of a text may be wider.
     pub inked: pigment.Rect,
+    /// It was left out of a row that is too narrow, or is the sign of one that leaves nothing out: nothing of it is there.
+    pub gone: bool,
 }
 
 fn larger(a: int, b: int) -> int {
@@ -88,12 +90,53 @@ fn kin(v: page.Page) -> Kin {
     for back in 0..v.nodes.len {
         let i = v.nodes.len - 1 - back
         let up = v.nodes[i].up
-        if up < 0 || i == v.modal { continue }
+        // A sign stands nowhere until something is left out.
+        if up < 0 || i == v.modal || page.is_sign(v.nodes[i]) { continue }
         k.next[i] = k.first[up]
         k.first[up] = i
         k.count[up] += 1
     }
     k
+}
+
+// Leave out of this row what does not fit, from the first that may go on and never the last one, and put its sign in the place.
+fn fold(
+    mut k: Kin,
+    mut gone: List[bool],
+    v: page.Page,
+    w: Side,
+    row: int,
+    least: List[int],
+    gap: int,
+    inner: int,
+) {
+    let sign = v.nodes[row].sign
+    if sign < 0 then return
+    var wide = gap * (k.count[row] - 1)
+    var at = k.first[row]
+    while at >= 0 {
+        wide += needs(w, at, least[at])
+        at = k.next[at]
+    }
+    if wide <= inner then return
+    var before = -1
+    at = k.first[row]
+    for _ in 0..v.nodes[row].fold {
+        before = at
+        at = k.next[at]
+    }
+    if k.next[at] < 0 then return
+    wide += needs(w, sign, 0) + gap
+    while k.next[at] >= 0 && wide > inner {
+        wide -= needs(w, at, least[at]) + gap
+        gone[at] = true
+        k.count[row] -= 1
+        at = k.next[at]
+    }
+    gone[sign] = false
+    k.count[row] += 1
+    k.next[sign] = at
+    if before < 0 { k.first[row] = sign } else { k.next[before] = sign }
 }
 
 /// In how many lines so many things stand.
@@ -492,7 +535,9 @@ pub fn arrange(
     f: letters.Face,
 ) -> List[Place] {
     let n = v.nodes.len
-    let k = kin(v)
+    var k = kin(v)
+    var gone = List[bool]()
+    for i in 0..n { (mut gone).push(page.is_sign(v.nodes[i])) }
     var w = side()
     var h = side()
     var least = List[int]()
@@ -547,6 +592,11 @@ pub fn arrange(
     for turn in 0..2 {
         // How wide they are, from the outside in.
         w.out[0] = wide
+        // With a scroll bar there is less room, so what is left out is found anew.
+        if turn > 0 {
+            k = kin(v)
+            for i in 0..n { gone[i] = page.is_sign(v.nodes[i]) }
+        }
         if v.modal >= 0 {
             let asked = w.said[v.modal]
             let want = if asked > 0 then asked else px(s, theme.measure(t, theme.DIALOG))
@@ -561,6 +611,8 @@ pub fn arrange(
             if kind == page.CHOICE {
                 share_choices(mut w, k, i)
             } else if beside(kind) {
+                let between = px(s, v.nodes[i].gap)
+                fold(mut k, mut gone, v, w, i, least, between, inner)
                 along(mut w, k, i, least, px(s, v.nodes[i].gap), inner)
             } else {
                 across(mut w, k, i, inner)
@@ -613,7 +665,7 @@ pub fn arrange(
         }
         if !again { break }
     }
-    places(v, k, w, h, s, t, f)
+    places(v, k, mut gone, w, h, s, t, f)
 }
 
 // How far from the beginning something of this length stands.
@@ -661,6 +713,7 @@ pub fn within(v: page.Page, places: List[Place], holder: int, i: int) -> pigment
 fn places(
     v: page.Page,
     k: Kin,
+    mut gone: List[bool],
     w: Side,
     h: Side,
     s: Scale,
@@ -685,6 +738,20 @@ fn places(
         if up >= 0 && v.nodes[up].kind == page.DRAWING {
             let area = copy out[up]
             (mut out).push(area)
+            continue
+        }
+        if up >= 0 && gone[up] { gone[i] = true }
+        if gone[i] {
+            let nothing = pigment.rect(0, 0, 0, 0)
+            (mut out).push(Place {
+                at: copy nothing,
+                clip: copy nothing,
+                shift: 0,
+                across: 1,
+                cell: 0,
+                inked: nothing,
+                gone: true,
+            })
             continue
         }
         if i == v.modal {
@@ -734,6 +801,7 @@ fn places(
             across: across,
             cell: if i == v.modal then over else cell,
             inked: if i == v.modal then copy body else inked,
+            gone: false,
         })
         if !holds(v.nodes[i].kind) { continue }
         if v.nodes[i].kind == page.LIST {

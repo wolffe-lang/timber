@@ -93,6 +93,20 @@ fn bars() -> Scene {
     Scene { v: v, wide: 100, high: 112, touch: t }
 }
 
+// A path of five parts in room for four of them, so two are left out and the sign stands there.
+fn folded() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.column(mut v, "in", inner(4, 0))
+    var b = page.box(page.FILL, page.NATURAL)
+    b.gap = 4
+    page.folding(mut v, "path", 1, b)
+    page.button(mut v, "root", "/", true, false)
+    for name in ["home", "user", "docs", "file"] { page.button(mut v, name, name, true, false) }
+    page.end(mut v)
+    page.end(mut v)
+    Scene { v: v, wide: 200, high: 36, touch: marks.untouched() }
+}
+
 // The window of tests/window with `painted`, when all is painted.
 fn painted_window() -> Scene {
     var v = page.page(theme.STRIP)
@@ -904,6 +918,7 @@ fn main() -> !int {
             let _drawing = show("drawing", drawing(), dark, scale)?
             let _cut = show("drawing-cut", drawing_cut(), dark, scale)?
             let _painted = show("painted", paintings(), dark, scale)?
+            let _folded = show("folded", folded(), dark, scale)?
             let _bars = show("bars", bars(), dark, scale)?
             let _hears = show("hear-ring", hear_ring(), dark, scale)?
             let _window = show("window-painted", painted_window(), dark, scale)?

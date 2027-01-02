@@ -1,0 +1,199 @@
+//! A row that leaves out some of its middle when it is too narrow. A button of n letters is 24 and 8 for each letter wide, and the
+//! things stand 4 apart: so `/` is 32, the sign is 32, the others are 56, and all five together take 272.
+
+use timber.hands
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS fold.{name}")
+    } else {
+        print("FAIL fold.{name} (got {got})")
+    }
+}
+
+// A path bar of five parts, of which all from this number on may go but the last.
+fn bar(first: int) -> page.Page {
+    var v = page.page(theme.STRIP)
+    var b = page.box(page.FILL, page.NATURAL)
+    b.gap = 4
+    page.folding(mut v, "path", first, b)
+    page.button(mut v, "root", "/", true, false)
+    page.button(mut v, "a", "home", true, false)
+    page.button(mut v, "b", "user", true, false)
+    page.button(mut v, "c", "docs", true, false)
+    page.button(mut v, "d", "file", true, false)
+    page.end(mut v)
+    page.button(mut v, "below", "Below", true, false)
+    v
+}
+
+// Lay this out so wide, and say what is there of the row and where it begins.
+fn lie(mut h: hands.Hands, v: page.Page, wide: int, num: int, den: int, f: letters.Face) -> str {
+    var p = copy v
+    let wrong = page.finish(mut p)
+    if wrong != "" then return wrong
+    let s = lay.Scale { num: num, den: den }
+    let t = theme.usual()
+    let places = lay.arrange(p, wide, 200, s, t, f)
+    let _moved = hands.learn(mut h, p, places, s, t)
+    var out = ""
+    for i in 0..p.nodes.len {
+        if p.nodes[i].up < 0 || p.paths[p.nodes[i].up] != "/path" || places[i].gone { continue }
+        let name = if page.is_sign(p.nodes[i]) then "more" else p.nodes[i].key
+        out = out + (if out == "" then "" else " ") + "{name} {places[i].at.x}"
+    }
+    out
+}
+
+fn told(a: hands.Act) -> str {
+    if a.kind == hands.UNFOLDS then return "{a.path} {a.index} {a.wide}"
+    if a.kind == hands.PRESSED then return "pressed {a.path}"
+    if a.kind == hands.NOTHING then return "-"
+    "looks"
+}
+
+fn tab(mut h: hands.Hands) -> str {
+    let _told = hands.key(mut h, hands.TAB, 0, false)
+    hands.focused(h)
+}
+
+// Boxes with a button in each, and a text without a key behind them.
+fn boxes() -> page.Page {
+    var v = page.page(theme.STRIP)
+    page.folding(mut v, "path", 0, page.box(page.FILL, page.NATURAL))
+    for i in 0..3 {
+        page.row(mut v, "r{i}", page.box(60, page.NATURAL))
+        page.button(mut v, "b", "Go", true, false)
+        page.end(mut v)
+    }
+    page.text(mut v, "", "end", page.look(theme.TEXT))
+    page.end(mut v)
+    v
+}
+
+// What is wrong with a dialog whose buttons stand in such a row: `cancel` and `usual` are numbers from 0 to 2 there, or in a box
+// that is the first thing of it.
+fn asks(cancel: int, usual: int, in_box: bool) -> str {
+    var v = page.page(theme.STRIP)
+    page.dialog(
+        mut v,
+        "ask",
+        "Ask",
+        if in_box then "path/in/b{cancel}" else "path/b{cancel}",
+        200,
+        false,
+    )
+    page.folding(mut v, "path", 0, page.box(page.FILL, page.NATURAL))
+    if in_box { page.row(mut v, "in", page.box(page.NATURAL, page.NATURAL)) }
+    for i in 0..3 { page.button(mut v, "b{i}", "Go", true, i == usual) }
+    if in_box {
+        page.end(mut v)
+        page.text(mut v, "t", "end", page.look(theme.TEXT))
+    }
+    page.end(mut v)
+    page.end(mut v)
+    page.finish(mut v)
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    var h = hands.hands()
+    let whole = "root 0 a 36 b 96 c 156 d 216"
+    check("fits", lie(mut h, bar(1), 272, 1, 1, f), whole)
+    // The sign takes 36, and `home` gives 60.
+    check("one", lie(mut h, bar(1), 271, 1, 1, f), "root 0 more 36 b 72 c 132 d 192")
+    // 248 with one left out: without the room for the sign one would be enough.
+    check("sign", lie(mut h, bar(1), 247, 1, 1, f), "root 0 more 36 c 72 d 132")
+    check("most", lie(mut h, bar(1), 50, 1, 1, f), "root 0 more 36 d 72")
+    // With the first one too: `/` gives no more than the sign takes, so `home` goes as well.
+    let from_start = lie(mut h, bar(0), 271, 1, 1, f)
+    let from_third = lie(mut h, bar(2), 271, 1, 1, f)
+    check(
+        "first",
+        "{from_start}; {from_third}",
+        "more 0 b 36 c 96 d 156; root 0 a 36 more 96 c 132 d 192",
+    )
+    let only_last = lie(mut h, bar(4), 100, 1, 1, f)
+    let none = lie(mut h, bar(9), 100, 1, 1, f)
+    check("never", "{only_last}; {none}", "{whole}; {whole}")
+    // Letters are 16 pixels wide at this scale, so `/` and the sign take 52, the others 100, and a gap 6.
+    let half = letters.face(3, 2) else return 1
+    let large = lie(mut h, bar(1), 476, 3, 2, half)
+    let less = lie(mut h, bar(1), 475, 3, 2, half)
+    letters.end(take half)
+    check(
+        "scale",
+        "{large}; {less}",
+        "root 0 a 58 b 164 c 270 d 376; root 0 more 58 b 116 c 222 d 328",
+    )
+
+    // A page that is shown twice has one sign, and a thing without a key keeps its name.
+    var twice = boxes()
+    let first = page.finish(mut twice)
+    let nodes = twice.nodes.len
+    let second = page.finish(mut twice)
+    check(
+        "again",
+        "{first}{second}{twice.nodes.len - nodes} {twice.paths[twice.paths.len - 1]}",
+        "0 /path/#3",
+    )
+
+    // Tab goes over what is there.
+    let _1 = lie(mut h, bar(1), 247, 1, 1, f)
+    hands.give(mut h, "/path/root")
+    check(
+        "tab",
+        "{tab(mut h)} {tab(mut h)} {tab(mut h)} {tab(mut h)}",
+        "/path/#more /path/c /path/d /below",
+    )
+
+    // The keyboard is at something that goes: the sign has it. The sign goes: the next thing does.
+    let _2 = lie(mut h, bar(1), 272, 1, 1, f)
+    hands.give(mut h, "/path/b")
+    let _3 = lie(mut h, bar(1), 271, 1, 1, f)
+    let stays = hands.focused(h)
+    let _4 = lie(mut h, bar(1), 247, 1, 1, f)
+    let goes = hands.focused(h)
+    let _5 = lie(mut h, bar(1), 272, 1, 1, f)
+    let back = hands.focused(h)
+    var in_box = hands.hands()
+    let _6 = lie(mut in_box, boxes(), 300, 1, 1, f)
+    hands.give(mut in_box, "/path/r0/b")
+    let _7 = lie(mut in_box, boxes(), 150, 1, 1, f)
+    check(
+        "keyboard",
+        "{stays} {goes} {back} {hands.focused(in_box)}",
+        "/path/b /path/#more /path/a /path/#more",
+    )
+
+    // A press on the sign asks for what is left out, by each way that there is. The other buttons are as ever.
+    let _8 = lie(mut h, bar(1), 247, 1, 1, f)
+    let _9 = hands.move_to(mut h, 50, 10)
+    let _10 = hands.press(mut h, 0, 0)
+    let by_left = told(hands.release(mut h))
+    let by_right = told(hands.press_other(mut h))
+    hands.give(mut h, "/path/#more")
+    let by_enter = told(hands.key(mut h, hands.ENTER, 0, false))
+    let by_key = told(hands.ask_by_key(mut h))
+    let _11 = hands.move_to(mut h, 80, 10)
+    let _12 = hands.press(mut h, 0, 0)
+    let other = told(hands.release(mut h))
+    check(
+        "press",
+        "{by_left}; {by_right}; {by_enter}; {by_key}; {other}",
+        "/path 1 2; /path 1 2; /path 1 2; /path 1 2; pressed /path/c",
+    )
+    // Escape and Enter must reach these two at every width.
+    check(
+        "dialog",
+        "{asks(0, 2, false)}; {asks(2, 1, false)}; {asks(2, -1, false)}; {asks(2, -1, true)}",
+        "/ask/path/b0: a dialog's Cancel and its usual button must not be left out; /ask/path/b1: a dialog's Cancel and its usual button must not be left out; ; /ask/path/in/b2: a dialog's Cancel and its usual button must not be left out",
+    )
+    letters.end(take f)
+    print("DONE fold")
+    0
+}

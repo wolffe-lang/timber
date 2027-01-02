@@ -351,6 +351,18 @@ shape.described
 shape.dialog
 shape.fault
 shape.numbers
+fold.fits
+fold.one
+fold.sign
+fold.most
+fold.first
+fold.never
+fold.scale
+fold.again
+fold.tab
+fold.keyboard
+fold.press
+fold.dialog
 changes.picture
 changes.outside
 changes.buffers
@@ -554,6 +566,10 @@ scenes.window-painted-dark-1
 scenes.window-painted-dark-2
 scenes.window-painted-light-1
 scenes.window-painted-light-2
+scenes.folded-dark-1
+scenes.folded-dark-2
+scenes.folded-light-1
+scenes.folded-light-2
 scenes.bars-dark-1
 scenes.bars-dark-2
 scenes.bars-light-1
@@ -661,6 +677,7 @@ window.size.wished
 window.size.resized
 window.size.scaled
 window.size.newest
+window.fold
 window.bar
 window.hear.drag
 window.hear.scroll

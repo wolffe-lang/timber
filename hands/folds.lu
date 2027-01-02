@@ -1,0 +1,68 @@
+// A row that leaves some of its middle out. What is left out is not there for the pointer and the keyboard, and the sign in its place
+// is a button that asks for a menu of it.
+
+use timber.lay
+use timber.page
+
+/// The sign of a row was pressed: `path` is the row, `index` the number of the first thing left out, and `wide` how many.
+pub const UNFOLDS: int = 34
+
+/// What the path of a sign has behind that of its row.
+pub const SIGN: str = "/#more"
+
+// How many things the row of this sign leaves out.
+fn left_out(v: page.Page, places: List[lay.Place], sign: int) -> int {
+    var n: int = 0
+    for i in sign + 1..v.nodes.len {
+        if v.nodes[i].up == v.nodes[sign].up && places[i].gone { n += 1 }
+    }
+    n
+}
+
+// This button was pressed.
+fn pressed(h: Hands, i: int) -> Act {
+    let path = path_at(h, i)
+    if h.spots[i].out == 0 then return on(PRESSED, path, -1, -1)
+    let sign = SIGN
+    var a = on(UNFOLDS, path[..path.len - sign.len], -1, h.spots[i].index)
+    a.wide = h.spots[i].out
+    a
+}
+
+// The keyboard is at something that is left out now: the sign in its place takes it. If it was at a sign that is no longer there, the
+// next control does, or else the one before.
+fn hand_from_folded(mut h: Hands, v: page.Page, places: List[lay.Place]) -> bool {
+    let path = text(h.focused)
+    if path == "" then return false
+    for i in first_input(v)..v.nodes.len {
+        if !places[i].gone || v.paths[i] != path { continue }
+        var at = i
+        while v.nodes[at].up >= 0 {
+            let sign = v.nodes[v.nodes[at].up].sign
+            if sign >= 0 && !places[sign].gone {
+                keep(mut h.focused, v.paths[sign])
+                return true
+            }
+            at = v.nodes[at].up
+        }
+        for next in i + 1..v.nodes.len {
+            if takes(v, places, next) {
+                keep(mut h.focused, v.paths[next])
+                return true
+            }
+        }
+        for back in 1..i - first_input(v) + 1 {
+            if takes(v, places, i - back) {
+                keep(mut h.focused, v.paths[i - back])
+                return true
+            }
+        }
+        (mut h.focused).reset()
+        return true
+    }
+    false
+}
+
+fn takes(v: page.Page, places: List[lay.Place], i: int) -> bool {
+    !places[i].gone && is_stop(v.nodes[i].kind) && enabled(v.nodes[i])
+}

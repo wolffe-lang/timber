@@ -731,6 +731,22 @@ draw = [
     "text 24 86 text 255 One",
 ]
 
+# Of five parts `home` and `user` are left out, and the sign stands for them.
+[[scene]]
+name = "folded"
+size = [200, 36]
+draw = [
+    "flat 0 0 200 36 sheet",
+    "round 4 4 32 28 6 control",
+    "text 16 10 text 255 /",
+    "round 40 4 32 28 6 control",
+    "text 52 10 text 255 …",
+    "round 76 4 56 28 6 control",
+    "text 88 10 text 255 docs",
+    "round 136 4 56 28 6 control",
+    "text 148 10 text 255 file",
+]
+
 # Bars without a list, each 100 long. The fourth has everything in sight and no thumb, and the pointer is over the fifth. The least
 # thumb is 28 long.
 [[scene]]
