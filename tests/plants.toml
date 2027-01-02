@@ -666,6 +666,8 @@ red = [
     "window.hold.sort",
     "window.focus.keys",
     "window.focus.press",
+    "window.hear.flood",
+    "window.hear.merged",
 ]
 
 [[plant]]
@@ -755,6 +757,12 @@ maybe = [
     "window.size.resized",
     "window.size.scaled",
     "window.size.newest",
+    "window.hear.drag",
+    "window.hear.scroll",
+    "window.hear.quiet",
+    "window.hear.menu",
+    "window.hear.flood",
+    "window.hear.merged",
 ]
 
 [[plant]]
@@ -829,7 +837,11 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["    region part {\n", "    if true {\n"]]
 families = ["window"]
+because = "How many waits a flood of moves takes is up to the system, and only a Mac counts so little memory."
 red = ["window.steady.used", "window.steady.font", "window.steady.copy", "window.steady.menu", "window.steady.painted"]
+maybe = [
+    "window.hear.flood",
+]
 
 [[plant]]
 name = "keep a little at every wake of a program's own wait"
@@ -1000,6 +1012,7 @@ red = [
     "window.field.copy.none",
     "window.secret",
     "window.secret.copy",
+    "window.hear.quiet",
 ]
 
 [[plant]]
@@ -1313,6 +1326,12 @@ red = [
     "window.size.resized",
     "window.size.scaled",
     "window.size.newest",
+    "window.hear.drag",
+    "window.hear.scroll",
+    "window.hear.quiet",
+    "window.hear.menu",
+    "window.hear.flood",
+    "window.hear.merged",
 ]
 
 [[plant]]
@@ -1381,6 +1400,7 @@ red = [
     "window.command.field",
     "window.command.order",
     "window.steady.painted",
+    "window.hear.flood",
 ]
 
 [[plant]]
@@ -1587,6 +1607,7 @@ red = [
     "window.menu.keys",
     "window.command",
     "window.command.field",
+    "window.hear.menu",
 ]
 
 [[plant]]
