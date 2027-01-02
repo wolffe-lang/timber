@@ -1,0 +1,77 @@
+// A scroll bar without a list. The program keeps how far it is scrolled and moves the thumb with its next description, so what the
+// user does here only tells the program where to go.
+
+use timber.lay
+use timber.page
+
+/// A scroll bar without a list is to go to `index`.
+pub const SCROLLED_TO: int = 33
+
+// As far as a grid goes with a notch of the wheel, in points.
+const NOTCH: int = 84
+
+// How far it can go.
+fn most_of(h: Hands, i: int) -> int {
+    if h.spots[i].part >= h.spots[i].total then 0 else h.spots[i].total - h.spots[i].part
+}
+
+// Where it is, and not past the end.
+fn track_at(h: Hands, i: int) -> int {
+    let most = most_of(h, i)
+    if h.spots[i].shift > most then most else h.spots[i].shift
+}
+
+// It is to go here. What follows before the next description counts from there.
+fn go_to(mut h: Hands, i: int, to: int) -> Act {
+    if to == track_at(h, i) then return act(LOOKS)
+    h.spots[i].shift = to
+    on(SCROLLED_TO, path_at(h, i), -1, to)
+}
+
+// By so much, and not beyond its ends. No sum here is too large.
+fn go_by(mut h: Hands, i: int, by: int) -> Act {
+    let now = track_at(h, i)
+    let left = most_of(h, i) - now
+    let to = if by > left then left + now else if by < -now then 0 else now + by
+    go_to(mut h, i, to)
+}
+
+fn thumb_of_track(h: Hands, i: int) -> lay.Thumb {
+    lay.thumb_of(
+        h.spots[i].high,
+        h.spots[i].total,
+        h.spots[i].part,
+        track_at(h, i),
+        h.spots[i].least,
+    )
+}
+
+// The thumb is taken, or it goes on by what is in sight, towards the pointer.
+fn press_track(mut h: Hands, i: int) -> Act {
+    if most_of(h, i) == 0 then return act(LOOKS)
+    let t = thumb_of_track(h, i)
+    let at = h.y - h.spots[i].top
+    if at >= t.at && at < t.at + t.length {
+        h.grip = at - t.at
+        return act(LOOKS)
+    }
+    go_by(mut h, i, if at < t.at then -h.spots[i].part else h.spots[i].part)
+}
+
+// The thumb goes with the pointer, even beside the bar.
+fn drag_track(mut h: Hands, i: int) -> Act {
+    if h.grip < 0 then return act(NOTHING)
+    let t = thumb_of_track(h, i)
+    let at = h.y - h.spots[i].top - h.grip
+    let to = lay.shift_of(h.spots[i].high, h.spots[i].total, h.spots[i].part, t.length, at)
+    if to == track_at(h, i) then act(NOTHING) else go_to(mut h, i, to)
+}
+
+/// The wheel was turned by so many notches, or fingers moved by so many pixels, over such a bar; down is above 0.
+pub fn scroll_track(mut h: Hands, notches: int, pixels: int) -> Act {
+    let over = hit(h)
+    if over < 0 || h.spots[over].kind != page.TRACK then return act(NOTHING)
+    let by = notches * lay.px(h.scale, NOTCH) + pixels
+    let out = go_by(mut h, over, by)
+    if out.kind == LOOKS then act(NOTHING) else out
+}

@@ -736,6 +736,21 @@ fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: T
         shift,
         lay.px(s.scale, theme.measure(s.theme, theme.BAR_LEAST)),
     )
+    of_thumb(mut p, v.paths[i], o, t, s, touch)
+}
+
+// A bar without a list. With everything in sight it has no thumb.
+fn of_track(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: Touch) {
+    let from = v.nodes[i].from
+    let total = v.numbers[from]
+    let seen = v.numbers[from + 1]
+    if o.at.h == 0 || seen >= total then return
+    let least = lay.px(s.scale, theme.measure(s.theme, theme.BAR_LEAST))
+    let t = lay.thumb_of(o.at.h, total, seen, v.numbers[from + 2], least)
+    of_thumb(mut p, v.paths[i], o, t, s, touch)
+}
+
+fn of_thumb(mut p: Picture, path: str, o: lay.Place, t: lay.Thumb, s: Style, touch: Touch) {
     let edge = lay.hair(s.scale)
     let r = pigment.rect(
         o.at.x + edge,
@@ -744,7 +759,7 @@ fn of_bar(mut p: Picture, v: page.Page, i: int, o: lay.Place, s: Style, touch: T
         t.length - 2 * edge,
     )
     if pigment.is_empty(r) then return
-    let near = touch.hovered == v.paths[i] || touch.pressed == v.paths[i]
+    let near = touch.hovered == path || touch.pressed == path
     shape(mut p, r, o.clip, r.w / 2, colour(s, if near then theme.QUIET else theme.OFF))
 }
 
@@ -961,6 +976,8 @@ pub fn build(
             p.whole = copy places[i].clip
         } else if kind == page.HEAD {
             of_head(mut p, v, i, places[i], s, touch, f)
+        } else if kind == page.TRACK {
+            of_track(mut p, v, i, places[i], s, touch)
         } else if kind == page.BAR {
             let list = v.nodes[i].up
             // The bar comes last in its list, so the frame lies over all the rows.

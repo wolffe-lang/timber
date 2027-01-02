@@ -76,6 +76,23 @@ fn hear_ring() -> Scene {
     Scene { v: v, wide: 69, high: 36, touch: t }
 }
 
+// Bars without a list: at the beginning, in the middle, past the end, with all in sight, under the pointer, and with so little in
+// sight that the thumb has its least length.
+fn bars() -> Scene {
+    var v = page.page(theme.SHEET)
+    page.row(mut v, "in", inner(6, 8))
+    page.bar(mut v, "a", "Begin", 1000, 500, 0)
+    page.bar(mut v, "b", "Middle", 1000, 500, 250)
+    page.bar(mut v, "c", "Past", 1000, 500, 9999)
+    page.bar(mut v, "d", "All", 500, 501, 0)
+    page.bar(mut v, "e", "Over", 1000, 250, 750)
+    page.bar(mut v, "f", "Least", 1000, 1, 500)
+    page.end(mut v)
+    var t = marks.untouched()
+    t.hovered = "/in/e"
+    Scene { v: v, wide: 100, high: 112, touch: t }
+}
+
 // The window of tests/window with `painted`, when all is painted.
 fn painted_window() -> Scene {
     var v = page.page(theme.STRIP)
@@ -887,6 +904,7 @@ fn main() -> !int {
             let _drawing = show("drawing", drawing(), dark, scale)?
             let _cut = show("drawing-cut", drawing_cut(), dark, scale)?
             let _painted = show("painted", paintings(), dark, scale)?
+            let _bars = show("bars", bars(), dark, scale)?
             let _hears = show("hear-ring", hear_ring(), dark, scale)?
             let _window = show("window-painted", painted_window(), dark, scale)?
             let _tall = show("tall", tall(scale), dark, scale)?

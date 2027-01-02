@@ -330,6 +330,18 @@ hear.dialog.wheel
 hear.dialog.ring
 hear.deaf
 hear.fault
+bar.drag
+bar.drag.described
+bar.page
+bar.twice
+bar.wheel
+bar.ends
+bar.past
+bar.whole
+bar.none.seen
+bar.largest
+bar.keyboard
+bar.fault
 changes.picture
 changes.outside
 changes.buffers
@@ -533,6 +545,10 @@ scenes.window-painted-dark-1
 scenes.window-painted-dark-2
 scenes.window-painted-light-1
 scenes.window-painted-light-2
+scenes.bars-dark-1
+scenes.bars-dark-2
+scenes.bars-light-1
+scenes.bars-light-2
 scenes.hear-ring-dark-1
 scenes.hear-ring-dark-2
 scenes.hear-ring-light-1
@@ -636,6 +652,7 @@ window.size.wished
 window.size.resized
 window.size.scaled
 window.size.newest
+window.bar
 window.hear.drag
 window.hear.scroll
 window.hear.quiet

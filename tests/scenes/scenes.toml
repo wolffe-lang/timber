@@ -731,6 +731,20 @@ draw = [
     "text 24 86 text 255 One",
 ]
 
+# Bars without a list, each 100 long. The fourth has everything in sight and no thumb, and the pointer is over the fifth. The least
+# thumb is 28 long.
+[[scene]]
+name = "bars"
+size = [100, 112]
+draw = [
+    "flat 0 0 100 112 sheet",
+    "round 7 7 6 48 3 off",
+    "round 23 32 6 48 3 off",
+    "round 39 57 6 48 3 off",
+    "round 71 79 6 26 3 quiet",
+    "round 87 43 6 26 3 off",
+]
+
 # A painting with the keyboard, and a drawing without: the ring lies around its place, which the picture fills at scale 2 only.
 [[scene]]
 name = "hear-ring"
