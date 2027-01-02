@@ -51,6 +51,9 @@ struct Menus {
     high: int,
     serial: u64,
     by_key: bool,
+    // Where in the area at this path the pointer was.
+    area_x: int,
+    area_y: int,
     // The program is to be told that a menu is wanted, after it was told that the row for it is selected.
     is_due: bool,
     // It is to be told that the menu was closed by us.
@@ -105,6 +108,8 @@ fn no_menus() -> Menus {
         high: 0,
         serial: 0,
         by_key: false,
+        area_x: 0,
+        area_y: 0,
         is_due: false,
         is_ended: false,
         shown: List[Shown](),
@@ -171,6 +176,9 @@ fn asked(mut u: Ui, a: hands.Act) {
         pigment.rect(u.menus.over_x, u.menus.over_y, 0, 0)
     }
     asked_at(mut u, a.path, a.index, r)
+    let (x, y) = if u.pressed_by_key then (0, 0) else hands.place_at(u.hands, a.path)
+    u.menus.area_x = x
+    u.menus.area_y = y
     u.menus.is_due = true
 }
 
@@ -184,6 +192,9 @@ fn wanted(mut u: Ui) -> Event {
     var out = plain(MENU)
     out.path = str_from_utf8(u.menus.path) else ""
     out.index = u.menus.index
+    out.x = u.menus.area_x
+    out.y = u.menus.area_y
+    out.by_key = u.menus.by_key
     out
 }
 

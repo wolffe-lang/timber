@@ -250,6 +250,9 @@ pub struct Node {
     pub badge: str,
     pub points: int,
     pub enabled: bool,
+    /// An area hears the pointer and the keys; and it hears also moves with no button down.
+    pub hears: bool,
+    pub moves: bool,
     /// The button that Enter presses.
     pub usual: bool,
     /// A button destroys something. A dialog with one starts at its Cancel, and so does one whose usual button is said to.
@@ -297,6 +300,8 @@ pub struct Page {
     extra: bool,
     // A badge that no icon stands before.
     stray: bool,
+    // What is to hear though it is no area.
+    deaf: bool,
 }
 
 /// Nothing said yet about a window whose ground has this role. What is said stands one under the other.
@@ -309,6 +314,7 @@ pub fn page(ground: int) -> Page {
         open: List[int](),
         extra: false,
         stray: false,
+        deaf: false,
     }
     var b = box(FILL, FILL)
     b.ground = ground
@@ -340,6 +346,8 @@ fn plain(kind: int, key: str) -> Node {
         badge: "",
         points: 0,
         enabled: true,
+        hears: false,
+        moves: false,
         usual: false,
         dangerous: false,
         count: 0,
@@ -651,6 +659,19 @@ pub fn shape(mut v: Page, key: str, x: int, y: int, wide: int, high: int, round:
     part(mut v, SHAPE, key, [x, y, wide, high], round, ink)
 }
 
+/// The drawing or the painting that was said last gets what the pointer and the keys do there, as `ui.POINTED`, `ui.SCROLLED`,
+/// `ui.KEY` and `ui.TYPED`, and is a stop for Tab. In a drawing this stands before all that is drawn. With `moves` it is also told
+/// where the pointer goes with no button down, which wakes the program each time.
+pub fn hears(mut v: Page, moves: bool) {
+    let at = v.nodes.len - 1
+    if v.nodes[at].kind != DRAWING && v.nodes[at].kind != PAINTED {
+        v.deaf = true
+        return
+    }
+    v.nodes[at].hears = true
+    v.nodes[at].moves = moves
+}
+
 fn near_enough(n: int) -> int {
     if n > PAST_ALL then PAST_ALL else if n < -PAST_ALL then -PAST_ALL else n
 }
@@ -900,6 +921,7 @@ pub fn finish(mut v: Page) -> str {
     if cancel != "" && !found_cancel then return "{cancel}: no such Cancel button in the dialog"
     if v.extra then return "an end with nothing to end"
     if v.stray then return "a badge with no icon before it"
+    if v.deaf then return "only a drawing or a painting hears"
     if v.open.len > 1 then return "{v.paths[v.open[v.open.len - 1]]}: it was not ended"
     ""
 }

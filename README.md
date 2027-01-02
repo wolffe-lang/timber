@@ -68,6 +68,10 @@ draws the parts that were named, so the window need not be described again. Whil
 that shows it is drawn. A bitmap is made between the turns, since its memory ends with the region in which it was made; to paint
 in it is fine in a turn. `draw.strayed` finds a pixel that changed outside of the parts, for a program's own tests.
 
+`page.hears` after a drawing or a painting gives it the pointer and the keys: `ui.POINTED` says what the pointer did and where in
+it, `ui.SCROLLED` how far it was scrolled, and keys come with its path. It is one stop for Tab, with a ring. timber drops none of
+it; for a program that does not keep up, the display server puts a newer move in the place of an older one.
+
 `ui.extent_of` says how large the window is in points, before its page is described: a path bar can leave out its middle by that.
 
 `page.icon_button` is a button with an icon instead of its name, which it must have all the same: `Menu` for three lines.

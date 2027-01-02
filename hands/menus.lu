@@ -50,6 +50,10 @@ pub fn press_other(mut h: Hands) -> Act {
     let holds = kind == page.BAR || kind == page.HEAD || kind == page.OPTION
     let at = if holds then h.spots[over].list else over
     let path = path_at(h, at)
+    if is_area(kind) {
+        keep(mut h.focused, path)
+        h.ringed = false
+    }
     if kind != page.LIST then return on(ASKED, path, -1, -1)
     keep(mut h.focused, path)
     h.ringed = false

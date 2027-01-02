@@ -730,3 +730,17 @@ draw = [
     "round 12 80 48 28 6 control",
     "text 24 86 text 255 One",
 ]
+
+# A painting with the keyboard, and a drawing without: the ring lies around its place, which the picture fills at scale 2 only.
+[[scene]]
+name = "hear-ring"
+size = [69, 36]
+draw = [
+    "flat 0 0 69 36 sheet",
+    "clip 8 8 15 10",
+    "painted 8 8 0 0 30 20 #204060ff",
+    "painted 8 8 10 5 12 9 #f0c828ff",
+    "clip 0 0 69 36",
+    "frame 6 6 19 14 2 2 ring",
+    "flat 31 8 30 20 tile",
+]

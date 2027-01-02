@@ -168,6 +168,11 @@ struct Spot {
     cell: int,
     // It is in the part of a dialog that is scrolled.
     scrolls: bool,
+    // Of an area: its left edge, the painting's pixel at its corner, and whether it hears moves. Its upper edge is `top`.
+    left: int,
+    corner_x: int,
+    corner_y: int,
+    moves: bool,
 }
 
 // What is in a row or in a cell of a grid. In a grid only this can be pressed; in a row all can, but beside it a drag draws a
@@ -257,6 +262,15 @@ pub struct Hands {
     frame_y: int,
     told_frame: List[int],
     scale: lay.Scale,
+    // Of an area: how many presses came together, and with which button. Which area was told of a move last, and where the pointer
+    // was when anything was told. What fingers scrolled there that is not a whole pixel yet.
+    presses: int,
+    button: int,
+    told_over: List[byte],
+    told_x: int,
+    told_y: int,
+    rest_x: int,
+    rest_y: int,
 }
 
 /// What came of something, and on which control.
@@ -269,9 +283,11 @@ pub struct Act {
     /// For WIDENED, the width in points.
     pub wide: int,
     /// For EDITED: whether the other end of the selection stays, and for edit.PLACE where that is, in pixels from where the text
-    /// begins.
+    /// begins. For HEARD where in the area, and for SCROLLED how far.
     pub extends: bool,
     pub x: int,
+    pub y: int,
+    pub presses: int,
     pub frame: pick.Frame,
 }
 
@@ -323,6 +339,13 @@ pub fn hands() -> Hands {
         frame_y: 0,
         told_frame: List[int](),
         scale: lay.Scale { num: 1, den: 1 },
+        presses: 0,
+        button: 0,
+        told_over: List[byte](),
+        told_x: 0,
+        told_y: 0,
+        rest_x: 0,
+        rest_y: 0,
     }
 }
 
@@ -335,6 +358,8 @@ fn act(kind: int) -> Act {
         wide: 0,
         extends: false,
         x: 0,
+        y: 0,
+        presses: 0,
         frame: pick.no_frame(),
     }
 }
@@ -348,6 +373,8 @@ fn on(kind: int, path: str, how: int, index: int) -> Act {
         wide: 0,
         extends: false,
         x: 0,
+        y: 0,
+        presses: 0,
         frame: pick.no_frame(),
     }
 }
@@ -380,7 +407,8 @@ fn is_stop(kind: int) -> bool {
         kind == page.HEADS ||
         kind == page.FIELD ||
         kind == page.CHECK ||
-        kind == page.CHOICE
+        kind == page.CHOICE ||
+        is_area(kind)
 }
 
 // What the pointer can press.
@@ -389,7 +417,7 @@ fn is_control(kind: int) -> bool {
 }
 
 fn enabled(n: page.Node) -> bool {
-    n.enabled && (n.kind != page.CHOICE || n.index > 0)
+    n.enabled && (n.kind != page.CHOICE || n.index > 0) && (!is_area(n.kind) || n.hears)
 }
 
 // Whether a control of this path is there in `v` and can be used.
@@ -657,6 +685,8 @@ pub fn learn(
             })
         }
         if !is_control(v.nodes[i].kind) { continue }
+        // An area that does not hear is as if it were not there.
+        if is_area(kind) && !v.nodes[i].hears { continue }
         let from = h.bytes.len
         for b in v.paths[i].bytes() { (mut h.bytes).push(b) }
         let to = h.bytes.len
@@ -703,6 +733,10 @@ pub fn learn(
             across: places[of].across,
             cell: places[of].cell,
             scrolls: lay.scrolls(v, places, i),
+            left: places[i].at.x,
+            corner_x: if kind == page.PAINTED then v.numbers[v.nodes[i].from] else 0,
+            corner_y: if kind == page.PAINTED then v.numbers[v.nodes[i].from + 1] else 0,
+            moves: v.nodes[i].moves,
         })
     }
     let blocked = v.modal >= 0 && v.nodes[v.modal].dangerous && h.cancel < 0
@@ -770,6 +804,10 @@ pub fn scroll(mut h: Hands, notches: int, pixels: int) -> bool {
     let over = hit(h)
     if over >= 0 && (h.spots[over].kind == page.LIST || h.spots[over].kind == page.BAR) {
         if roll_list(mut h, h.spots[over].list, notches, pixels) then return true
+    }
+    // That was for the area, and it is for the program to say what it does.
+    if over >= 0 && is_area(h.spots[over].kind) {
+        return false
     }
     if h.most == 0 || !h.inside || !pigment.contains(h.sheet, h.x, h.y) then return false
     let n = make_roll(mut h, text(h.modal))
@@ -952,6 +990,7 @@ fn take_edge(mut h: Hands) -> bool {
 
 /// After `move_to`: whether a column's edge that is held went with the pointer.
 pub fn drag(mut h: Hands) -> Act {
+    if h.pressed.len == 0 || area_at(h, h.pressed) >= 0 then return move_in_area(mut h)
     let field = find(h, h.pressed)
     if field >= 0 && h.spots[field].kind == page.FIELD then return placed(h, field, true)
     if field >= 0 && h.may_frame then return draw_frame(mut h, field)
@@ -1035,6 +1074,7 @@ fn field_key(h: Hands, i: int, symbol: int, held: int, again: bool) -> Act {
 /// Text was typed. The change to the field that has the keyboard, or UNUSED.
 pub fn types(h: Hands) -> Act {
     let i = find(h, h.focused)
+    if i >= 0 && is_area(h.spots[i].kind) then return on(KEYED, path_at(h, i), -1, -1)
     if i < 0 || h.spots[i].kind != page.FIELD || !h.spots[i].enabled then return not_for_control(h)
     edited(h, i, edit.INSERT, false)
 }
@@ -1263,6 +1303,10 @@ fn press_list(mut h: Hands, i: int, path: str, held: int, time: int) -> Act {
 
 /// The primary button went down, with these modifiers held, at this time in nanoseconds.
 pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
+    // The middle button has hold of an area.
+    if area_at(h, h.pressed) >= 0 {
+        return act(NOTHING)
+    }
     h.by_key = false
     h.waits = false
     h.grip = -1
@@ -1291,6 +1335,7 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
     keep(mut h.focused, focus)
     // It has the keyboard, but a ring would only say what the pointer already shows.
     h.ringed = false
+    if is_area(h.spots[over].kind) then return press_area(mut h, over, time, LEFT_BUTTON, path == last)
     if h.spots[over].kind == page.FIELD then return placed(h, over, modifiers & SHIFT != 0)
     if h.spots[over].kind == page.LIST {
         return press_list(mut h, over, path, modifiers & (SHIFT | CTRL | ALT | SUPER), time)
@@ -1301,6 +1346,12 @@ pub fn press(mut h: Hands, modifiers: int, time: int) -> Act {
 /// It went up. A control is pressed only if it went down and up on the same one.
 pub fn release(mut h: Hands) -> Act {
     if h.pressed.len == 0 then return act(NOTHING)
+    let area = area_at(h, h.pressed)
+    if area >= 0 {
+        if h.button != LEFT_BUTTON then return act(NOTHING)
+        (mut h.pressed).reset()
+        return heard(mut h, area, RELEASE)
+    }
     let held = text(h.pressed)
     let waits = h.waits
     let framed = h.frames
@@ -1470,7 +1521,8 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         let a = step(mut h, if held & SHIFT != 0 then -1 else 1)
         return inside_layer(h, take a)
     }
-    if h.modal.len > 0 && held == 0 && (symbol == ENTER || symbol == ESCAPE) {
+    let in_area = area_at(h, h.focused) >= 0
+    if h.modal.len > 0 && held == 0 && (symbol == ENTER && !in_area || symbol == ESCAPE) {
         if again then return act(NOTHING)
         let here = find(h, h.focused)
         let at = if symbol == ESCAPE {
@@ -1485,6 +1537,10 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
     }
     if symbol == ESCAPE && held == 0 && h.pressed.len > 0 {
         let heads = find(h, h.pressed)
+        if heads >= 0 && is_area(h.spots[heads].kind) {
+            (mut h.pressed).reset()
+            return heard(mut h, heads, UNDONE)
+        }
         let column = h.column
         let framed = h.frames
         h.may_frame = false
@@ -1506,6 +1562,7 @@ pub fn key(mut h: Hands, symbol: int, modifiers: int, again: bool) -> Act {
         return act(LOOKS)
     }
     var at = find(h, h.focused)
+    if in_area then return on(KEYED, path_at(h, at), -1, -1)
     if at >= 0 && h.spots[at].kind == page.LIST {
         let a = list_key(mut h, at, symbol, held, again)
         // Space alone is the program's, and what a list does not use may be the window's.

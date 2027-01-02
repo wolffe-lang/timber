@@ -304,6 +304,7 @@ file = "marks/marks.lu"
 within = "pub fn build("
 edits = [["    (mut p.bytes).reset()\n", ""]]
 families = ["window"]
+because = "How many pictures a flood of moves leads to is up to the system."
 red = [
     "window.steady",
     "window.steady.used",
@@ -313,6 +314,7 @@ red = [
     "window.steady.menu",
     "window.steady.painted",
 ]
+maybe = ["window.hear.flood"]
 
 [[plant]]
 name = "take a wider border than before"
@@ -664,6 +666,8 @@ red = [
     "window.hold.sort",
     "window.focus.keys",
     "window.focus.press",
+    "window.hear.flood",
+    "window.hear.merged",
 ]
 
 [[plant]]
@@ -753,6 +757,12 @@ maybe = [
     "window.size.resized",
     "window.size.scaled",
     "window.size.newest",
+    "window.hear.drag",
+    "window.hear.scroll",
+    "window.hear.quiet",
+    "window.hear.menu",
+    "window.hear.flood",
+    "window.hear.merged",
 ]
 
 [[plant]]
@@ -827,7 +837,11 @@ file = "ui/ui.lu"
 within = "pub fn wait("
 edits = [["    region part {\n", "    if true {\n"]]
 families = ["window"]
+because = "How many waits a flood of moves takes is up to the system, and only a Mac counts so little memory."
 red = ["window.steady.used", "window.steady.font", "window.steady.copy", "window.steady.menu", "window.steady.painted"]
+maybe = [
+    "window.hear.flood",
+]
 
 [[plant]]
 name = "keep a little at every wake of a program's own wait"
@@ -998,6 +1012,7 @@ red = [
     "window.field.copy.none",
     "window.secret",
     "window.secret.copy",
+    "window.hear.quiet",
 ]
 
 [[plant]]
@@ -1311,6 +1326,12 @@ red = [
     "window.size.resized",
     "window.size.scaled",
     "window.size.newest",
+    "window.hear.drag",
+    "window.hear.scroll",
+    "window.hear.quiet",
+    "window.hear.menu",
+    "window.hear.flood",
+    "window.hear.merged",
 ]
 
 [[plant]]
@@ -1379,6 +1400,7 @@ red = [
     "window.command.field",
     "window.command.order",
     "window.steady.painted",
+    "window.hear.flood",
 ]
 
 [[plant]]
@@ -1585,6 +1607,7 @@ red = [
     "window.menu.keys",
     "window.command",
     "window.command.field",
+    "window.hear.menu",
 ]
 
 [[plant]]
@@ -2429,3 +2452,114 @@ within = "pub fn extent_of("
 edits = [["u.sheet.asked.wide * s.den / s.num", "(2 * u.sheet.asked.wide * s.den + s.num) / (2 * s.num)"]]
 families = ["window"]
 red = ["window.size.scaled"]
+
+[[plant]]
+name = "tell moves in an area that nobody asked for"
+file = "hands/areas.lu"
+within = "fn hover("
+edits = [[" && h.spots[over].moves {", " {"]]
+families = ["hear", "window"]
+red = ["hear.moves", "hear.escape", "window.hear.quiet"]
+
+[[plant]]
+name = "take the place in an area from the corner of the window"
+file = "hands/areas.lu"
+within = "fn place_in("
+edits = [["h.x - h.spots[i].left", "h.x"]]
+families = ["hear", "window"]
+red = [
+    "hear.painting",
+    "hear.drag",
+    "hear.presses",
+    "hear.presses.apart",
+    "hear.scale",
+    "hear.escape",
+    "hear.moves",
+    "hear.middle",
+    "hear.menu",
+    "window.hear.drag",
+    "window.hear.quiet",
+    "window.hear.menu",
+    "window.hear.flood",
+    "window.hear.merged",
+]
+
+[[plant]]
+name = "forget which pixel of a painting is at its corner"
+file = "hands/areas.lu"
+within = "fn place_in("
+edits = [["x + h.spots[i].corner_x, y + h.spots[i].corner_y", "x, y"]]
+families = ["hear"]
+red = ["hear.painting", "hear.drag", "hear.scale", "hear.escape", "hear.moves", "hear.middle"]
+
+[[plant]]
+name = "end a drag at the edge of its area"
+file = "hands/areas.lu"
+within = "pub fn move_in_area("
+edits = [["if i < 0 ||", "if i < 0 || hit(h) != i ||"]]
+families = ["hear", "window"]
+red = ["hear.drag", "window.hear.drag"]
+
+[[plant]]
+name = "let Enter press the usual button past an area"
+file = "hands/hands.lu"
+within = "pub fn key("
+edits = [["symbol == ENTER && !in_area ||", "symbol == ENTER ||"]]
+families = ["hear"]
+red = ["hear.dialog"]
+
+[[plant]]
+name = "give an area the Escape of its dialog"
+file = "hands/hands.lu"
+within = "pub fn key("
+edits = [["(symbol == ENTER && !in_area || symbol == ESCAPE)", "!in_area && (symbol == ENTER || symbol == ESCAPE)"]]
+families = ["hear"]
+red = ["hear.dialog"]
+
+[[plant]]
+name = "drop what fingers scrolled that is no whole pixel"
+file = "hands/areas.lu"
+within = "pub fn scroll_area("
+edits = [["h.rest_y = h.rest_y % PARTS", "h.rest_y = 0"]]
+families = ["hear"]
+red = ["hear.scroll"]
+
+[[plant]]
+name = "count presses together however far apart"
+file = "hands/areas.lu"
+within = "fn press_area("
+edits = [["again && !far &&", "again &&"]]
+families = ["hear"]
+red = ["hear.presses.apart"]
+
+[[plant]]
+name = "draw no ring around an area with the keyboard"
+file = "marks/marks.lu"
+within = "fn of_area("
+edits = [["if touch.ringed &&", "if false &&"]]
+families = ["scenes"]
+red = ["scenes.hear-ring-dark-1", "scenes.hear-ring-dark-2", "scenes.hear-ring-light-1", "scenes.hear-ring-light-2"]
+
+[[plant]]
+name = "tell what follows a press in an area at once"
+file = "ui/ui.lu"
+within = "pub fn next("
+edits = [["may_change(said.kind) || is_press", "may_change(said.kind)"]]
+families = ["window"]
+red = ["window.hear.flood", "window.hear.merged"]
+
+[[plant]]
+name = "scroll the dialog too when an area in it is scrolled"
+file = "hands/hands.lu"
+within = "pub fn scroll("
+edits = [["    if over >= 0 && is_area(h.spots[over].kind) {\n", "    if false {\n"]]
+families = ["hear"]
+red = ["hear.dialog.wheel"]
+
+[[plant]]
+name = "draw the ring of an area over the foot of its dialog"
+file = "marks/marks.lu"
+within = "pub fn build("
+edits = [["            add(mut p, take m)\n            of_area(\n                mut p,\n                v.nodes[i],\n                v.paths[i],\n                places[i],\n                lay.within(v, places, ground_of(v, i), i),\n", "            add(mut p, take m)\n            of_area(\n                mut p,\n                v.nodes[i],\n                v.paths[i],\n                places[i],\n                places[ground_of(v, i)].clip,\n"]]
+families = ["hear"]
+red = ["hear.dialog.ring"]
