@@ -302,6 +302,10 @@ pub struct Ui {
     modifiers: int,
     // What fingers scrolled that is not a whole pixel yet.
     parts: int,
+    // The pointer, once there is one; the word with which it came into the window, and the shape that it has since.
+    mouse: List[horizon.PointerId],
+    entered: u64,
+    shape: int,
     title: List[byte],
     // The end, and why.
     is_over: bool,
@@ -379,6 +383,9 @@ pub fn open_with(wish: Wish, fonts: str) -> Ui ! OpenErrors {
         follows: true,
         modifiers: 0,
         parts: 0,
+        mouse: List[horizon.PointerId](),
+        entered: 0,
+        shape: page.ARROW,
         title: List[byte](),
         is_over: false,
         is_told: false,
@@ -1023,6 +1030,10 @@ fn heed(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_desk_look(e) else return plain(NOTHING)
         // It belongs to the size that the server says next, so that all windows change together.
         u.said = m.scheme
+    } else if e.kind == horizon.SEAT_POINTER {
+        let m = horizon.as_seat_pointer(e) else return plain(NOTHING)
+        (mut u.mouse).reset()
+        (mut u.mouse).push(m.pointer)
     } else if e.kind == horizon.SURFACE_CONFIGURE {
         let m = horizon.as_surface_configure(e) else return plain(NOTHING)
         size(mut u, m)
@@ -1158,6 +1169,9 @@ fn felt(mut u: Ui, e: horizon.Event) -> Event {
         let m = horizon.as_pointer_enter(e) else return plain(NOTHING)
         // It may be on a menu that has just closed.
         u.menus.is_on_window = m.surface.id == u.sheet.surface.id
+        // The server gives it the arrow whenever it goes elsewhere.
+        u.entered = m.serial
+        u.shape = page.ARROW
         if !u.menus.is_on_window then return plain(NOTHING)
         u.menus.over_x = m.x / PARTS
         u.menus.over_y = m.y / PARTS
@@ -1373,6 +1387,15 @@ fn read_icons(mut u: Ui) {
     }
 }
 
+// Once after each turn, however often the pointer moved in it, and only what is new.
+fn follow_shape(mut u: Ui) {
+    if !u.menus.is_on_window || u.mouse.len == 0 then return
+    let now = hands.shape(u.hands)
+    if now == u.shape then return
+    u.shape = now
+    let _sent = horizon.pointer_cursor_shape(mut u.k.client, u.mouse[0], u.entered, now)
+}
+
 // Between the turns: draw and send what is due. Drawing has a region of its own, for its lists; the canvas must outlive that.
 fn send_newest(mut u: Ui) {
     if !u.is_over {
@@ -1389,6 +1412,7 @@ fn send_newest(mut u: Ui) {
         }
     }
     tend(mut u)
+    follow_shape(mut u)
     u.sent = u.sheet.sent
     horizon.write_ready(mut u.k)
 }

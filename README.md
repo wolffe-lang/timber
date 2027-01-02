@@ -72,6 +72,9 @@ in it is fine in a turn. `draw.strayed` finds a pixel that changed outside of th
 it, `ui.SCROLLED` how far it was scrolled, and keys come with its path. It is one stop for Tab, with a ring. timber drops none of
 it; for a program that does not keep up, the display server puts a newer move in the place of an older one.
 
+`page.pointer` after `page.hears` says which shape the pointer has over that area, such as `page.HAND` over a link. A text field
+and the edge of a column have theirs by themselves, and all else has the arrow. A drag keeps the shape of where it began.
+
 `page.bar` is an upright scroll bar for what the program scrolls itself, such as a painting beside it: how long all is, how much
 is in sight, and how much lies above that. `ui.SCROLLED_TO` says where the user wants to be, and the thumb goes there when the
 program describes its page with that. With everything in sight there is no thumb, but the room stays.

@@ -1,0 +1,201 @@
+//! What shape the pointer has: over each kind of thing, during a drag, and when the page changes under it.
+
+use timber.hands
+use timber.horizon
+use timber.lay
+use timber.letters
+use timber.page
+use timber.theme
+
+fn check(name: str, got: str, want: str) {
+    if got == want {
+        print("PASS shape.{name}")
+    } else {
+        print("FAIL shape.{name} (got {got})")
+    }
+}
+
+fn name_of(shape: int) -> str {
+    ["hidden", "arrow", "text", "hand", "busy", "cross", "move", "no drop", "across", "down"][shape]
+}
+
+fn table() -> page.Table {
+    page.Table {
+        columns: [page.column_of("name", "Name", page.FILL), page.column_of("size", "Size", 64)],
+        pad: 12,
+        gap: 16,
+    }
+}
+
+// Headings, a field and a button, an area with a pointer of this shape, one that says none, and one that does not hear.
+fn window(shape: int, asks: bool) -> page.Page {
+    var v = page.page(theme.STRIP)
+    page.heads(mut v, "heads", "Columns", table())
+    page.row(mut v, "r", page.box(page.FILL, page.NATURAL))
+    page.field(mut v, "f", "Name", "abc", 0, 0, "", 80)
+    page.button(mut v, "b", "Go", true, false)
+    page.end(mut v)
+    page.painted(mut v, "p", "Page", 1, 0, 0, 200, 40)
+    page.hears(mut v, true)
+    page.pointer(mut v, shape)
+    page.painted(mut v, "q", "Plain", 1, 0, 0, 200, 20)
+    page.hears(mut v, false)
+    page.painted(mut v, "d", "Deaf", 1, 0, 0, 200, 20)
+    if asks {
+        page.dialog(mut v, "ask", "Ask", "no", 60, false)
+        page.button(mut v, "no", "No", true, true)
+        page.end(mut v)
+    }
+    v
+}
+
+// A page as the hands learned it, to find things in it.
+struct Shown {
+    v: page.Page,
+    places: List[lay.Place],
+}
+
+fn show(mut h: hands.Hands, shape: int, asks: bool, f: letters.Face) -> Shown {
+    var v = window(shape, asks)
+    assert(page.finish(mut v) == "")
+    let s = lay.Scale { num: 1, den: 1 }
+    let t = theme.usual()
+    let places = lay.arrange(v, 320, 200, s, t, f)
+    let _moved = hands.learn(mut h, v, places, s, t)
+    Shown { v: v, places: places }
+}
+
+// The pointer goes to the left end of what has this path, and a little in. Says its shape there.
+fn over(mut h: hands.Hands, s: Shown, path: str) -> str {
+    for i in 0..s.v.paths.len {
+        if s.v.paths[i] == path {
+            let _new = hands.move_to(mut h, s.places[i].at.x + 3, s.places[i].at.y + 5)
+            let _told = hands.drag(mut h)
+        }
+    }
+    name_of(hands.shape(h))
+}
+
+fn press(mut h: hands.Hands) {
+    let _told = hands.press(mut h, 0, 0)
+}
+
+fn fault(hears: bool, shape: int) -> str {
+    var v = page.page(theme.STRIP)
+    page.painted(mut v, "p", "Page", 1, 0, 0, 20, 20)
+    if hears { page.hears(mut v, false) }
+    page.pointer(mut v, shape)
+    page.finish(mut v)
+}
+
+fn main() -> int {
+    let f = letters.face(1, 1) else return 1
+    var h = hands.hands()
+    let before = name_of(hands.shape(h))
+    var s = show(mut h, page.HAND, false, f)
+    check(
+        "controls",
+        "{before}, {over(mut h, s, "/r/f")}, {over(mut h, s, "/r/b")}, {over(mut h, s, "/heads/name")}",
+        "arrow, text, arrow, arrow",
+    )
+
+    // The second column begins 16 after the first, and the edge lies between them.
+    let _1 = over(mut h, s, "/heads/size")
+    let _2 = hands.move_to(mut h, 320 - 12 - 64 - 8, 5)
+    let at_edge = name_of(hands.shape(h))
+    press(mut h)
+    let _3 = hands.move_to(mut h, 100, 100)
+    let held = name_of(hands.shape(h))
+    let _4 = hands.release(mut h)
+    let let_go = over(mut h, s, "/r/b")
+    check("edge", "{at_edge}, {held}, {let_go}", "across, across, arrow")
+
+    check(
+        "area",
+        "{over(mut h, s, "/p")}, {over(mut h, s, "/q")}, {over(mut h, s, "/d")}",
+        "hand, arrow, arrow",
+    )
+
+    // The shape of an area ends with the area, and with the window.
+    let on = over(mut h, s, "/p")
+    let beside = over(mut h, s, "/r/b")
+    let again = over(mut h, s, "/p")
+    let _5 = hands.leave(mut h)
+    let outside = name_of(hands.shape(h))
+    check("back", "{on}, {beside}, {again}, {outside}", "hand, arrow, hand, arrow")
+
+    // A drag keeps the shape of where it began, over whatever it goes.
+    let _6 = over(mut h, s, "/p")
+    press(mut h)
+    let over_field = over(mut h, s, "/r/f")
+    let _7 = hands.release(mut h)
+    let after = name_of(hands.shape(h))
+    press(mut h)
+    let over_area = over(mut h, s, "/p")
+    let _8 = hands.release(mut h)
+    check(
+        "drag",
+        "{over_field}, {after}, {over_area}, {name_of(hands.shape(h))}",
+        "hand, text, text, hand",
+    )
+
+    // The page changes, and the pointer rests; then while it drags.
+    s = show(mut h, page.CROSS, false, f)
+    let rests = name_of(hands.shape(h))
+    press(mut h)
+    s = show(mut h, page.MOVE_POINTER, false, f)
+    let drags = over(mut h, s, "/r/b")
+    let _9 = hands.release(mut h)
+    check("described", "{rests}, {drags}", "cross, move")
+
+    // Behind a dialog nothing has a shape of its own.
+    let _10 = over(mut h, s, "/p")
+    s = show(mut h, page.HAND, true, f)
+    let behind = "{name_of(hands.shape(h))}, {over(mut h, s, "/r/f")}, {over(mut h, s, "/p")}"
+    let _11 = hands.move_to(mut h, 320 - 12 - 64 - 8, 5)
+    let edge_behind = name_of(hands.shape(h))
+    s = show(mut h, page.HAND, false, f)
+    let closed = over(mut h, s, "/p")
+    check("dialog", "{behind}, {edge_behind}, {closed}", "arrow, arrow, arrow, arrow, hand")
+
+    let deaf = fault(false, page.HAND)
+    let high = fault(true, 10)
+    let low = fault(true, -1)
+    check(
+        "fault",
+        "{deaf}; {high}; {low}; {fault(true, page.DOWN)}",
+        "only an area that hears has a pointer of its own; /p: there is no such pointer; /p: there is no such pointer; ",
+    )
+
+    // They go to the display server as they are.
+    let ours = [
+        page.HIDDEN,
+        page.ARROW,
+        page.TEXT_POINTER,
+        page.HAND,
+        page.BUSY,
+        page.CROSS,
+        page.MOVE_POINTER,
+        page.NO_DROP,
+        page.ACROSS,
+        page.DOWN,
+    ]
+    let theirs = [
+        horizon.SHAPE_HIDDEN,
+        horizon.SHAPE_ARROW,
+        horizon.SHAPE_TEXT,
+        horizon.SHAPE_HAND,
+        horizon.SHAPE_BUSY,
+        horizon.SHAPE_CROSS,
+        horizon.SHAPE_MOVE,
+        horizon.SHAPE_NO_DROP,
+        horizon.SHAPE_RESIZE_ACROSS,
+        horizon.SHAPE_RESIZE_DOWN,
+    ]
+    var same = true
+    for i in 0..ours.len { if ours[i] != theirs[i] { same = false } }
+    check("numbers", "{same}", "true")
+    letters.end(take f)
+    print("DONE shape")
+    0
+}
