@@ -763,6 +763,7 @@ maybe = [
     "window.hear.menu",
     "window.hear.flood",
     "window.hear.merged",
+    "window.bar",
 ]
 
 [[plant]]
@@ -1332,6 +1333,7 @@ red = [
     "window.hear.menu",
     "window.hear.flood",
     "window.hear.merged",
+    "window.bar",
 ]
 
 [[plant]]
@@ -1401,6 +1403,7 @@ red = [
     "window.command.order",
     "window.steady.painted",
     "window.hear.flood",
+    "window.bar",
 ]
 
 [[plant]]
